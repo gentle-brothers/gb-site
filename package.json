@@ -1,5 +1,5 @@
 {
-  "name": "orchestra",
+  "name": "gentle-brothers",
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@10.25.0",
@@ -7,12 +7,12 @@
     "node": ">=24"
   },
   "scripts": {
-    "build:shared": "pnpm --filter @orchestra/shared build",
+    "build:shared": "pnpm --filter @gentle-brothers/shared build",
     "dev:web": "pnpm --filter web dev",
     "dev:api": "pnpm --filter api start:dev",
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",
-    "postinstall": "pnpm --filter @orchestra/shared build"
+    "postinstall": "pnpm --filter @gentle-brothers/shared build"
   }
 }

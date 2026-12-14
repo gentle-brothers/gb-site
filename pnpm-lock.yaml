@@ -10,6 +10,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@gentle-brothers/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@nestjs/common':
         specifier: ^12.0.1
         version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -22,9 +25,6 @@ importers:
       '@nestjs/platform-express':
         specifier: ^12.0.1
         version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(rxjs@7.8.2)
-      '@orchestra/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       '@prisma/adapter-pg':
         specifier: ^7.10.1
         version: 7.10.1
@@ -107,7 +107,7 @@ importers:
       '@fontsource-variable/geist':
         specifier: ^5.3.1
         version: 5.3.1
-      '@orchestra/shared':
+      '@gentle-brothers/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@tailwindcss/vite':

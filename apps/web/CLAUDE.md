@@ -13,7 +13,7 @@ React + Vite + TypeScript로 만든 모바일 우선 PWA. 단원은 주로 휴�
 - 라우팅: React Router
 - 서버 상태: TanStack Query. 서버 데이터를 전역 상태(useState, Context)에 복사해 두지 않는다.
 - UI: Tailwind CSS + shadcn/ui. 새 컴포넌트가 필요하면 먼저 shadcn/ui에 있는지 확인한다.
-- 폼: react-hook-form + zod. 스키마는 가능하면 `@orchestra/shared`의 것을 재사용한다.
+- 폼: react-hook-form + zod. 스키마는 가능하면 `@gentle-brothers/shared`의 것을 재사용한다.
 - PWA: vite-plugin-pwa (manifest, service worker, 웹 푸시)
 
 ## 폴더 규칙

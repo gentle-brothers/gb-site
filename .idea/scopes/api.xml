@@ -1,0 +1,3 @@
+<component name="DependencyValidationManager">
+  <scope name="api" pattern="file:apps/api//*&amp;&amp;!file:apps/api/node_modules//*&amp;&amp;!file:apps/api/dist//*" />
+</component>

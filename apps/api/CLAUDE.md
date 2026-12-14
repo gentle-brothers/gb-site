@@ -28,7 +28,7 @@ src/
 
 - 컨트롤러는 요청 검증과 응답만, 비즈니스 규칙은 서비스에 둔다.
 - 다른 모듈의 Prisma 모델을 직접 수정하지 않고 그 모듈의 서비스를 통해 바꾼다.
-- 요청 DTO는 zod 스키마(가능하면 `@orchestra/shared`)로 검증한다. NestJS 12의 Standard Schema 지원(`@Body({ schema })`)을 쓴다.
+- 요청 DTO는 zod 스키마(가능하면 `@gentle-brothers/shared`)로 검증한다. NestJS 12의 Standard Schema 지원(`@Body({ schema })`)을 쓴다.
 
 ## 데이터베이스 규칙
 

@@ -31,9 +31,10 @@ yarn-error.log*
 .DS_Store
 Thumbs.db
 
-# ── IDE: WebStorm / IntelliJ (공유 실행 구성만 커밋) ──
+# ── IDE: WebStorm / IntelliJ (공유 실행 구성·스코프만 커밋) ──
 .idea/*
 !.idea/runConfigurations/
+!.idea/scopes/
 
 # ── IDE: VS Code (설정/추천 확장만 커밋) ─────
 .vscode/*

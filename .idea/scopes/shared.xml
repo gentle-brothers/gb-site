@@ -1,0 +1,3 @@
+<component name="DependencyValidationManager">
+  <scope name="shared" pattern="file:packages/shared//*&amp;&amp;!file:packages/shared/node_modules//*&amp;&amp;!file:packages/shared/dist//*" />
+</component>

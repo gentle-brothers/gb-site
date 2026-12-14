@@ -22,7 +22,7 @@ pnpm dev:web                              # 프론트
 
 ## WebStorm 설정
 
-1. File > Open으로 `orchestra` 루트 폴더를 연다. 앱 폴더를 따로 열지 않는다.
+1. File > Open으로 `gentle-brothers` 루트 폴더를 연다. 앱 폴더를 따로 열지 않는다.
 2. Settings > Languages & Frameworks > Node.js: Node interpreter를 24로, Package manager를 pnpm으로 지정한다.
 3. Settings > Languages & Frameworks > TypeScript: 각 앱의 `node_modules/typescript`를 쓰도록 둔다.
 4. Settings > Languages & Frameworks > JavaScript > Code Quality Tools: web과 api 모두 oxlint를 쓰므로 oxlint를 자동 감지로 켠다. Prettier는 On save로 켠다.

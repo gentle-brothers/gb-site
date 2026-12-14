@@ -1,0 +1,3 @@
+<component name="DependencyValidationManager">
+  <scope name="web" pattern="file:apps/web//*&amp;&amp;!file:apps/web/node_modules//*&amp;&amp;!file:apps/web/dist//*" />
+</component>

@@ -8,7 +8,7 @@
 
 - `apps/web`: React + Vite + TypeScript PWA. 자세한 규칙은 `apps/web/CLAUDE.md`
 - `apps/api`: NestJS 12 (ESM) + Prisma 7 + PostgreSQL. 자세한 규칙은 `apps/api/CLAUDE.md`
-- `packages/shared`: web과 api가 함께 쓰는 타입, enum, zod 스키마 (`@orchestra/shared`)
+- `packages/shared`: web과 api가 함께 쓰는 타입, enum, zod 스키마 (`@gentle-brothers/shared`)
 
 ## 명령어 (루트에서 실행)
 
