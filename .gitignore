@@ -1,0 +1,41 @@
+# ── Dependencies ─────────────────────────────
+node_modules/
+.pnpm-store/
+
+# ── Build outputs ────────────────────────────
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.turbo/
+.vite/
+dev-dist/
+
+# ── Prisma generated client ──────────────────
+apps/api/generated/
+**/generated/prisma/
+
+# ── Environment variables ────────────────────
+.env
+.env.*
+!.env.example
+
+# ── Logs ─────────────────────────────────────
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ── OS ───────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ── IDE: WebStorm / IntelliJ (공유 실행 구성만 커밋) ──
+.idea/*
+!.idea/runConfigurations/
+
+# ── IDE: VS Code (설정/추천 확장만 커밋) ─────
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
