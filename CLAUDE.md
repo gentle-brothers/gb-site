@@ -19,7 +19,7 @@
 
 ## 공통 규칙
 
-- Node 24, pnpm만 사용한다. npm이나 yarn으로 설치하지 않는다.
+- Node 26 LTS, pnpm만 사용한다. npm이나 yarn으로 설치하지 않는다.
 - 패키지를 추가할 때는 해당 앱 폴더에 `pnpm --filter <app> add`로 추가한다. 루트에는 개발 도구만 둔다.
 - web과 api가 모두 쓰는 타입이나 enum(출석 상태, 직책, 권한 등)은 `packages/shared`에 정의하고 양쪽에서 import한다. 같은 정의를 두 곳에 복사하지 않는다.
 - 비밀 값(DB URL, OAuth 키, VAPID 키)은 `.env`에만 둔다. `.env`는 커밋하지 않고, 새 변수를 추가하면 `.env.example`도 갱신한다.
