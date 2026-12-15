@@ -15,6 +15,7 @@ import { ConfigService } from '@nestjs/config';
 import { AuthProvider, MemberStatus } from '@gentle-brothers/shared';
 import type { Request, Response } from 'express';
 import { CurrentUser, type AuthUser } from '../common/current-user.decorator.js';
+import { AllowNewMember, AllowPending } from '../common/member-access.decorator.js';
 import { Public } from '../common/public.decorator.js';
 import { MembersService } from '../members/members.service.js';
 import { AuthCookieService } from './auth-cookie.service.js';
@@ -44,6 +45,9 @@ interface CallbackQuery {
 const cookiesOf = (req: Request) =>
   req.cookies as Record<string, string | undefined>;
 
+/** 로그인, 세션, 내 정보는 승인 전과 신입도 써야 한다. */
+@AllowPending()
+@AllowNewMember()
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -141,6 +145,7 @@ export class AuthController {
       name: member.name,
       role: member.role,
       status: member.status,
+      memberType: member.memberType,
       partId: member.partId,
       isPartLeader: member.isPartLeader,
     };

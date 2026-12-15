@@ -1,0 +1,19 @@
+/** API 오류 응답의 `code`. web은 이 값으로 화면을 나눈다. */
+export const ApiErrorCode = {
+  /** 승인 대기(PENDING) 단원이 허용되지 않은 기능을 호출했다. */
+  MEMBER_NOT_ACTIVE: 'MEMBER_NOT_ACTIVE',
+  /** 탈단(LEFT) 단원이다. */
+  MEMBER_LEFT: 'MEMBER_LEFT',
+  /** 신입은 쓸 수 없는 기능이다. */
+  MEMBER_NOT_REGULAR: 'MEMBER_NOT_REGULAR',
+  /** 승인 뒤 출석, 투표 기록이 있어 되돌릴 수 없다. */
+  APPROVAL_NOT_REVERTIBLE: 'APPROVAL_NOT_REVERTIBLE',
+} as const;
+export type ApiErrorCode = (typeof ApiErrorCode)[keyof typeof ApiErrorCode];
+
+/** 오류 응답 본문 */
+export interface ApiErrorBody {
+  code: ApiErrorCode | (string & {});
+  message: string;
+  details?: Record<string, unknown>;
+}

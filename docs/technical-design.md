@@ -63,7 +63,7 @@ erDiagram
 | --- | --- | --- |
 | Part | name, sortOrder, isActive | 시드로 생성하고 운영진이 파트 관리(ST-10)에서 추가, 수정, 공개/비공개. 비공개(isActive=false) 파트는 가입 신청 선택지에 나오지 않는다. 삭제하지 않음 |
 | PartGroup | name, sortOrder, parts(다대다) | 현악, 목관, 금관, 타악. 운영진이 관리 |
-| Member | name, partId, joinedYear, memberType, position, isPartLeader, role, status, kakaoTalkId, phoneEncrypted, promotionSuggestedAt, promotionDeferredAt, mergedIntoId, rejectReason, rejectedAt | status: PENDING, ACTIVE, ON_LEAVE, LEFT. 삭제하지 않음. joinedYear는 입단년도(기수 필드는 쓰지 않음). mergedIntoId는 병합으로 LEFT가 된 신청용 단원이 가리키는 기존 단원 |
+| Member | name, partId, joinedYear, memberType, position, isPartLeader, role, status, kakaoTalkId, phoneEncrypted, promotionSuggestedAt, promotionDeferredAt, appliedAt, privacyConsentedAt, mergedIntoId, rejectReason, rejectedAt | status: PENDING, ACTIVE, ON_LEAVE, LEFT. 삭제하지 않음. joinedYear는 입단년도(기수 필드는 쓰지 않음). mergedIntoId는 병합으로 LEFT가 된 신청용 단원이 가리키는 기존 단원 |
 | LegacyAttendance | memberId, date, createdBy | 앱 도입 전 과거 출석 날짜. (memberId, date) 유니크. 점수 없음, 통계 제외. 신입의 정단원 조건 횟수에는 더한다 |
 | LegacyYearScore | memberId, year, score | 앱 도입 전 연도별 점수(선택 입력, 참고용). (memberId, year) 유니크, Decimal(4,1). 통계와 순위 계산에는 쓰지 않는다 |
 | MemberApprovalLog | memberId, action(APPROVE, MERGE, REJECT, UNDO), actorId, mergedIntoId, replacedAuthAccount, reason, createdAt | 가입 처리와 되돌림 이력. 되돌릴 때 필요한 값(옮긴 로그인 수단, 교체된 연결)을 함께 둔다 |
@@ -110,8 +110,9 @@ erDiagram
 3. api가 httpOnly, Secure, SameSite=Lax 쿠키로 액세스 토큰(15분)과 리프레시 토큰(30일, DB 저장, 회전)을 내려준다.
 4. web은 토큰을 직접 다루지 않는다. 401이면 `/auth/refresh`를 한 번 시도한다.
 5. 가드 순서: 로그인 → 승인 상태(ACTIVE) → 신분(신입 제한) → 권한(`@Roles`) → 파트장 범위.
-6. PENDING 단원은 가입 신청, 내 신청 조회/수정, 내 정보, 로그아웃, 처리방침(M3부터는 알림 구독도)만 호출할 수 있다. 나머지는 403 `MEMBER_NOT_ACTIVE`.
-7. 신입(memberType=NEW)은 기본적으로 모든 엔드포인트가 막혀 있고, 허용할 엔드포인트에만 `@AllowNewMember()`를 붙인다(허용 목록 방식). 이렇게 해야 앞으로 만드는 기능이 실수로 신입에게 열리지 않는다. 막히면 403 `MEMBER_NOT_REGULAR`. 허용 범위는 기획서 4.1.1.1과 같다.
+6. 상태와 신분은 토큰이 아니라 요청마다 DB에서 읽는다(탈단, 권한 변경이 15분을 기다리지 않고 바로 반영됨). 가드는 `AuthGuard`(로그인)와 `MemberAccessGuard`(상태, 신분) 두 단계다. LEFT 단원은 항상 403 `MEMBER_LEFT`.
+7. PENDING 단원은 가입 신청, 내 신청 조회/수정, 내 정보, 로그아웃, 처리방침(M3부터는 알림 구독도)만 호출할 수 있다. 나머지는 403 `MEMBER_NOT_ACTIVE`.
+8. 신입(memberType=NEW)은 기본적으로 모든 엔드포인트가 막혀 있고, 허용할 엔드포인트에만 `@AllowNewMember()`를 붙인다(허용 목록 방식). 이렇게 해야 앞으로 만드는 기능이 실수로 신입에게 열리지 않는다. 막히면 403 `MEMBER_NOT_REGULAR`. 허용 범위는 기획서 4.1.1.1과 같다. PENDING에 허용하는 엔드포인트는 `@AllowPending()`으로 표시하고 `@AllowNewMember()`와는 별개다. 운영진(STAFF)과 관리자(ADMIN)는 신분과 관계없이 신입 제한을 받지 않으므로, 첫 관리자도 신분을 REGULAR로 만들 필요는 없다.
 
 ### 5.0 판별 기준과 카카오톡 ID
 
