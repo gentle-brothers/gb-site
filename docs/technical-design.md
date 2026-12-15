@@ -65,6 +65,7 @@ erDiagram
 | PartGroup | name, sortOrder, parts(다대다) | 현악, 목관, 금관, 타악. 운영진이 관리 |
 | Member | name, partId, joinedYear, memberType, position, isPartLeader, role, status, kakaoTalkId, phoneEncrypted, promotionSuggestedAt, promotionDeferredAt, mergedIntoId, rejectReason, rejectedAt | status: PENDING, ACTIVE, ON_LEAVE, LEFT. 삭제하지 않음. joinedYear는 입단년도(기수 필드는 쓰지 않음). mergedIntoId는 병합으로 LEFT가 된 신청용 단원이 가리키는 기존 단원 |
 | LegacyAttendance | memberId, date, createdBy | 앱 도입 전 과거 출석 날짜. (memberId, date) 유니크. 점수 없음, 통계 제외. 신입의 정단원 조건 횟수에는 더한다 |
+| LegacyYearScore | memberId, year, score | 앱 도입 전 연도별 점수(선택 입력, 참고용). (memberId, year) 유니크, Decimal(4,1). 통계와 순위 계산에는 쓰지 않는다 |
 | MemberApprovalLog | memberId, action(APPROVE, MERGE, REJECT, UNDO), actorId, mergedIntoId, replacedAuthAccount, reason, createdAt | 가입 처리와 되돌림 이력. 되돌릴 때 필요한 값(옮긴 로그인 수단, 교체된 연결)을 함께 둔다 |
 | AuthAccount | provider, providerUserId, memberId | (provider, providerUserId) 유니크 |
 | Venue | name, address, lat, lng, radiusM (기본 500) | |
@@ -166,8 +167,11 @@ isTarget(event, member) =
 
 ### 6.2 단원 등록과 과거 출석, 연도별 점수
 
+- 단원 상태를 LEFT로 바꾸면 그 단원의 리프레시 토큰을 모두 폐기하고, 인증 가드가 LEFT 단원을 거절한다. 로그인 수단 해제는 `AuthAccount` 행 삭제이며 해제 사실을 이력에 남긴다.
+
 - 단원 등록(ST-11)과 일괄 등록(ST-12)은 status=ACTIVE, 로그인 수단 없는 단원을 만든다. 일괄 등록은 한 번에 최대 200행이고, 행마다 검증해서 정상 행만 한 트랜잭션으로 저장한다. 파트는 공개된(isActive) 파트 이름과 일치해야 하며, 같은 이름과 파트의 단원이 있으면 중복으로 보고 건너뛴다. 응답에 행별 결과(등록, 건너뜀, 오류와 이유)를 돌려준다. 같은 요청을 다시 보내도 중복이 생기지 않는다.
 - 과거 출석은 `LegacyAttendance`에 날짜만 저장한다. 정단원 조건 횟수는 `Attendance`(연습 출석, 지각, 조퇴)와 `LegacyAttendance`를 더해 센다.
+- 앱 도입 전 연도별 점수는 `LegacyYearScore`에 저장하고 단원 상세에만 보여 준다. 연도별 통계 API는 `Attendance`에서 계산한 값만 돌려준다.
 - 연도별 출석 점수는 `Attendance.score`를 일정 시작 시각(Asia/Seoul)의 연도별로 합해서 구한다. `Attendance` 기록은 지우지 않으므로 해마다 값이 남고, 탈단 뒤 연락처를 지워도 이름과 연도별 점수는 남는다. 연도별 합계는 정책이 바뀌어 재계산되면 함께 바뀐다.
 
 ## 7. 알림
