@@ -29,10 +29,10 @@ describe('PartsService', () => {
 
   it('목록은 순서대로 활동, 휴단 단원 수만 센다', async () => {
     part.findMany.mockResolvedValue([
-      { id: 'a', name: '첼로', sortOrder: 1, isActive: true, _count: { members: 6 } },
+      { id: 'a', name: '첼로', sortOrder: 1, isActive: true, section: 'STRINGS', _count: { members: 6 } },
     ]);
     await expect(service.list()).resolves.toEqual([
-      { id: 'a', name: '첼로', sortOrder: 1, isActive: true, memberCount: 6 },
+      { id: 'a', name: '첼로', sortOrder: 1, isActive: true, section: 'STRINGS', memberCount: 6 },
     ]);
     const args = part.findMany.mock.calls[0]?.[0] as {
       orderBy: unknown;
@@ -54,13 +54,21 @@ describe('PartsService', () => {
     part.aggregate.mockResolvedValue({ _max: { sortOrder: 14 } });
     part.create.mockResolvedValue({ id: 'n' });
     await service.create('하프');
-    expect(part.create).toHaveBeenCalledWith({ data: { name: '하프', sortOrder: 15 } });
+    expect(part.create).toHaveBeenCalledWith({ data: { name: '하프', section: null, sortOrder: 15 } });
+  });
+
+  it('악기군을 정해서 만들고, 수정에서 null을 보내면 지운다', async () => {
+    part.aggregate.mockResolvedValue({ _max: { sortOrder: 1 } });
+    await service.create('플루트', 'WOODWIND');
+    expect(part.create).toHaveBeenCalledWith({ data: { name: '플루트', section: 'WOODWIND', sortOrder: 2 } });
+    await service.update('a', { section: null });
+    expect(part.update).toHaveBeenCalledWith({ where: { id: 'a' }, data: { name: undefined, isActive: undefined, section: null } });
   });
 
   it('파트가 하나도 없으면 1번부터', async () => {
     part.aggregate.mockResolvedValue({ _max: { sortOrder: null } });
     await service.create('첼로');
-    expect(part.create).toHaveBeenCalledWith({ data: { name: '첼로', sortOrder: 1 } });
+    expect(part.create).toHaveBeenCalledWith({ data: { name: '첼로', section: null, sortOrder: 1 } });
   });
 
   it('이미 있는 이름이면 409 PART_NAME_TAKEN', async () => {
@@ -84,7 +92,7 @@ describe('PartsService', () => {
     await service.update('a', { isActive: false });
     expect(part.update).toHaveBeenCalledWith({
       where: { id: 'a' },
-      data: { name: undefined, isActive: false },
+      data: { name: undefined, isActive: false, section: undefined },
     });
   });
 

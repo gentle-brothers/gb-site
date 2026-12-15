@@ -8,6 +8,7 @@ import {
   ApiErrorCode,
   MemberStatus,
   type PartOption,
+  type PartSection,
   type PartSummary,
   type UpdatePartRequest,
 } from '@gentle-brothers/shared';
@@ -46,6 +47,7 @@ export class PartsService {
       name: part.name,
       sortOrder: part.sortOrder,
       isActive: part.isActive,
+      section: part.section,
       memberCount: part._count.members,
     }));
   }
@@ -55,17 +57,17 @@ export class PartsService {
     return this.prisma.part.findMany({
       where: { isActive: true },
       orderBy: { sortOrder: 'asc' },
-      select: { id: true, name: true },
+      select: { id: true, name: true, section: true },
     });
   }
 
   /** 맨 뒤 순서의 공개 파트로 만든다. */
-  async create(name: string) {
+  async create(name: string, section?: PartSection | null) {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const last = await tx.part.aggregate({ _max: { sortOrder: true } });
         return tx.part.create({
-          data: { name, sortOrder: (last._max.sortOrder ?? 0) + 1 },
+          data: { name, section: section ?? null, sortOrder: (last._max.sortOrder ?? 0) + 1 },
         });
       });
     } catch (e) {
@@ -78,7 +80,7 @@ export class PartsService {
     try {
       return await this.prisma.part.update({
         where: { id },
-        data: { name: changes.name, isActive: changes.isActive },
+        data: { name: changes.name, isActive: changes.isActive, section: changes.section },
       });
     } catch (e) {
       if (isUniqueViolation(e)) throw nameTaken();

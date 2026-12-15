@@ -15,16 +15,15 @@ export const KAKAO_TALK_ID_MAX_LENGTH = 50;
 export const REJECT_REASON_MAX_LENGTH = 200;
 
 /** 010-1234-5678, 01012345678 같은 입력을 받아 숫자만 남긴다. 빈 문자열은 입력하지 않은 것으로 본다. */
-const phoneSchema = z
-  .union([
-    z.literal('').transform(() => undefined),
-    z
-      .string()
-      .trim()
-      .regex(/^0\d{1,2}-?\d{3,4}-?\d{4}$/, { error: '전화번호 형식이 맞지 않아요' })
-      .transform((value) => value.replaceAll('-', '')),
-  ])
-  .optional();
+export const phoneSchema = z
+  .string()
+  .trim()
+  .optional()
+  .transform((value) => value || undefined)
+  .refine((value) => value === undefined || /^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(value), {
+    error: '전화번호 형식이 맞지 않아요',
+  })
+  .transform((value) => value?.replaceAll('-', ''));
 
 /** 가입 신청 (AUTH-02) */
 export const signupRequestSchema = z.object({

@@ -3,6 +3,9 @@ import { ChevronDown, ChevronUp } from 'lucide-react'
 import {
   ApiErrorCode,
   createPartSchema,
+  PART_SECTION_LABEL,
+  PART_SECTIONS,
+  type PartSection,
   type PartSummary,
 } from '@gentle-brothers/shared'
 import { PageHeader } from '@/components/PageHeader'
@@ -15,6 +18,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import {
   useCreatePart,
@@ -132,6 +136,7 @@ export function PartsPage() {
                     {part.name}
                   </span>
                   <span className="block text-caption text-muted-foreground">
+                    {part.section ? `${PART_SECTION_LABEL[part.section]} · ` : ''}
                     단원 {part.memberCount}명 ·{' '}
                     {part.isActive ? '공개' : '비공개 (가입 신청에 안 보여요)'}
                   </span>
@@ -155,6 +160,9 @@ export function PartsPage() {
                   </th>
                   <th scope="col" className="border-b border-border px-4 py-2.5">
                     파트
+                  </th>
+                  <th scope="col" className="w-36 border-b border-border px-4 py-2.5">
+                    악기군
                   </th>
                   <th scope="col" className="w-24 border-b border-border px-4 py-2.5">
                     단원
@@ -191,6 +199,9 @@ export function PartsPage() {
                       )}
                     >
                       {part.name}
+                    </td>
+                    <td className="border-b border-border px-4 text-label font-normal text-muted-foreground">
+                      {part.section ? PART_SECTION_LABEL[part.section] : '—'}
                     </td>
                     <td className="border-b border-border px-4 text-label font-normal text-muted-foreground">
                       {part.memberCount}명
@@ -327,12 +338,13 @@ function PartDialog({
   const update = useUpdatePart()
   const [name, setName] = useState(part?.name ?? '')
   const [isActive, setIsActive] = useState(part?.isActive ?? true)
+  const [section, setSection] = useState<PartSection | null>(part?.section ?? null)
   const [error, setError] = useState<string | null>(null)
   const pending = create.isPending || update.isPending
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const parsed = createPartSchema.safeParse({ name })
+    const parsed = createPartSchema.safeParse({ name, section })
     if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? null)
     setError(null)
     const handlers = {
@@ -344,6 +356,7 @@ function PartDialog({
       id: part.id,
       ...(parsed.data.name !== part.name && { name: parsed.data.name }),
       ...(isActive !== part.isActive && { isActive }),
+      ...(section !== part.section && { section }),
     }
     // 바뀐 것이 없으면 서버에 보내지 않고 닫는다.
     if (Object.keys(changes).length === 1) return onClose()
@@ -366,6 +379,30 @@ function PartDialog({
               onChange={(event) => setName(event.target.value)}
             />
           </label>
+
+          <div className="flex flex-col gap-1.5">
+            <span className="text-label">
+              악기군 <span className="font-normal text-muted-foreground">(선택)</span>
+            </span>
+            <Select
+              value={section ?? 'NONE'}
+              items={{ NONE: '지정 안 함', ...PART_SECTION_LABEL }}
+              onValueChange={(value) => setSection(value === 'NONE' ? null : (value as PartSection))}
+            >
+              <SelectTrigger aria-label="악기군">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="NONE">지정 안 함</SelectItem>
+                {PART_SECTIONS.map((key) => (
+                  <SelectItem key={key} value={key}>
+                    {PART_SECTION_LABEL[key]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <DialogDescription>단원 등록에서 파트를 악기군별로 묶어 보여 줘요.</DialogDescription>
+          </div>
 
           {part && (
             <div className="flex items-center justify-between gap-4">
