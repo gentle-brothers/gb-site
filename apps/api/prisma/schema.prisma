@@ -1,7 +1,5 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
+// enum 값은 @gentle-brothers/shared와 같게 유지한다.
+// 테이블은 snake_case 단수형, 시간은 timestamptz(UTC)로 저장한다.
 
 generator client {
   provider = "prisma-client"
@@ -10,4 +8,86 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum MemberType {
+  NEW
+  REGULAR
+}
+
+enum Position {
+  CONCERTMASTER
+  PRINCIPAL
+  ASSISTANT_PRINCIPAL
+  TUTTI
+}
+
+enum Role {
+  MEMBER
+  STAFF
+  ADMIN
+}
+
+enum MemberStatus {
+  PENDING
+  ACTIVE
+  ON_LEAVE
+  LEFT
+}
+
+enum AuthProvider {
+  KAKAO
+  GOOGLE
+}
+
+model Part {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String   @unique
+  sortOrder Int      @map("sort_order")
+  members   Member[]
+
+  @@map("part")
+}
+
+/// 단원은 삭제하지 않고 status를 LEFT로 바꾼다(출석 기록 보존).
+model Member {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  name         String
+  /// 로그인 직후 가입 대기 단원이 만들어질 때는 아직 파트를 고르기 전이라 비어 있다.
+  partId       String?      @map("part_id") @db.Uuid
+  part         Part?        @relation(fields: [partId], references: [id])
+  generation   Int?
+  memberType   MemberType   @default(NEW) @map("member_type")
+  position     Position     @default(TUTTI)
+  isPartLeader Boolean      @default(false) @map("is_part_leader")
+  role         Role         @default(MEMBER)
+  status       MemberStatus @default(PENDING)
+
+  kakaoTalkId    String? @map("kakao_talk_id")
+  /// AES-GCM으로 암호화한 값. 운영진 이상 권한의 API에서만 복호화한다.
+  phoneEncrypted String? @map("phone_encrypted")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  authAccounts AuthAccount[]
+
+  @@index([partId])
+  @@index([status])
+  @@map("member")
+}
+
+/// 로그인 수단. 한 단원에 카카오, 구글 계정을 함께 연결할 수 있다.
+model AuthAccount {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  provider       AuthProvider
+  providerUserId String       @map("provider_user_id")
+  memberId       String       @map("member_id") @db.Uuid
+  member         Member       @relation(fields: [memberId], references: [id])
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([provider, providerUserId])
+  @@index([memberId])
+  @@map("auth_account")
 }
