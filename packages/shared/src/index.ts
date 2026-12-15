@@ -27,6 +27,22 @@ export const Role = {
 } as const;
 export type Role = (typeof Role)[keyof typeof Role];
 
+/** 단원 활동 상태. 단원은 삭제하지 않고 상태만 바꾼다. */
+export const MemberStatus = {
+  PENDING: 'PENDING',
+  ACTIVE: 'ACTIVE',
+  ON_LEAVE: 'ON_LEAVE',
+  LEFT: 'LEFT',
+} as const;
+export type MemberStatus = (typeof MemberStatus)[keyof typeof MemberStatus];
+
+/** 로그인 수단 */
+export const AuthProvider = {
+  KAKAO: 'KAKAO',
+  GOOGLE: 'GOOGLE',
+} as const;
+export type AuthProvider = (typeof AuthProvider)[keyof typeof AuthProvider];
+
 /** 참석 투표 응답 */
 export const VoteResponse = {
   ATTEND: 'ATTEND',
