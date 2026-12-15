@@ -1,0 +1,147 @@
+# 설계서
+
+[기획서](./product-spec.md)의 기능을 어떻게 만드는지 정리한다. 여기서 바뀌는 큰 결정은 `docs/adr/`에 따로 남긴다.
+
+- 상태: 초안 (2026-12-15)
+
+## 1. 아키텍처
+
+```mermaid
+flowchart LR
+  U[단원 휴대폰 PWA] -->|HTTPS| W[apps/web 정적 호스팅]
+  U -->|/api| A[apps/api Cloud Run]
+  A --> DB[(Neon PostgreSQL)]
+  A --> R2[(Cloudflare R2 악보)]
+  A -->|Web Push| U
+  S[Cloud Scheduler 1분마다] -->|POST /internal/jobs/run| A
+  A --> M[Sentry → Slack #alerts]
+```
+
+| 구성 | 선택 | 이유 |
+| --- | --- | --- |
+| 프론트 | React + Vite PWA, 정적 호스팅(Cloudflare Pages 등) | 앱 설치 없이 홈 화면 추가, 웹 푸시 |
+| 백엔드 | NestJS 12 ESM, Cloud Run | 요청 없으면 0대, 무료 한도 안에서 운영 |
+| DB | Neon PostgreSQL + Prisma 7 | 1주 미사용에도 정지되지 않음, 브랜치로 dev/운영 분리 |
+| 파일 | Cloudflare R2 | 다운로드 비용 없음 |
+| 예약 작업 | Cloud Scheduler → 내부 API | Cloud Run에서는 프로세스 내 cron이 돌지 않음 |
+
+### 도메인
+
+로그인 쿠키를 안전하게 쓰려면 web과 api가 같은 사이트여야 한다. `app.<도메인>`(web)과 `api.<도메인>`(api)처럼 같은 상위 도메인을 쓰거나, web 호스팅에서 `/api`를 api로 프록시한다. 도메인이 정해지면 ADR로 남긴다.
+
+## 2. 환경
+
+| 환경 | web | api | Neon 브랜치 | 마이그레이션 |
+| --- | --- | --- | --- | --- |
+| 로컬 | `pnpm dev:web` (5173) | `pnpm dev:api` (3000) | `dev` | `prisma migrate dev` |
+| 운영 | 정적 호스팅 | Cloud Run | `main` | CI/CD에서 `prisma migrate deploy` 후 배포 |
+
+- 운영 접속 정보는 GitHub Actions 시크릿과 Cloud Run 환경 변수에만 둔다.
+- 앱은 pooled URL, 마이그레이션은 direct URL을 쓴다.
+
+## 3. 데이터 모델
+
+```mermaid
+erDiagram
+  Part ||--o{ Member : has
+  Member ||--o{ AuthAccount : logs_in_with
+  Member ||--o{ Vote : casts
+  Member ||--o{ Attendance : has
+  Venue ||--o{ Event : hosts
+  AttendancePolicy ||--o{ Event : applies_to
+  Event ||--o{ Vote : has
+  Event ||--o{ Attendance : has
+  Attendance ||--o| AttendanceRequest : may_have
+  Attendance ||--o{ AttendanceLog : changes
+  Member ||--o{ PushSubscription : has
+```
+
+| 모델 | 주요 필드 | 비고 |
+| --- | --- | --- |
+| Part | name, sortOrder | 시드로 생성 |
+| Member | name, partId, generation, memberType, position, isPartLeader, role, status, kakaoTalkId, phoneEncrypted | status: PENDING, ACTIVE, ON_LEAVE, LEFT. 삭제하지 않음 |
+| AuthAccount | provider, providerUserId, memberId | (provider, providerUserId) 유니크 |
+| Venue | name, address, lat, lng, radiusM (기본 500) | |
+| AttendancePolicy | lateAfterMin, earlyLeaveBeforeMin(기본 10), scorePresent(1.0), scoreLate(0.5), scoreEarlyLeave(0.5), scoreLateAndEarly(0.5), effectiveFrom | 점수는 Decimal(3,1) |
+| Event | title, type(REHEARSAL, CONCERT, ETC), startsAt, endsAt, venueId, policyId, canceledAt | |
+| Vote | eventId, memberId, response, respondedAt | (eventId, memberId) 유니크 |
+| Attendance | eventId, memberId, checkInAt, checkOutAt, checkInDistanceM, checkOutDistanceM, status, score | (eventId, memberId) 유니크 |
+| AttendanceRequest | attendanceId, reason, memo, decidedBy, decidedAt, decision | |
+| AttendanceLog | attendanceId, changedBy, fromStatus, toStatus, reason, createdAt | 모든 수정 기록 |
+| PushSubscription | memberId, endpoint, keys, userAgent | |
+| NotificationJob | type, runAt, payload, status, attempts | 예약 알림 큐 |
+| Piece, Concert, Score | M5에서 추가 | |
+
+- 시간은 모두 `timestamptz`(UTC)로 저장하고 화면에서 Asia/Seoul로 바꾼다.
+- enum 값은 `@gentle-brothers/shared`와 같게 유지한다.
+
+## 4. API 규칙
+
+- REST, 경로는 `/api/v1/<자원>` (예: `/api/v1/events/:id/votes`)
+- 요청 검증: zod 스키마(`@gentle-brothers/shared`) + NestJS 12 `@Body({ schema })`
+- 성공 응답은 자원 그대로, 목록은 `{ items, nextCursor }` (커서 페이징)
+- 오류 응답 형식
+
+```json
+{ "code": "ATTENDANCE_OUT_OF_RANGE", "message": "모임 장소에서 너무 멀어요", "details": { "distanceM": 820 } }
+```
+
+| HTTP | 언제 |
+| --- | --- |
+| 400 | 검증 실패 |
+| 401 | 로그인 필요 |
+| 403 | 권한 없음 |
+| 404 | 없음 |
+| 409 | 중복(이미 입장함 등) |
+| 422 | 규칙 위반(시간 밖, 반경 밖) |
+
+## 5. 인증
+
+1. web이 `/api/v1/auth/kakao`(또는 google)로 이동한다.
+2. api가 OAuth 콜백을 받아 `AuthAccount`로 단원을 찾는다. 없으면 가입 대기 단원을 만든다.
+3. api가 httpOnly, Secure, SameSite=Lax 쿠키로 액세스 토큰(15분)과 리프레시 토큰(30일, DB 저장, 회전)을 내려준다.
+4. web은 토큰을 직접 다루지 않는다. 401이면 `/auth/refresh`를 한 번 시도한다.
+5. 가드 순서: 로그인 → 승인 상태(ACTIVE) → 권한(`@Roles`) → 파트장 범위.
+
+## 6. 출석 판정
+
+```
+입장 요청(lat, lng):
+  event가 진행 시간창(시작-30분 ~ 종료) 밖이면 422
+  distance = haversine(venue, 요청 좌표)
+  distance > venue.radiusM 이면 422 ATTENDANCE_OUT_OF_RANGE (web은 임시 출석 안내)
+  이미 입장했으면 409
+  attendance 생성(checkInAt=now, distance 기록), 상태와 점수 계산
+
+점수 계산(attendance, policy) — 순수 함수, 단위 테스트 필수:
+  late  = checkInAt > startsAt + lateAfterMin
+  early = checkOutAt 없음 또는 checkOutAt < endsAt - earlyLeaveBeforeMin
+  status/score = 출석, 지각, 조퇴, 지각+조퇴 중 하나와 정책 점수
+```
+
+- 임시 출석은 status=PENDING, 점수 없음. 승인되면 입장 시각 기준으로 다시 계산한다.
+- 운영진 수정과 정책 변경 시 재계산하고 `AttendanceLog`를 남긴다.
+
+## 7. 알림
+
+- 일정 생성/수정 시 `NotificationJob`을 만든다(10분 전, 지각 기준 시각).
+- Cloud Scheduler가 1분마다 `/internal/jobs/run`(공유 비밀 헤더)을 호출해 `runAt <= now`인 작업을 처리한다.
+- 같은 작업을 두 번 실행해도 알림이 한 번만 가도록 상태를 잠그고 처리한다.
+- 웹 푸시는 VAPID 키를 쓰고, 만료된 구독(410)은 지운다.
+
+## 8. 파일 (M5)
+
+- 업로드: api가 R2 presigned PUT URL을 발급하고 web이 직접 올린다.
+- 다운로드: 로그인한 단원에게만 짧은 만료의 presigned GET URL을 준다.
+
+## 9. 배포와 CI/CD
+
+- PR: 설치 → Prisma generate → lint → build → test (현재 CI)
+- main 머지 후(추가 예정): `prisma migrate deploy`(운영 direct URL) → 성공하면 api 이미지 빌드·Cloud Run 배포 → web 빌드·정적 호스팅 배포
+- 마이그레이션이 실패하면 배포를 멈춘다.
+
+## 10. 보안과 개인정보
+
+- 전화번호는 앱 레벨 암호화(AES-GCM, 키는 환경 변수)로 저장
+- 로그와 오류 보고에 연락처, 원본 좌표를 남기지 않는다
+- 백업: Neon 복원 기능 + 매일 `pg_dump`를 R2 또는 NAS에 보관, 월 1회 복원 테스트
