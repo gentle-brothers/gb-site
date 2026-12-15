@@ -61,7 +61,7 @@ erDiagram
 
 | 모델 | 주요 필드 | 비고 |
 | --- | --- | --- |
-| Part | name, sortOrder | 시드로 생성 |
+| Part | name, sortOrder, isActive | 시드로 생성하고 운영진이 파트 관리(ST-10)에서 추가, 수정, 공개/비공개. 비공개(isActive=false) 파트는 가입 신청 선택지에 나오지 않는다. 삭제하지 않음 |
 | PartGroup | name, sortOrder, parts(다대다) | 현악, 목관, 금관, 타악. 운영진이 관리 |
 | Member | name, partId, generation, memberType, position, isPartLeader, role, status, kakaoTalkId, phoneEncrypted, promotionSuggestedAt, promotionDeferredAt | status: PENDING, ACTIVE, ON_LEAVE, LEFT. 삭제하지 않음 |
 | AuthAccount | provider, providerUserId, memberId | (provider, providerUserId) 유니크 |
