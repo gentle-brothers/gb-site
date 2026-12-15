@@ -1,11 +1,19 @@
 /** API 오류 응답의 `code`. web은 이 값으로 화면을 나눈다. */
 export const ApiErrorCode = {
+  /** 요청 본문, 쿼리가 스키마 검증에 실패했다. details.issues에 항목별 이유가 있다. */
+  VALIDATION_FAILED: 'VALIDATION_FAILED',
   /** 승인 대기(PENDING) 단원이 허용되지 않은 기능을 호출했다. */
   MEMBER_NOT_ACTIVE: 'MEMBER_NOT_ACTIVE',
   /** 탈단(LEFT) 단원이다. */
   MEMBER_LEFT: 'MEMBER_LEFT',
   /** 신입은 쓸 수 없는 기능이다. */
   MEMBER_NOT_REGULAR: 'MEMBER_NOT_REGULAR',
+  /** 운영진 이상만 쓸 수 있는 기능이다. */
+  ROLE_REQUIRED: 'ROLE_REQUIRED',
+  /** 이미 있는 파트 이름이다. */
+  PART_NAME_TAKEN: 'PART_NAME_TAKEN',
+  /** 순서 변경 요청이 현재 파트 목록과 맞지 않는다. */
+  PART_ORDER_MISMATCH: 'PART_ORDER_MISMATCH',
   /** 승인 뒤 출석, 투표 기록이 있어 되돌릴 수 없다. */
   APPROVAL_NOT_REVERTIBLE: 'APPROVAL_NOT_REVERTIBLE',
 } as const;

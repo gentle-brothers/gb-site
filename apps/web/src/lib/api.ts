@@ -1,10 +1,13 @@
 const BASE = '/api/v1'
 
+/** 서버의 오류 응답 `{ code, message }`를 담는다. 화면은 status와 code로 분기한다. */
 export class ApiError extends Error {
   readonly status: number
-  constructor(status: number) {
-    super(`API ${status}`)
+  readonly code?: string
+  constructor(status: number, code?: string, message?: string) {
+    super(message ?? `API ${status}`)
     this.status = status
+    this.code = code
   }
 }
 
@@ -33,6 +36,16 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   if (res.status === 401 && path !== '/auth/refresh' && (await refreshOnce())) {
     res = await send()
   }
-  if (!res.ok) throw new ApiError(res.status)
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as {
+      code?: unknown
+      message?: unknown
+    } | null
+    throw new ApiError(
+      res.status,
+      typeof body?.code === 'string' ? body.code : undefined,
+      typeof body?.message === 'string' ? body.message : undefined,
+    )
+  }
   return (res.status === 204 ? undefined : await res.json()) as T
 }

@@ -1,0 +1,51 @@
+export interface ManageItem {
+  label: string
+  to: string
+  description: string
+}
+
+export interface ManageGroup {
+  label: string
+  items: ManageItem[]
+}
+
+/** 운영진 "관리" 아래 메뉴. 모바일은 관리 메뉴 화면, PC는 왼쪽 메뉴에 그대로 나온다. */
+export const manageGroups: ManageGroup[] = [
+  {
+    label: '단원',
+    items: [
+      {
+        label: '가입 승인',
+        to: '/staff/approvals',
+        description: '신청 확인, 승인, 병합, 반려',
+      },
+      {
+        label: '단원 목록',
+        to: '/staff/members',
+        description: '검색, 수정, 휴단과 탈단',
+      },
+      {
+        label: '단원 등록',
+        to: '/staff/members/new',
+        description: '한 명씩, CSV로 여러 명',
+      },
+      {
+        label: '파트 관리',
+        to: '/staff/parts',
+        description: '파트 추가, 공개 여부, 순서',
+      },
+    ],
+  },
+  {
+    label: '모임',
+    items: [
+      {
+        label: '출석 규칙',
+        to: '/staff/rules',
+        description: '지각 기준, 점수, 정단원 조건 횟수',
+      },
+    ],
+  },
+]
+
+export const manageItems = manageGroups.flatMap((group) => group.items)

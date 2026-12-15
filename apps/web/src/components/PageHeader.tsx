@@ -3,21 +3,29 @@ import type { ReactNode } from 'react'
 export function PageHeader({
   title,
   description,
+  action,
 }: {
   title: string
   description?: ReactNode
+  /** 모바일에서는 제목 아래, PC에서는 제목 오른쪽에 놓인다. */
+  action?: ReactNode
 }) {
   return (
     <header className="px-5 pb-6">
       <div className="flex h-14 items-center text-caption font-semibold tracking-widest text-muted-foreground md:hidden">
         GENTLE BROTHERS
       </div>
-      <h1 className="text-title md:pt-8">{title}</h1>
-      {description && (
-        <p className="mt-2 text-label font-normal text-muted-foreground">
-          {description}
-        </p>
-      )}
+      <div className="md:flex md:items-end md:justify-between md:gap-6 md:pt-8">
+        <div>
+          <h1 className="text-title">{title}</h1>
+          {description && (
+            <p className="mt-2 text-label font-normal text-muted-foreground">
+              {description}
+            </p>
+          )}
+        </div>
+        {action && <div className="mt-4 md:mt-0 md:shrink-0">{action}</div>}
+      </div>
     </header>
   )
 }
