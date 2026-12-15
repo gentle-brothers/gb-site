@@ -21,6 +21,8 @@
     --color-chart-3: var(--chart-3);
     --color-chart-2: var(--chart-2);
     --color-chart-1: var(--chart-1);
+    --color-kakao: var(--kakao);
+    --color-kakao-foreground: var(--kakao-foreground);
     --color-ring: var(--ring);
     --color-input: var(--input);
     --color-border: var(--border);
@@ -72,6 +74,9 @@
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
+    /* 카카오 브랜드 가이드의 버튼 색. 다크 모드에서도 같은 값을 쓴다. */
+    --kakao: #fee500;
+    --kakao-foreground: rgb(0 0 0 / 85%);
     --radius: 0.625rem;
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
