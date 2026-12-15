@@ -48,6 +48,9 @@ erDiagram
   Member ||--o{ Vote : casts
   Member ||--o{ Attendance : has
   Venue ||--o{ Event : hosts
+  PartGroup }o--o{ Part : contains
+  Event ||--o{ EventTargetPart : targets
+  Part ||--o{ EventTargetPart : targeted_by
   AttendancePolicy ||--o{ Event : applies_to
   Event ||--o{ Vote : has
   Event ||--o{ Attendance : has
@@ -59,11 +62,13 @@ erDiagram
 | 모델 | 주요 필드 | 비고 |
 | --- | --- | --- |
 | Part | name, sortOrder | 시드로 생성 |
-| Member | name, partId, generation, memberType, position, isPartLeader, role, status, kakaoTalkId, phoneEncrypted | status: PENDING, ACTIVE, ON_LEAVE, LEFT. 삭제하지 않음 |
+| PartGroup | name, sortOrder, parts(다대다) | 현악, 목관, 금관, 타악. 운영진이 관리 |
+| Member | name, partId, generation, memberType, position, isPartLeader, role, status, kakaoTalkId, phoneEncrypted, promotionSuggestedAt, promotionDeferredAt | status: PENDING, ACTIVE, ON_LEAVE, LEFT. 삭제하지 않음 |
 | AuthAccount | provider, providerUserId, memberId | (provider, providerUserId) 유니크 |
 | Venue | name, address, lat, lng, radiusM (기본 500) | |
-| AttendancePolicy | lateAfterMin, earlyLeaveBeforeMin(기본 10), scorePresent(1.0), scoreLate(0.5), scoreEarlyLeave(0.5), scoreLateAndEarly(0.5), effectiveFrom | 점수는 Decimal(3,1) |
-| Event | title, type(REHEARSAL, CONCERT, ETC), startsAt, endsAt, venueId, policyId, canceledAt | |
+| AttendancePolicy | lateAfterMin, earlyLeaveBeforeMin(기본 10), promotionAttendCount(기본 3), scorePresent(1.0), scoreLate(0.5), scoreEarlyLeave(0.5), scoreLateAndEarly(0.5), effectiveFrom | 점수는 Decimal(3,1) |
+| Event | title, type(REHEARSAL, CONCERT, MT, ETC), targetScope(ALL, PARTS), startsAt, endsAt, venueId, policyId, canceledAt | |
+| EventTargetPart | eventId, partId | targetScope=PARTS일 때 대상 파트. 파트 묶음을 고르면 저장할 때 개별 파트로 펼친다 |
 | Vote | eventId, memberId, response, respondedAt | (eventId, memberId) 유니크 |
 | Attendance | eventId, memberId, checkInAt, checkOutAt, checkInDistanceM, checkOutDistanceM, status, score | (eventId, memberId) 유니크 |
 | AttendanceRequest | attendanceId, reason, memo, decidedBy, decidedAt, decision | |
@@ -121,6 +126,23 @@ erDiagram
 
 - 임시 출석은 status=PENDING, 점수 없음. 승인되면 입장 시각 기준으로 다시 계산한다.
 - 운영진 수정과 정책 변경 시 재계산하고 `AttendanceLog`를 남긴다.
+
+### 6.1 일정 대상자
+
+```
+isTarget(event, member) =
+  member.status == ACTIVE
+  and (event.targetScope == ALL or member.partId in event.targetParts)
+```
+
+- 투표, 입장/퇴장, 알림, 출석 통계는 모두 `isTarget`인 단원만 대상으로 한다.
+- 대상이 아닌 단원이 입장을 요청하면 403 `EVENT_NOT_TARGET`.
+
+### 6.2 정단원 전환 제안
+
+- 출석이 확정될 때(입장 처리, 임시 출석 승인, 운영진 수정) 신입이면 연습(REHEARSAL) 일정의 출석·지각·조퇴 횟수를 센다.
+- `promotionAttendCount` 이상이고 `promotionSuggestedAt`이 비어 있으면 값을 기록하고 운영진 전원에게 알림 작업을 만든다. 한 번만 제안한다.
+- 운영진이 승인하면 memberType=REGULAR, 보류하면 `promotionDeferredAt`을 기록하고 ST-08 목록에 남긴다.
 
 ## 7. 알림
 
