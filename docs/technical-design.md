@@ -63,7 +63,9 @@ erDiagram
 | --- | --- | --- |
 | Part | name, sortOrder, isActive | 시드로 생성하고 운영진이 파트 관리(ST-10)에서 추가, 수정, 공개/비공개. 비공개(isActive=false) 파트는 가입 신청 선택지에 나오지 않는다. 삭제하지 않음 |
 | PartGroup | name, sortOrder, parts(다대다) | 현악, 목관, 금관, 타악. 운영진이 관리 |
-| Member | name, partId, generation, memberType, position, isPartLeader, role, status, kakaoTalkId, phoneEncrypted, promotionSuggestedAt, promotionDeferredAt | status: PENDING, ACTIVE, ON_LEAVE, LEFT. 삭제하지 않음 |
+| Member | name, partId, joinedYear, memberType, position, isPartLeader, role, status, kakaoTalkId, phoneEncrypted, promotionSuggestedAt, promotionDeferredAt, mergedIntoId, rejectReason, rejectedAt | status: PENDING, ACTIVE, ON_LEAVE, LEFT. 삭제하지 않음. joinedYear는 입단년도(기수 필드는 쓰지 않음). mergedIntoId는 병합으로 LEFT가 된 신청용 단원이 가리키는 기존 단원 |
+| LegacyAttendance | memberId, date, createdBy | 앱 도입 전 과거 출석 날짜. (memberId, date) 유니크. 점수 없음, 통계 제외. 신입의 정단원 조건 횟수에는 더한다 |
+| MemberApprovalLog | memberId, action(APPROVE, MERGE, REJECT, UNDO), actorId, mergedIntoId, replacedAuthAccount, reason, createdAt | 가입 처리와 되돌림 이력. 되돌릴 때 필요한 값(옮긴 로그인 수단, 교체된 연결)을 함께 둔다 |
 | AuthAccount | provider, providerUserId, memberId | (provider, providerUserId) 유니크 |
 | Venue | name, address, lat, lng, radiusM (기본 500) | |
 | AttendancePolicy | lateAfterMin, earlyLeaveBeforeMin(기본 10), promotionAttendCount(기본 3), scorePresent(1.0), scoreLate(0.5), scoreEarlyLeave(0.5), scoreLateAndEarly(0.5), effectiveFrom | 점수는 Decimal(3,1) |
@@ -107,14 +109,22 @@ erDiagram
 3. api가 httpOnly, Secure, SameSite=Lax 쿠키로 액세스 토큰(15분)과 리프레시 토큰(30일, DB 저장, 회전)을 내려준다.
 4. web은 토큰을 직접 다루지 않는다. 401이면 `/auth/refresh`를 한 번 시도한다.
 5. 가드 순서: 로그인 → 승인 상태(ACTIVE) → 신분(신입 제한) → 권한(`@Roles`) → 파트장 범위.
-6. PENDING 단원은 가입 신청, 내 신청 조회/수정, 내 정보, 로그아웃, 처리방침만 호출할 수 있다. 나머지는 403 `MEMBER_NOT_ACTIVE`.
+6. PENDING 단원은 가입 신청, 내 신청 조회/수정, 내 정보, 로그아웃, 처리방침(M3부터는 알림 구독도)만 호출할 수 있다. 나머지는 403 `MEMBER_NOT_ACTIVE`.
 7. 신입(memberType=NEW)은 기본적으로 모든 엔드포인트가 막혀 있고, 허용할 엔드포인트에만 `@AllowNewMember()`를 붙인다(허용 목록 방식). 이렇게 해야 앞으로 만드는 기능이 실수로 신입에게 열리지 않는다. 막히면 403 `MEMBER_NOT_REGULAR`. 허용 범위는 기획서 4.1.1.1과 같다.
+
+### 5.0 판별 기준과 카카오톡 ID
+
+- 로그인 판별은 OAuth 고유 ID(`providerUserId`: 카카오 회원번호, 구글 sub)만 쓴다. 사용자가 신청서에 적는 카카오톡 ID는 단톡방 초대용 텍스트이고, 카카오 로그인이 이 값을 알려 주지도 않으며, 본인이 아무 값이나 적을 수 있어 신뢰할 수 없으므로 판별에 쓰지 않는다.
+- 카카오톡 ID와 전화번호는 운영진이 병합할 때 명단에 있는 값과 맞는지 보는 확인용으로만 쓴다(명단 대조 카드에 일치 여부만 보여 주고 값은 마스킹한다).
+- 로그인 수단이 막힌 단원은 다른 수단으로 로그인해 새로 신청하고 운영진이 병합 승인한다. 같은 종류의 새 계정이면 병합 때 기존 같은 종류의 연결을 해제하고 새로 연결한다(교체 병합, 이력에 남김).
 
 ### 5.1 가입 승인과 병합
 
 - 가입 신청: PENDING 단원에 파트, 이름, 카카오톡 ID, 전화번호(암호화), 동의 시각을 저장한다. 이름과 파트는 운영진이 대조할 수 있도록 신청 때 받은 값을 그대로 둔다.
-- 승인: status=ACTIVE, memberType=NEW로 바꾼다.
-- 병합 승인: 운영진이 고른 기존 단원에게 신청자의 `AuthAccount`를 옮기고, 기존 단원의 이름, 파트, 신분, 출석 기록은 그대로 둔다. 연락처는 신청서 값으로 채우되 기존 값이 있으면 운영진이 고른다. 신청용 단원은 지우지 않고 상태를 LEFT로 바꾸고 병합 대상 id를 기록한다(감사용). 같은 로그인 수단이 기존 단원에게 이미 있으면 병합할 수 없다(409).
+- 승인: status=ACTIVE, memberType=NEW, joinedYear=승인한 해(운영진이 고칠 수 있음)로 바꾼다.
+- 병합 후보 조회: 신청자와 이름이 같은 단원을 이름 기준으로 찾고, 직접 검색도 지원한다. 로그인 수단이 없는 명단 단원이 우선 노출된다.
+- 병합 승인: 운영진이 고른 기존 단원에게 신청자의 `AuthAccount`를 옮기고, 기존 단원의 이름, 파트, 신분, 출석 기록은 그대로 둔다. 연락처는 신청서 값으로 채우되 기존 값이 있으면 운영진이 고른다. 신청용 단원은 지우지 않고 상태를 LEFT로 바꾸고 병합 대상 id를 기록한다(감사용). 같은 종류의 로그인 수단이 기존 단원에게 이미 있으면 기본은 409이고, 운영진이 "교체 병합"을 고르면 기존 연결을 해제하고 `replacedAuthAccount`에 기록한 뒤 연결한다.
+- 되돌리기: 처리 완료 목록에서 한다. 승인은 status를 PENDING으로, 병합은 옮긴 로그인 수단을 신청용 단원으로 돌려놓고(교체했다면 해제했던 연결도 복원) 신청용 단원을 PENDING으로, 반려는 반려 사유를 지우고 대기로 되돌린다. 승인 뒤에 출석, 투표 기록이 생겼으면 409 `APPROVAL_NOT_REVERTIBLE`이고 단원 상세에서 직접 고친다. 모두 `MemberApprovalLog`에 남긴다.
 - 반려: 상태는 PENDING으로 두고 반려 사유와 시각을 기록한다. 신청자가 내용을 고쳐 다시 신청하면 사유를 지우고 대기로 돌아간다.
 
 ## 6. 출석 판정
@@ -154,12 +164,19 @@ isTarget(event, member) =
 - `promotionAttendCount` 이상이고 `promotionSuggestedAt`이 비어 있으면 값을 기록하고 운영진 전원에게 알림 작업을 만든다. 한 번만 제안한다.
 - 운영진이 승인하면 memberType=REGULAR, 보류하면 `promotionDeferredAt`을 기록하고 ST-08 목록에 남긴다.
 
+### 6.2 단원 등록과 과거 출석, 연도별 점수
+
+- 단원 등록(ST-11)과 일괄 등록(ST-12)은 status=ACTIVE, 로그인 수단 없는 단원을 만든다. 일괄 등록은 한 번에 최대 200행이고, 행마다 검증해서 정상 행만 한 트랜잭션으로 저장한다. 파트는 공개된(isActive) 파트 이름과 일치해야 하며, 같은 이름과 파트의 단원이 있으면 중복으로 보고 건너뛴다. 응답에 행별 결과(등록, 건너뜀, 오류와 이유)를 돌려준다. 같은 요청을 다시 보내도 중복이 생기지 않는다.
+- 과거 출석은 `LegacyAttendance`에 날짜만 저장한다. 정단원 조건 횟수는 `Attendance`(연습 출석, 지각, 조퇴)와 `LegacyAttendance`를 더해 센다.
+- 연도별 출석 점수는 `Attendance.score`를 일정 시작 시각(Asia/Seoul)의 연도별로 합해서 구한다. `Attendance` 기록은 지우지 않으므로 해마다 값이 남고, 탈단 뒤 연락처를 지워도 이름과 연도별 점수는 남는다. 연도별 합계는 정책이 바뀌어 재계산되면 함께 바뀐다.
+
 ## 7. 알림
 
 - 일정 생성/수정 시 `NotificationJob`을 만든다(10분 전, 지각 기준 시각).
 - Cloud Scheduler가 1분마다 `/internal/jobs/run`(공유 비밀 헤더)을 호출해 `runAt <= now`인 작업을 처리한다.
 - 같은 작업을 두 번 실행해도 알림이 한 번만 가도록 상태를 잠그고 처리한다.
 - 웹 푸시는 VAPID 키를 쓰고, 만료된 구독(410)은 지운다.
+- (M3) 가입 승인, 반려, 되돌림 알림은 신청자 본인에게 보낸다. 신청자는 아직 ACTIVE가 아니므로 `PushSubscription` 등록 API는 PENDING 상태에서도 허용해야 하고, 알림 작업 유형 `SIGNUP_DECIDED`를 추가한다. M1에서는 구현하지 않고, 승인 대기 화면에서 직접 상태를 확인한다.
 
 ## 8. 파일 (M5)
 
