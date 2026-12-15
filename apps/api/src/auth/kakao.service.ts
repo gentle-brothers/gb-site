@@ -4,19 +4,14 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { OAuthClient, OAuthProfile } from './oauth.types.js';
 
 const AUTHORIZE_URL = 'https://kauth.kakao.com/oauth/authorize';
 const TOKEN_URL = 'https://kauth.kakao.com/oauth/token';
 const USER_ME_URL = 'https://kapi.kakao.com/v2/user/me';
 
-export interface KakaoProfile {
-  /** 카카오 회원번호. AuthAccount.providerUserId로 쓴다. */
-  id: string;
-  nickname: string | null;
-}
-
 @Injectable()
-export class KakaoService {
+export class KakaoService implements OAuthClient {
   constructor(private readonly config: ConfigService) {}
 
   buildAuthorizeUrl(state: string) {
@@ -30,7 +25,7 @@ export class KakaoService {
   }
 
   /** 인가 코드를 카카오 프로필로 바꾼다. 카카오 액세스 토큰은 저장하지 않고 바로 버린다. */
-  async fetchProfile(code: string): Promise<KakaoProfile> {
+  async fetchProfile(code: string): Promise<OAuthProfile> {
     const { clientId, clientSecret, redirectUri } = this.settings();
 
     const body = new URLSearchParams({

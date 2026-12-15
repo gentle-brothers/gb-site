@@ -89,6 +89,8 @@ model AuthAccount {
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@unique([provider, providerUserId])
+  /// 한 단원에 같은 로그인 수단은 하나만 연결한다.
+  @@unique([memberId, provider])
   @@index([memberId])
   @@map("auth_account")
 }

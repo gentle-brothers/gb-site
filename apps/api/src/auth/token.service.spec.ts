@@ -1,4 +1,5 @@
 import { UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -29,6 +30,7 @@ describe('TokenService', () => {
         TokenService,
         { provide: PrismaService, useValue: { refreshToken } },
         { provide: JwtService, useValue: { signAsync: vi.fn().mockResolvedValue('access') } },
+        { provide: ConfigService, useValue: { getOrThrow: () => 'secret' } },
       ],
     }).compile();
     service = module.get(TokenService);
@@ -85,5 +87,44 @@ describe('TokenService', () => {
     refreshToken.findUnique.mockResolvedValue(null);
     await service.revoke('raw');
     expect(refreshToken.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('TokenService 연결 토큰', () => {
+  const config = { getOrThrow: () => 'test-secret-test-secret-test-secret' };
+  const build = () => {
+    const jwt = new JwtService({ secret: config.getOrThrow() });
+    return {
+      jwt,
+      service: new TokenService({} as PrismaService, jwt, config as unknown as ConfigService),
+    };
+  };
+
+  it('같은 provider로 검증하면 단원 id를 돌려준다', async () => {
+    const { service } = build();
+    const token = await service.signLinkToken('m1', 'GOOGLE');
+    await expect(service.verifyLinkToken(token, 'GOOGLE')).resolves.toBe('m1');
+  });
+
+  it('다른 provider로는 검증되지 않는다', async () => {
+    const { service } = build();
+    const token = await service.signLinkToken('m1', 'GOOGLE');
+    await expect(service.verifyLinkToken(token, 'KAKAO')).resolves.toBeNull();
+  });
+
+  it('변조되거나 만료된 토큰은 null', async () => {
+    const { service } = build();
+    await expect(service.verifyLinkToken('garbage', 'GOOGLE')).resolves.toBeNull();
+    const expired = await new JwtService({ secret: `${config.getOrThrow()}:oauth-link` }).signAsync(
+      { sub: 'm1', provider: 'GOOGLE' },
+      { expiresIn: -10 },
+    );
+    await expect(service.verifyLinkToken(expired, 'GOOGLE')).resolves.toBeNull();
+  });
+
+  it('액세스 토큰(다른 서명 키)은 연결 토큰으로 인정되지 않는다', async () => {
+    const { service, jwt } = build();
+    const access = await jwt.signAsync({ sub: 'm1', provider: 'GOOGLE' });
+    await expect(service.verifyLinkToken(access, 'GOOGLE')).resolves.toBeNull();
   });
 });

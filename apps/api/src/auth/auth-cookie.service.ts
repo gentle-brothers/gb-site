@@ -5,6 +5,7 @@ import {
   ACCESS_COOKIE,
   ACCESS_TTL_SEC,
   AUTH_COOKIE_PATH,
+  OAUTH_LINK_COOKIE,
   OAUTH_STATE_COOKIE,
   OAUTH_STATE_TTL_MS,
   REFRESH_COOKIE,
@@ -44,6 +45,15 @@ export class AuthCookieService {
 
   clearOAuthState(res: Response) {
     res.clearCookie(OAUTH_STATE_COOKIE, { ...this.base(), path: AUTH_COOKIE_PATH });
+    res.clearCookie(OAUTH_LINK_COOKIE, { ...this.base(), path: AUTH_COOKIE_PATH });
+  }
+
+  setOAuthLink(res: Response, token: string) {
+    res.cookie(OAUTH_LINK_COOKIE, token, {
+      ...this.base(),
+      path: AUTH_COOKIE_PATH,
+      maxAge: OAUTH_STATE_TTL_MS,
+    });
   }
 
   private base(): CookieOptions {

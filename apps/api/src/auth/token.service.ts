@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { MemberStatus } from '@gentle-brothers/shared';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -18,7 +19,36 @@ export class TokenService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
+    private readonly config: ConfigService,
   ) {}
+
+  /**
+   * 계정 연결 흐름용 단기 토큰. "어느 단원에게 어느 수단을 연결하는지"를 콜백까지 위조 없이 전달한다.
+   * 액세스 토큰과 서명 키를 달리해서 이 토큰으로는 로그인할 수 없다.
+   */
+  signLinkToken(memberId: string, provider: string) {
+    return this.jwt.signAsync(
+      { sub: memberId, provider },
+      { secret: this.linkSecret(), expiresIn: 10 * 60 },
+    );
+  }
+
+  /** 유효하고 provider가 같으면 단원 id를, 아니면 null을 돌려준다. */
+  async verifyLinkToken(token: string, provider: string) {
+    try {
+      const payload = await this.jwt.verifyAsync<{ sub: string; provider: string }>(
+        token,
+        { secret: this.linkSecret(), algorithms: ['HS256'] },
+      );
+      return payload.provider === provider ? payload.sub : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private linkSecret() {
+    return `${this.config.getOrThrow<string>('JWT_ACCESS_SECRET')}:oauth-link`;
+  }
 
   /** 새 로그인: 새 토큰 가족을 시작한다. */
   issue(member: { id: string; role: string }) {
