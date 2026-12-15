@@ -18,6 +18,12 @@ export const ApiErrorCode = {
   SIGNUP_NOT_PENDING: 'SIGNUP_NOT_PENDING',
   /** 고른 파트가 없거나 공개되지 않은 파트다. */
   PART_NOT_AVAILABLE: 'PART_NOT_AVAILABLE',
+  /** 신청이 이미 처리됐거나 지금 상태에서 할 수 없는 처리다(이미 승인, 이미 반려, 되돌릴 처리가 없음 등). */
+  APPROVAL_INVALID_STATE: 'APPROVAL_INVALID_STATE',
+  /** 병합하려는 기존 단원에게 같은 종류의 로그인 수단이 이미 있다. 교체 병합을 골라야 한다. */
+  AUTH_ACCOUNT_CONFLICT: 'AUTH_ACCOUNT_CONFLICT',
+  /** 병합 대상이 없거나 병합할 수 없는 단원이다. */
+  MERGE_TARGET_INVALID: 'MERGE_TARGET_INVALID',
   /** 승인 뒤 출석, 투표 기록이 있어 되돌릴 수 없다. */
   APPROVAL_NOT_REVERTIBLE: 'APPROVAL_NOT_REVERTIBLE',
 } as const;

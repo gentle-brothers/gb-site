@@ -124,9 +124,14 @@ erDiagram
 
 - 가입 신청: PENDING 단원에 파트, 이름, 카카오톡 ID, 전화번호(암호화), 동의 시각을 저장한다. `GET/PUT /signup`이며 신청, 승인 전 수정, 반려 뒤 재신청이 모두 같은 `PUT`이다. 전화번호를 비우면 이미 낸 번호를 유지하고, 값은 신청자에게도 다시 내려주지 않는다(입력 여부만). 공개되지 않은 파트는 400 `PART_NOT_AVAILABLE`, PENDING이 아니면 409 `SIGNUP_NOT_PENDING`. 이름과 파트는 운영진이 대조할 수 있도록 신청 때 받은 값을 그대로 둔다.
 - 승인: status=ACTIVE, memberType=NEW, joinedYear=승인한 해(운영진이 고칠 수 있음)로 바꾼다.
-- 병합 후보 조회: 신청자와 이름이 같은 단원을 이름 기준으로 찾고, 직접 검색도 지원한다. 로그인 수단이 없는 명단 단원이 우선 노출된다.
+- 병합 후보 조회: 신청자와 이름이 같은 단원을 이름 기준으로 찾고, 직접 검색도 지원한다. 직접 검색은 초성 검색(`ㅎㄱㄷ`), 완성 글자와 초성 혼합(`홍ㄱ`), 입력 중인 글자(`홍기`)를 지원한다. 구현은 `packages/shared`의 `matchesKoreanName`(es-hangul)이고, 단원 수가 적어 DB가 아니라 서버에서 거른다. 단원 목록 검색(ST-02)도 같은 함수를 쓴다. 로그인 수단이 없는 명단 단원이 우선 노출된다.
 - 병합 승인: 운영진이 고른 기존 단원에게 신청자의 `AuthAccount`를 옮기고, 기존 단원의 이름, 파트, 신분, 출석 기록은 그대로 둔다. 연락처는 신청서 값으로 채우되 기존 값이 있으면 운영진이 고른다. 신청용 단원은 지우지 않고 상태를 LEFT로 바꾸고 병합 대상 id를 기록한다(감사용). 같은 종류의 로그인 수단이 기존 단원에게 이미 있으면 기본은 409이고, 운영진이 "교체 병합"을 고르면 기존 연결을 해제하고 `replacedAuthAccount`에 기록한 뒤 연결한다.
 - 되돌리기: 처리 완료 목록에서 한다. 승인은 status를 PENDING으로, 병합은 옮긴 로그인 수단을 신청용 단원으로 돌려놓고(교체했다면 해제했던 연결도 복원) 신청용 단원을 PENDING으로, 반려는 반려 사유를 지우고 대기로 되돌린다. 승인 뒤에 출석, 투표 기록이 생겼으면 409 `APPROVAL_NOT_REVERTIBLE`이고 단원 상세에서 직접 고친다. 모두 `MemberApprovalLog`에 남긴다.
+- API(`/approvals`, 운영진 이상): `GET /approvals?tab=waiting|rejected|done`(목록과 건수), `GET /approvals/:id`(상세, 병합 후보, 전화번호 복호화), `GET /approvals/:id/merge-targets?q=`(직접 검색), `POST /approvals/:id/approve|merge|reject|undo`. 오류는 409 `APPROVAL_INVALID_STATE`(이미 처리됨 등), 409 `AUTH_ACCOUNT_CONFLICT`, 400 `MERGE_TARGET_INVALID`, 409 `APPROVAL_NOT_REVERTIBLE`이다.
+- 병합하면 신청자의 리프레시 토큰을 모두 폐기한다(다시 로그인하면 기존 단원으로 들어간다). 병합을 되돌리면 기존 단원의 리프레시 토큰도 폐기한다(잘못 병합한 경우 남의 계정 세션이 남지 않도록).
+- 연락처는 기존 단원에게 없을 때만 신청서 값으로 채우고, 채웠는지는 `movedAuthAccount`에 남겨 되돌릴 때 비운다. 기존 값을 신청서 값으로 덮어쓰는 선택은 두지 않았다(단원 상세에서 고친다).
+- 처리 완료 목록은 단원별 가장 최근 이력이 승인, 병합, 반려이고 지금 상태와 맞는 건이다. 가장 최근 이력이 UNDO면 되돌릴 것이 없다.
+- 되돌리기 가능 여부(`APPROVAL_NOT_REVERTIBLE`)는 `MemberActivityService.hasRecordsSince`가 판단한다. 출석, 투표 모델이 생기기 전에는 항상 false이므로, 그 모델을 추가하는 작업에서 반드시 이 함수를 채운다.
 - 반려: 상태는 PENDING으로 두고 반려 사유와 시각을 기록한다. 신청자가 내용을 고쳐 다시 신청하면 사유를 지우고 대기로 돌아간다.
 
 ## 6. 출석 판정
