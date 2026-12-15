@@ -103,10 +103,19 @@ erDiagram
 ## 5. 인증
 
 1. web이 `/api/v1/auth/kakao`(또는 google)로 이동한다.
-2. api가 OAuth 콜백을 받아 `AuthAccount`로 단원을 찾는다. 없으면 가입 대기 단원을 만든다.
+2. api가 OAuth 콜백을 받아 `AuthAccount`로 단원을 찾는다. 판별 기준은 `(provider, providerUserId)` 하나뿐이다. 없으면 이름만 있는 가입 대기 단원(status=PENDING, partId 없음)과 `AuthAccount`를 만든다.
 3. api가 httpOnly, Secure, SameSite=Lax 쿠키로 액세스 토큰(15분)과 리프레시 토큰(30일, DB 저장, 회전)을 내려준다.
 4. web은 토큰을 직접 다루지 않는다. 401이면 `/auth/refresh`를 한 번 시도한다.
-5. 가드 순서: 로그인 → 승인 상태(ACTIVE) → 권한(`@Roles`) → 파트장 범위.
+5. 가드 순서: 로그인 → 승인 상태(ACTIVE) → 신분(신입 제한) → 권한(`@Roles`) → 파트장 범위.
+6. PENDING 단원은 가입 신청, 내 신청 조회/수정, 내 정보, 로그아웃, 처리방침만 호출할 수 있다. 나머지는 403 `MEMBER_NOT_ACTIVE`.
+7. 신입(memberType=NEW)은 기본적으로 모든 엔드포인트가 막혀 있고, 허용할 엔드포인트에만 `@AllowNewMember()`를 붙인다(허용 목록 방식). 이렇게 해야 앞으로 만드는 기능이 실수로 신입에게 열리지 않는다. 막히면 403 `MEMBER_NOT_REGULAR`. 허용 범위는 기획서 4.1.1.1과 같다.
+
+### 5.1 가입 승인과 병합
+
+- 가입 신청: PENDING 단원에 파트, 이름, 카카오톡 ID, 전화번호(암호화), 동의 시각을 저장한다. 이름과 파트는 운영진이 대조할 수 있도록 신청 때 받은 값을 그대로 둔다.
+- 승인: status=ACTIVE, memberType=NEW로 바꾼다.
+- 병합 승인: 운영진이 고른 기존 단원에게 신청자의 `AuthAccount`를 옮기고, 기존 단원의 이름, 파트, 신분, 출석 기록은 그대로 둔다. 연락처는 신청서 값으로 채우되 기존 값이 있으면 운영진이 고른다. 신청용 단원은 지우지 않고 상태를 LEFT로 바꾸고 병합 대상 id를 기록한다(감사용). 같은 로그인 수단이 기존 단원에게 이미 있으면 병합할 수 없다(409).
+- 반려: 상태는 PENDING으로 두고 반려 사유와 시각을 기록한다. 신청자가 내용을 고쳐 다시 신청하면 사유를 지우고 대기로 돌아간다.
 
 ## 6. 출석 판정
 
@@ -132,6 +141,7 @@ erDiagram
 ```
 isTarget(event, member) =
   member.status == ACTIVE
+  and (member.memberType == REGULAR or event.type == REHEARSAL)
   and (event.targetScope == ALL or member.partId in event.targetParts)
 ```
 
