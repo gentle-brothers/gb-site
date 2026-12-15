@@ -259,7 +259,6 @@ export function BulkForm() {
             {!done && (
               <Button
                 type="button"
-                size="lg"
                 className="md:min-w-48"
                 disabled={bulk.isPending || shown.summary.ok === 0}
                 onClick={submit}
