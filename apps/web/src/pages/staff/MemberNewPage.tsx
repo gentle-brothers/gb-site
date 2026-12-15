@@ -11,7 +11,7 @@ export function MemberNewPage() {
   const mode = params.get('mode') === 'bulk' ? 'bulk' : 'one'
 
   return (
-    <div className={cn('mx-auto w-full', mode === 'bulk' ? 'max-w-4xl' : 'max-w-xl')}>
+    <div className={cn('mx-auto w-full', mode === 'bulk' ? 'max-w-3xl' : 'max-w-xl')}>
       <PageHeader
         title="단원 등록"
         description="앱을 쓰기 전부터 있던 단원을 명단에 등록해요. 본인이 로그인해 가입 신청하면 이 단원에 병합해서 연결해요."

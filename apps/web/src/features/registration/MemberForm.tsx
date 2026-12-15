@@ -20,6 +20,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useParts } from '@/features/parts/hooks'
+import { FormCard } from './FormCard'
 import { PartChips } from './PartChips'
 import { ApiError } from '@/lib/api'
 import { useCheckDuplicates, useRegisterMember } from './hooks'
@@ -52,19 +53,6 @@ function FormField({
       {hint && <FieldDescription>{hint}</FieldDescription>}
       {error && <FieldError>{error}</FieldError>}
     </Field>
-  )
-}
-
-/** 묶음 카드. 비슷한 입력 항목을 하나로 묶어 보여 준다. */
-function FormCard({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-5 border border-border bg-card p-4">
-      <h2 className="text-body font-bold">
-        {title}
-        {note && <span className="ml-2 text-caption font-normal text-muted-foreground">· {note}</span>}
-      </h2>
-      {children}
-    </section>
   )
 }
 
