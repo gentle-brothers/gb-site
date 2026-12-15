@@ -72,6 +72,7 @@
     --color-popover: var(--popover);
     --color-card-foreground: var(--card-foreground);
     --color-card: var(--card);
+    --color-canvas: var(--canvas);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
     /* 모서리는 직각. 구분은 1px 선으로 한다. */
@@ -87,6 +88,8 @@
 :root {
     --background: #ffffff;
     --foreground: #0e1a33;
+    /* 운영진 화면의 바탕. 라이트는 연한 회색 바탕 위에 흰 카드, 다크는 바탕보다 밝은 카드 */
+    --canvas: #f5f7fa;
     --card: #ffffff;
     --card-foreground: #0e1a33;
     --popover: #ffffff;
@@ -144,6 +147,7 @@
 .dark {
     --background: #09132a;
     --foreground: #edf0f6;
+    --canvas: #09132a;
     --card: #101c38;
     --card-foreground: #edf0f6;
     --popover: #101c38;
@@ -200,4 +204,21 @@
   html {
     @apply font-sans;
     }
+  /* Tailwind 기본 스타일은 버튼 커서를 화살표로 둔다. 누를 수 있는 것은 손가락 모양으로 */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='tab'],
+  [role='checkbox'],
+  [role='radio'],
+  [role='switch'],
+  [role='option'],
+  summary,
+  select:not(:disabled),
+  label[for] {
+    cursor: pointer;
+  }
+  button:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
 }

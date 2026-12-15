@@ -6,16 +6,24 @@ import { ApprovalsService } from './approvals.service.js';
 import { MemberActivityService } from './member-activity.service.js';
 import { PartsController } from './parts.controller.js';
 import { PartsService } from './parts.service.js';
+import { RegistrationController } from './registration.controller.js';
+import { RegistrationService } from './registration.service.js';
 import { SignupController } from './signup.controller.js';
 import { SignupService } from './signup.service.js';
 
 @Module({
-  controllers: [PartsController, SignupController, ApprovalsController],
+  controllers: [
+    PartsController,
+    SignupController,
+    ApprovalsController,
+    RegistrationController,
+  ],
   providers: [
     MembersService,
     PartsService,
     SignupService,
     ApprovalsService,
+    RegistrationService,
     MemberActivityService,
     PhoneCipher,
   ],

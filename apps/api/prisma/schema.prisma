@@ -15,6 +15,15 @@ enum MemberType {
   REGULAR
 }
 
+/// 파트의 악기군. 단원 등록에서 파트를 묶어 보여 줄 때 쓴다.
+enum PartSection {
+  BRASS
+  WOODWIND
+  STRINGS
+  PERCUSSION_PIANO
+  CONDUCTOR
+}
+
 enum Position {
   CONCERTMASTER
   PRINCIPAL
@@ -54,6 +63,8 @@ model Part {
   sortOrder Int      @map("sort_order")
   /// false이면 가입 신청의 파트 선택지에 나오지 않는다. 파트는 삭제하지 않고 비공개로 바꾼다.
   isActive  Boolean  @default(true) @map("is_active")
+  /// 악기군. 아직 지정하지 않은 파트는 비어 있고, 목록에서 "기타"로 묶는다.
+  section   PartSection?
   members   Member[]
 
   @@map("part")
@@ -69,6 +80,8 @@ model Member {
   part         Part?        @relation(fields: [partId], references: [id])
   /// 입단년도(예: 2023). 기수는 따로 두지 않는다. 가입 승인 때 승인한 해로 채운다.
   joinedYear   Int?         @map("joined_year")
+  /// 입단 월(1~12). 단원 등록으로 만든 단원만 채우고, 가입 승인으로 만든 단원은 비어 있다.
+  joinedMonth  Int?         @map("joined_month") @db.SmallInt
   memberType   MemberType   @default(NEW) @map("member_type")
   position     Position     @default(TUTTI)
   isPartLeader Boolean      @default(false) @map("is_part_leader")

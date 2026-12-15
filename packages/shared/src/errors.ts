@@ -24,6 +24,10 @@ export const ApiErrorCode = {
   AUTH_ACCOUNT_CONFLICT: 'AUTH_ACCOUNT_CONFLICT',
   /** 병합 대상이 없거나 병합할 수 없는 단원이다. */
   MERGE_TARGET_INVALID: 'MERGE_TARGET_INVALID',
+  /** 같은 이름과 파트의 단원이 이미 있다. 그래도 등록하려면 allowDuplicate를 켠다. details.duplicates에 기존 단원이 있다. */
+  MEMBER_DUPLICATE: 'MEMBER_DUPLICATE',
+  /** 일괄 등록이 한 번에 받을 수 있는 행 수를 넘었다. */
+  BULK_TOO_MANY_ROWS: 'BULK_TOO_MANY_ROWS',
   /** 승인 뒤 출석, 투표 기록이 있어 되돌릴 수 없다. */
   APPROVAL_NOT_REVERTIBLE: 'APPROVAL_NOT_REVERTIBLE',
 } as const;
