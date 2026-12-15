@@ -13,6 +13,9 @@ React + Vite + TypeScript로 만든 모바일 우선 PWA. 단원은 주로 휴�
 - 라우팅: React Router
 - 서버 상태: TanStack Query. 서버 데이터를 전역 상태(useState, Context)에 복사해 두지 않는다.
 - UI: Tailwind CSS + shadcn/ui. 새 컴포넌트가 필요하면 먼저 shadcn/ui에 있는지 확인한다.
+  - 추가는 `pnpm exec shadcn add <이름>`(apps/web에서). 가져온 뒤 프로젝트 토큰에 맞게 고친다(반지름 0, 터치 영역 44px, `text-body` 같은 글자 크기 토큰). 직접 만들지 않는다.
+  - CLI가 `import { cn } from "cn"`을 만들고 `cn` 패키지를 `package.json`에 넣는다. 둘 다 잘못된 것이므로 import를 `@/lib/utils`로 고치고 `pnpm remove cn`을 한다. `cn`은 `src/lib/utils.ts`에 있고, 글자 크기 토큰을 tailwind-merge에 등록해 둔 것이라 바꾸지 않는다.
+  - `--overwrite`는 우리가 고친 컴포넌트를 덮어쓰니, 쓰기 전에 `git diff`로 고친 내용을 확인한다.
 - 폼: react-hook-form + zod. 스키마는 가능하면 `@gentle-brothers/shared`의 것을 재사용한다.
 - PWA: vite-plugin-pwa (manifest, service worker, 웹 푸시)
 

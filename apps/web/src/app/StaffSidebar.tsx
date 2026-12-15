@@ -1,5 +1,6 @@
 import { ChevronsLeft, ChevronsRight } from 'lucide-react'
 import { NavLink } from 'react-router'
+import { useWaitingCount } from '@/features/approvals/hooks'
 import { useSidebarCollapsed } from '@/features/layout/useSidebarCollapsed'
 import { cn } from '@/lib/utils'
 import type { NavItem } from './navItems'
@@ -13,6 +14,7 @@ const MANAGE_PATH = '/staff'
  */
 export function StaffSidebar({ items }: { items: NavItem[] }) {
   const [collapsed, setCollapsed] = useSidebarCollapsed()
+  const waiting = useWaitingCount()
 
   return (
     <aside
@@ -79,6 +81,11 @@ export function StaffSidebar({ items }: { items: NavItem[] }) {
                       className="flex h-10 items-center border-l-2 border-transparent pr-6 pl-10 text-label font-medium text-muted-foreground hover:bg-sidebar-accent aria-[current=page]:border-highlight aria-[current=page]:bg-background aria-[current=page]:font-bold aria-[current=page]:text-foreground"
                     >
                       {sub.label}
+                      {sub.to === '/staff/approvals' && !!waiting && (
+                        <span className="ml-2 bg-primary px-1.5 text-caption font-semibold text-primary-foreground">
+                          {waiting}
+                        </span>
+                      )}
                     </NavLink>
                   ))}
                 </div>

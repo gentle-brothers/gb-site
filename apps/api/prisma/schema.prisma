@@ -145,9 +145,9 @@ model MemberApprovalLog {
   actor               Member               @relation("ApprovalLogActor", fields: [actorId], references: [id])
   mergedIntoId        String?              @map("merged_into_id") @db.Uuid
   mergedInto          Member?              @relation("ApprovalLogMergedInto", fields: [mergedIntoId], references: [id])
-  /// 병합으로 옮긴 로그인 수단 { provider, providerUserId }
+  /// 병합 기록 { accounts: [{ provider, providerUserId }], filledKakaoTalkId, filledPhone }. 되돌릴 때 이 값으로 원래대로 돌린다.
   movedAuthAccount    Json?                @map("moved_auth_account")
-  /// 교체 병합으로 해제한 기존 연결 { provider, providerUserId }
+  /// 교체 병합으로 해제한 기존 연결 [{ provider, providerUserId }]
   replacedAuthAccount Json?                @map("replaced_auth_account")
   reason              String?
   createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)

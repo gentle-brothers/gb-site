@@ -395,10 +395,10 @@ function PartDialog({
           )}
 
           <DialogFooter>
-            <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose}>
               취소
             </Button>
-            <Button type="submit" size="lg" className="flex-2" disabled={pending}>
+            <Button type="submit" disabled={pending}>
               {part ? '저장하기' : '추가하기'}
             </Button>
           </DialogFooter>

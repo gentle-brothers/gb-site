@@ -11,7 +11,13 @@ import {
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
-import { Select } from '@/components/ui/select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { useMe } from '@/features/auth/hooks'
 import { usePartOptions } from '@/features/parts/hooks'
 import { SignupLayout } from '@/features/signup/SignupLayout'
@@ -47,6 +53,9 @@ function SignupForm({ mine }: { mine: MySignup }) {
   const navigate = useNavigate()
   const options = usePartOptions()
   const submit = useSubmitSignup()
+  const partItems = Object.fromEntries(
+    (options.data ?? []).map((part) => [part.id, part.name]),
+  )
   const editing = mine.state !== 'NOT_APPLIED'
 
   const [partId, setPartId] = useState(mine.partId ?? '')
@@ -105,18 +114,24 @@ function SignupForm({ mine }: { mine: MySignup }) {
 
         <Labeled label="파트" required error={errors.partId}>
           <Select
-            aria-label="파트"
-            value={partId}
-            aria-invalid={errors.partId ? true : undefined}
-            wrapperClassName="md:max-w-75"
-            onChange={(event) => setPartId(event.target.value)}
+            value={partId || null}
+            items={partItems}
+            onValueChange={(value) => setPartId(value ?? '')}
           >
-            <option value="">파트를 골라 주세요</option>
-            {options.data?.map((part) => (
-              <option key={part.id} value={part.id}>
-                {part.name}
-              </option>
-            ))}
+            <SelectTrigger
+              aria-label="파트"
+              aria-invalid={errors.partId ? true : undefined}
+              className="md:max-w-75"
+            >
+              <SelectValue placeholder="파트를 골라 주세요" />
+            </SelectTrigger>
+            <SelectContent>
+              {options.data?.map((part) => (
+                <SelectItem key={part.id} value={part.id}>
+                  {part.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
           </Select>
           {options.isError && (
             <p role="alert" className="text-caption text-destructive">
@@ -192,7 +207,7 @@ function SignupForm({ mine }: { mine: MySignup }) {
             <Checkbox
               checked={consent}
               aria-invalid={errors.privacyConsent ? true : undefined}
-              onChange={(event) => setConsent(event.target.checked)}
+              onCheckedChange={setConsent}
             />
             <span>
               개인정보 수집·이용에 동의해요{' '}

@@ -83,3 +83,74 @@ export const rejectMemberSchema = z.object({
     }),
 });
 export type RejectMemberRequest = z.infer<typeof rejectMemberSchema>;
+
+export const APPROVAL_TABS = ['waiting', 'rejected', 'done'] as const;
+export type ApprovalTab = (typeof APPROVAL_TABS)[number];
+
+/** 가입 승인 목록 조회 (ST-01) */
+export const approvalListQuerySchema = z.object({
+  tab: z.enum(APPROVAL_TABS).default('waiting'),
+});
+
+/** 병합 대상 직접 검색 */
+export const mergeTargetQuerySchema = z.object({
+  q: z.string().trim().max(NAME_MAX_LENGTH).default(''),
+});
+
+export interface ApprovalCounts {
+  waiting: number;
+  rejected: number;
+  done: number;
+}
+
+/** 목록의 한 줄. done 탭이면 processed가 채워진다. */
+export interface ApprovalListItem {
+  id: string;
+  name: string;
+  partName: string | null;
+  providers: string[];
+  appliedAt: string | null;
+  /** 이름이 같은 기존 단원이 있다. */
+  hasCandidate: boolean;
+  /** 반려됐다가 다시 신청한 건이다. */
+  reapplied: boolean;
+  processed?: {
+    action: MemberApprovalAction;
+    /** "새 신입", "최하늘(2022기)", 반려 사유 같은 한 줄 설명 */
+    summary: string;
+    at: string;
+    actorName: string;
+  };
+}
+
+/** 병합 후보 또는 검색 결과. 연락처 값은 내려주지 않고 신청서와 맞는지만 알려준다. */
+export interface MergeCandidate {
+  id: string;
+  name: string;
+  partName: string | null;
+  memberType: string;
+  status: string;
+  joinedYear: number | null;
+  providers: string[];
+  legacyAttendanceCount: number;
+  /** 신청서의 카카오톡 ID와 같은지. 명단에 값이 없으면 null */
+  kakaoTalkIdMatches: boolean | null;
+  /** 신청서의 전화번호와 같은지. 명단에 값이 없거나 신청서에 번호가 없으면 null */
+  phoneMatches: boolean | null;
+}
+
+/** 가입 승인 상세. 전화번호는 운영진에게만 풀어서 보여 준다. */
+export interface ApprovalDetail {
+  id: string;
+  state: 'WAITING' | 'REJECTED' | 'DONE';
+  name: string;
+  partName: string | null;
+  providers: string[];
+  kakaoTalkId: string | null;
+  phone: string | null;
+  appliedAt: string | null;
+  privacyConsentedAt: string | null;
+  rejectReason: string | null;
+  reapplied: boolean;
+  candidates: MergeCandidate[];
+}
