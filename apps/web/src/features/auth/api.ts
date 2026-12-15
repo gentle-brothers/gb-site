@@ -1,4 +1,9 @@
-import type { AuthProvider, MemberStatus, Role } from '@gentle-brothers/shared'
+import type {
+  AuthProvider,
+  MemberStatus,
+  MemberType,
+  Role,
+} from '@gentle-brothers/shared'
 import { api } from '@/lib/api'
 
 export interface Me {
@@ -6,6 +11,7 @@ export interface Me {
   name: string
   role: Role
   status: MemberStatus
+  memberType: MemberType
   partId: string | null
   isPartLeader: boolean
 }
