@@ -18,10 +18,11 @@ interface AccessPayload {
 
 type AuthRequest = {
   cookies?: Record<string, string | undefined>;
-  user?: AuthUser;
+  /** 이 가드는 토큰의 id와 role만 채운다. 상태와 신분은 MemberAccessGuard가 DB에서 읽어 채운다. */
+  user?: Pick<AuthUser, 'id' | 'role'>;
 };
 
-/** 전역 가드. @Public()이 아닌 모든 엔드포인트는 유효한 액세스 토큰 쿠키가 필요하다. */
+/** 전역 가드 1단계(로그인). @Public()이 아닌 모든 엔드포인트는 유효한 액세스 토큰 쿠키가 필요하다. */
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(

@@ -63,3 +63,6 @@ export const AttendanceStatus = {
 } as const;
 export type AttendanceStatus =
   (typeof AttendanceStatus)[keyof typeof AttendanceStatus];
+
+export * from './errors.js';
+export * from './signup.js';

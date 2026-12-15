@@ -7,6 +7,7 @@ import {
   Param,
 } from '@nestjs/common';
 import { AuthProvider } from '@gentle-brothers/shared';
+import { AllowNewMember, AllowPending } from '../common/member-access.decorator.js';
 import { CurrentUser, type AuthUser } from '../common/current-user.decorator.js';
 import { AuthService } from './auth.service.js';
 
@@ -16,6 +17,8 @@ const PROVIDERS: Record<string, AuthProvider> = {
 };
 
 /** 내 정보 화면의 "로그인 수단 연결" 목록과 해제. */
+@AllowPending()
+@AllowNewMember()
 @Controller('auth/accounts')
 export class AccountsController {
   constructor(private readonly auth: AuthService) {}
