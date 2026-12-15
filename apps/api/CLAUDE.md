@@ -8,7 +8,7 @@ NestJS 12 (ESM) + Prisma 7 + PostgreSQL(Neon). Cloud Run에 Docker 이미지로 
 - 빌드: `pnpm build` / 린트: `pnpm lint` (oxlint) / 테스트: `pnpm test` (Vitest)
 - 마이그레이션 생성: `pnpm prisma migrate dev --name <설명>`
 - 마이그레이션 적용(배포): `pnpm prisma migrate deploy`
-- 클라이언트 생성: `pnpm prisma generate` (출력 위치 `generated/prisma`, git 제외. 설정은 `prisma.config.ts`)
+- 클라이언트 생성: `pnpm prisma generate` (출력 위치 `src/generated/prisma`, git 제외. 설정은 `prisma.config.ts`)
 
 ## 모듈 구조
 
