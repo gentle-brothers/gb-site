@@ -20,16 +20,19 @@ export function LoginPage() {
   if (me) return <Navigate to="/" replace />
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-8 px-6">
-      <div className="space-y-2">
-        <h1 className="text-2xl font-semibold">젠틀브라더스</h1>
-        <p className="text-sm text-muted-foreground">
+    <main className="mx-auto flex min-h-dvh max-w-120 flex-col justify-center gap-10 px-5">
+      <div className="space-y-3">
+        <p className="text-caption font-semibold tracking-widest text-muted-foreground">
+          GENTLE BROTHERS
+        </p>
+        <h1 className="text-title">젠틀브라더스</h1>
+        <p className="text-label font-normal text-muted-foreground">
           일정 확인과 출석을 한 곳에서 해요.
         </p>
       </div>
 
       {message && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-label font-normal text-destructive">
           {message}
         </p>
       )}
@@ -40,7 +43,7 @@ export function LoginPage() {
           href={loginUrl('KAKAO')}
           className={cn(
             buttonVariants({ size: 'lg' }),
-            'h-11 w-full bg-kakao text-kakao-foreground hover:bg-kakao/90',
+            'w-full bg-kakao text-kakao-foreground hover:bg-kakao/90',
           )}
         >
           카카오로 시작하기
@@ -49,7 +52,7 @@ export function LoginPage() {
           href={loginUrl('GOOGLE')}
           className={cn(
             buttonVariants({ variant: 'outline', size: 'lg' }),
-            'h-11 w-full',
+            'w-full',
           )}
         >
           구글로 시작하기

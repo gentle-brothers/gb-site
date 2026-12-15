@@ -1,18 +1,28 @@
 import { useEffect } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { AuthProvider } from '@gentle-brothers/shared'
 import { Button } from '@/components/ui/button'
+import { PageHeader } from '@/components/PageHeader'
 import { ApiError } from '@/lib/api'
+import type { ThemePreference } from '@/lib/theme'
 import { startLink } from '@/features/auth/api'
 import {
   useAccounts,
+  useLogout,
   useMe,
   useUnlinkAccount,
 } from '@/features/auth/hooks'
+import { useTheme } from '@/features/theme/useTheme'
 
 const PROVIDERS: { provider: AuthProvider; label: string }[] = [
   { provider: AuthProvider.KAKAO, label: '카카오' },
   { provider: AuthProvider.GOOGLE, label: '구글' },
+]
+
+const THEMES: { value: ThemePreference; label: string }[] = [
+  { value: 'system', label: '시스템 설정' },
+  { value: 'light', label: '라이트' },
+  { value: 'dark', label: '다크' },
 ]
 
 const MESSAGES: Record<string, string> = {
@@ -28,6 +38,9 @@ export function MePage() {
   const { data: me } = useMe()
   const { data: accounts, isPending } = useAccounts()
   const unlink = useUnlinkAccount()
+  const logout = useLogout()
+  const { preference, setPreference } = useTheme()
+  const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
 
   const errorKey = params.get('error')
@@ -51,77 +64,102 @@ export function MePage() {
         : null
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col gap-8 px-6 py-10">
-      <div className="space-y-1">
-        <Link to="/" className="text-sm text-muted-foreground">
-          홈으로 돌아가기
-        </Link>
-        <h1 className="text-xl font-semibold">내 정보</h1>
-        <p className="text-sm text-muted-foreground">{me?.name}</p>
-      </div>
+    <>
+      <PageHeader title="내 정보" description={me?.name} />
 
-      <section className="space-y-4">
-        <h2 className="text-base font-medium">로그인 수단</h2>
+      <div className="space-y-10 px-5 pb-10">
+        <section className="space-y-4">
+          <h2 className="text-heading">로그인 수단</h2>
 
-        {linked && (
-          <p role="status" className="text-sm">
-            로그인 수단을 연결했어요.
-          </p>
-        )}
-        {errorKey && (
-          <p role="alert" className="text-sm text-destructive">
-            {MESSAGES[errorKey] ?? '연결하지 못했어요. 다시 시도해 주세요.'}
-          </p>
-        )}
-        {unlinkError && (
-          <p role="alert" className="text-sm text-destructive">
-            {unlinkError}
-          </p>
-        )}
+          {linked && (
+            <p role="status" className="text-label font-normal">
+              로그인 수단을 연결했어요.
+            </p>
+          )}
+          {errorKey && (
+            <p role="alert" className="text-label font-normal text-destructive">
+              {MESSAGES[errorKey] ?? '연결하지 못했어요. 다시 시도해 주세요.'}
+            </p>
+          )}
+          {unlinkError && (
+            <p role="alert" className="text-label font-normal text-destructive">
+              {unlinkError}
+            </p>
+          )}
 
-        <ul className="divide-y rounded-lg border">
-          {PROVIDERS.map(({ provider, label }) => {
-            const isLinked = linkedSet.has(provider)
-            return (
-              <li
-                key={provider}
-                className="flex items-center justify-between gap-3 p-4"
+          <ul className="divide-y divide-border border border-border">
+            {PROVIDERS.map(({ provider, label }) => {
+              const isLinked = linkedSet.has(provider)
+              return (
+                <li
+                  key={provider}
+                  className="flex items-center justify-between gap-3 p-4"
+                >
+                  <div>
+                    <p className="text-body font-semibold">{label}</p>
+                    <p className="text-caption text-muted-foreground">
+                      {isPending ? '확인 중' : isLinked ? '연결됨' : '연결 안 됨'}
+                    </p>
+                  </div>
+                  {isLinked ? (
+                    <Button
+                      variant="outline"
+                      // 마지막 하나는 해제할 수 없다. 서버도 막는다.
+                      disabled={onlyOne || unlink.isPending}
+                      onClick={() => unlink.mutate(provider)}
+                    >
+                      해제하기
+                    </Button>
+                  ) : (
+                    <Button
+                      disabled={isPending}
+                      onClick={() => void startLink(provider)}
+                    >
+                      연결하기
+                    </Button>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+          {onlyOne && !isPending && (
+            <p className="text-caption text-muted-foreground">
+              마지막 로그인 수단은 해제할 수 없어요. 다른 수단을 연결하면 해제할 수 있어요.
+            </p>
+          )}
+        </section>
+
+        <section className="space-y-4">
+          <h2 className="text-heading">화면 모드</h2>
+          <div role="radiogroup" aria-label="화면 모드" className="flex">
+            {THEMES.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={preference === value}
+                onClick={() => setPreference(value)}
+                className="h-12 flex-1 border border-border text-label text-muted-foreground not-first:border-l-0 aria-checked:border-primary aria-checked:bg-primary aria-checked:text-primary-foreground"
               >
-                <div>
-                  <p className="font-medium">{label}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {isPending ? '확인 중' : isLinked ? '연결됨' : '연결 안 됨'}
-                  </p>
-                </div>
-                {isLinked ? (
-                  <Button
-                    variant="outline"
-                    className="h-11"
-                    // 마지막 하나는 해제할 수 없다. 서버도 막는다.
-                    disabled={onlyOne || unlink.isPending}
-                    onClick={() => unlink.mutate(provider)}
-                  >
-                    해제하기
-                  </Button>
-                ) : (
-                  <Button
-                    className="h-11"
-                    disabled={isPending}
-                    onClick={() => void startLink(provider)}
-                  >
-                    연결하기
-                  </Button>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-        {onlyOne && !isPending && (
-          <p className="text-sm text-muted-foreground">
-            마지막 로그인 수단은 해제할 수 없어요. 다른 수단을 연결하면 해제할 수 있어요.
-          </p>
-        )}
-      </section>
-    </main>
+                {label}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <Button
+          variant="outline"
+          className="w-full"
+          disabled={logout.isPending}
+          onClick={() =>
+            logout.mutate(undefined, {
+              onSuccess: () => navigate('/login', { replace: true }),
+            })
+          }
+        >
+          로그아웃하기
+        </Button>
+      </div>
+    </>
   )
 }
