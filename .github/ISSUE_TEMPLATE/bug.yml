@@ -1,0 +1,53 @@
+name: 버그 신고
+description: 의도와 다르게 동작하는 문제
+title: "[Bug] "
+labels: ["type: bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 무슨 문제인가요?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 재현 방법
+      placeholder: |
+        1. 단원 계정으로 로그인
+        2. 오늘 모임에서 입장 버튼 클릭
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 기대한 결과
+    validations:
+      required: true
+  - type: dropdown
+    id: env
+    attributes:
+      label: 환경
+      multiple: true
+      options:
+        - 아이폰 (홈 화면 앱)
+        - 아이폰 (사파리)
+        - 안드로이드 (홈 화면 앱)
+        - 안드로이드 (크롬)
+        - PC 브라우저
+  - type: dropdown
+    id: severity
+    attributes:
+      label: 심각도
+      options:
+        - 출석을 못 함 (긴급)
+        - 기능 일부가 안 됨
+        - 불편하지만 우회 가능
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 스크린샷이나 오류 로그
+      description: 전화번호 등 개인정보는 가리고 올려주세요.

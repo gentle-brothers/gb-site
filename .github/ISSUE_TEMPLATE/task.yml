@@ -1,0 +1,21 @@
+name: 작업
+description: 설정, 리팩터링, 문서, 인프라 등 기능이 아닌 작업
+title: "[Task] "
+labels: ["type: task"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 할 일
+      value: |
+        - [ ] 
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: 이유
+  - type: textarea
+    id: done
+    attributes:
+      label: 완료 조건

@@ -1,0 +1,46 @@
+name: 기능 요청
+description: 새 기능이나 기존 기능 개선
+title: "[Feat] "
+labels: ["type: feature"]
+body:
+  - type: textarea
+    id: background
+    attributes:
+      label: 배경
+      description: "누가, 왜 필요한가요? (예: 파트장이 임시 출석 신청을 한눈에 봐야 한다)"
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 할 일
+      description: 구현할 내용을 체크리스트로 적어주세요.
+      value: |
+        - [ ] 
+        - [ ] 
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 완료 조건
+      description: 이게 되면 끝난 것으로 본다. 테스트할 수 있게 구체적으로 적어주세요.
+      placeholder: |
+        - 반경 500m 밖에서는 입장 버튼이 비활성화된다
+        - 지각 기준 10분일 때 10분 1초 입장은 지각 0.5점
+    validations:
+      required: true
+  - type: checkboxes
+    id: area
+    attributes:
+      label: 영역
+      options:
+        - label: web (프론트엔드)
+        - label: api (백엔드)
+        - label: shared (공유 타입)
+        - label: DB 스키마 변경 있음
+  - type: textarea
+    id: design
+    attributes:
+      label: 화면/참고 자료
+      description: 화면 스케치, 설계 문서 링크, 관련 이슈
