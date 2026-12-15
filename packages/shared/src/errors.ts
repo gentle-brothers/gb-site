@@ -14,6 +14,10 @@ export const ApiErrorCode = {
   PART_NAME_TAKEN: 'PART_NAME_TAKEN',
   /** 순서 변경 요청이 현재 파트 목록과 맞지 않는다. */
   PART_ORDER_MISMATCH: 'PART_ORDER_MISMATCH',
+  /** 가입 신청은 승인 대기(PENDING) 단원만 낼 수 있다. */
+  SIGNUP_NOT_PENDING: 'SIGNUP_NOT_PENDING',
+  /** 고른 파트가 없거나 공개되지 않은 파트다. */
+  PART_NOT_AVAILABLE: 'PART_NOT_AVAILABLE',
   /** 승인 뒤 출석, 투표 기록이 있어 되돌릴 수 없다. */
   APPROVAL_NOT_REVERTIBLE: 'APPROVAL_NOT_REVERTIBLE',
 } as const;

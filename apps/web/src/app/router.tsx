@@ -5,17 +5,21 @@ import { MePage } from '@/pages/MePage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
 import { PartsPage } from '@/pages/staff/PartsPage'
 import { StaffMenuPage } from '@/pages/staff/StaffMenuPage'
+import { PrivacyPage } from '@/pages/PrivacyPage'
 import { SignupPage } from '@/pages/SignupPage'
+import { SignupStatusPage } from '@/pages/SignupStatusPage'
 import { AppShell } from './AppShell'
 import { RequireAuth } from './RequireAuth'
 import { RequireStaff } from './RequireStaff'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  { path: '/privacy', element: <PrivacyPage /> },
   {
     element: <RequireAuth />,
     children: [
       { path: '/signup', element: <SignupPage /> },
+      { path: '/signup/status', element: <SignupStatusPage /> },
       {
         element: <AppShell />,
         children: [

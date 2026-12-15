@@ -1,10 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UpdatePartRequest } from '@gentle-brothers/shared'
-import { createPart, getParts, reorderParts, updatePart } from './api'
+import { createPart, getPartOptions, getParts, reorderParts, updatePart } from './api'
 
 export const partsQueryKey = ['parts'] as const
 /** 가입 신청의 파트 선택지도 파트가 바뀌면 다시 불러오도록 함께 무효화한다. */
 const partOptionsQueryKey = ['parts', 'options'] as const
+
+export function usePartOptions() {
+  return useQuery({ queryKey: partOptionsQueryKey, queryFn: getPartOptions })
+}
 
 export function useParts() {
   return useQuery({ queryKey: partsQueryKey, queryFn: getParts })
