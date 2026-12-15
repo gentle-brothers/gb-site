@@ -1,5 +1,6 @@
 import type {
   CreatePartRequest,
+  PartOption,
   PartSummary,
   UpdatePartRequest,
 } from '@gentle-brothers/shared'
@@ -19,3 +20,7 @@ export const updatePart = (id: string, body: UpdatePartRequest) =>
   api<PartSummary>(`/parts/${id}`, json('PATCH', body))
 export const reorderParts = (ids: string[]) =>
   api<void>('/parts/order', json('PUT', { ids }))
+
+/** 가입 신청의 파트 선택지. 공개한 파트만 온다. */
+export const getPartOptions = () =>
+  api<{ items: PartOption[] }>('/parts/options').then((r) => r.items)

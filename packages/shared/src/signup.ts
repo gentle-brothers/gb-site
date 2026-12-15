@@ -46,6 +46,19 @@ export const signupRequestSchema = z.object({
 });
 export type SignupRequest = z.infer<typeof signupRequestSchema>;
 
+/** 신청자 본인에게 보여 주는 내 신청 (AUTH-03). 전화번호 값은 내려주지 않고 입력 여부만 알려준다. */
+export interface MySignup {
+  /** NOT_APPLIED: 아직 신청 전, WAITING: 승인 대기, REJECTED: 반려됨 */
+  state: 'NOT_APPLIED' | 'WAITING' | 'REJECTED';
+  name: string;
+  partId: string | null;
+  partName: string | null;
+  kakaoTalkId: string | null;
+  hasPhone: boolean;
+  appliedAt: string | null;
+  rejectReason: string | null;
+}
+
 /** 새 신입으로 승인 (ST-01). 입단년도를 생략하면 승인한 해로 채운다. */
 export const approveMemberSchema = z.object({
   joinedYear: z.number().int().min(2000).max(2100).optional(),
