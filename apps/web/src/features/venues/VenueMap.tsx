@@ -28,7 +28,8 @@ export function VenueMap({
 }: {
   position: Position | null
   radiusM: number
-  onMove: (position: Position) => void
+  /** 없으면 보기 전용이다. 핀을 옮기거나 지도를 끌 수 없어 화면 스크롤을 가로채지 않는다. */
+  onMove?: (position: Position) => void
 }) {
   const box = useRef<HTMLDivElement>(null)
   const maps = useRef<KakaoMaps | null>(null)
@@ -56,10 +57,11 @@ export function VenueMap({
         const created = new kakao.Map(box.current, {
           center: new kakao.LatLng(start.lat, start.lng),
           level: levelFor(radiusM),
+          draggable: Boolean(onMoveRef.current),
         })
         map.current = { map: created, marker: null, circle: null }
         kakao.event.addListener(created, 'click', (event) => {
-          onMoveRef.current({ lat: event.latLng.getLat(), lng: event.latLng.getLng() })
+          onMoveRef.current?.({ lat: event.latLng.getLat(), lng: event.latLng.getLng() })
         })
         setStatus('ready')
       })
@@ -86,10 +88,10 @@ export function VenueMap({
     }
     const latLng = new kakao.LatLng(position.lat, position.lng)
     if (!current.marker) {
-      current.marker = new kakao.Marker({ position: latLng, draggable: true, map: current.map })
+      current.marker = new kakao.Marker({ position: latLng, draggable: Boolean(onMoveRef.current), map: current.map })
       kakao.event.addListener(current.marker, 'dragend', () => {
         const dropped = current.marker!.getPosition()
-        onMoveRef.current({ lat: dropped.getLat(), lng: dropped.getLng() })
+        onMoveRef.current?.({ lat: dropped.getLat(), lng: dropped.getLng() })
       })
       current.circle = new kakao.Circle({
         center: latLng,
@@ -144,7 +146,7 @@ export function VenueMap({
       {status === 'error' && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-4 text-center">
           <p role="alert" className="text-label font-normal text-destructive">
-            지도를 불러오지 못했어요. 주소 검색도 지도가 있어야 쓸 수 있어요.
+            지도를 불러오지 못했어요.{onMove && ' 주소 검색도 지도가 있어야 쓸 수 있어요.'}
           </p>
           <Button type="button" variant="outline" onClick={() => {
               setStatus('loading')

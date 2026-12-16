@@ -10,9 +10,15 @@ import {
 import {
   ApiErrorCode,
   type ConcertDto,
+  type EventDetailDto,
   type EventDto,
   type EventFormOptions,
   type EventInput,
+  type EventListPage,
+  type EventListQuery,
+  isEventTarget,
+  memberWindow,
+  partsLabel,
   type PartSection,
 } from '@gentle-brothers/shared';
 import { AttendancePolicyService } from '../attendance/attendance-policy.service.js';
@@ -81,6 +87,9 @@ const targetOf = (row: EventRow) => ({
   partIds: row.targetParts.map((t) => t.partId),
 });
 
+/** 신입은 연습만 본다. 운영진 이상은 신분과 관계없이 모두 본다. */
+const rehearsalOnly = (user: AuthUser) => user.memberType === 'NEW' && !isStaff(user);
+
 const forbidden = (message: string) =>
   new ForbiddenException({ code: ApiErrorCode.EVENT_FORBIDDEN, message });
 
@@ -133,43 +142,120 @@ export class EventsService {
   }
 
   /**
-   * 아직 끝나지 않은 일정 중 내가 고칠 수 있는 것, 시작이 가까운 순.
-   * 수정과 취소로 들어가는 임시 목록이다. 단원용 월별 목록은 #39에서 만든다.
+   * 기간 안의 일정 (EVT-01). 신입에게는 연습만 보인다.
+   * 대상이 아닌 일정도 보여 주고 isTarget으로 구분한다.
    */
-  upcoming(user: AuthUser): Promise<EventDto[]> {
-    return this.manageable(user, { gte: new Date() }, 'asc', 50);
-  }
-
-  /** 끝난 일정 중 내가 고칠 수 있는 것, 최근 순. 지난 날짜로 만든 일정도 찾을 수 있게 한다. */
-  past(user: AuthUser): Promise<EventDto[]> {
-    return this.manageable(user, { lt: new Date() }, 'desc', 30);
-  }
-
-  private async manageable(
-    user: AuthUser,
-    endsAt: Prisma.DateTimeFilter,
-    order: 'asc' | 'desc',
-    take: number,
-  ): Promise<EventDto[]> {
-    const mine = leadingPartId(user);
-    if (!isStaff(user) && !mine) return [];
+  async list(user: AuthUser, query: EventListQuery): Promise<EventListPage> {
     const rows = await this.prisma.event.findMany({
       where: {
-        endsAt,
-        ...(isStaff(user) ? {} : { targetScope: 'PARTS', targetParts: { some: { partId: mine! } } }),
+        startsAt: { lt: new Date(query.to) },
+        endsAt: { gt: new Date(query.from) },
+        ...(rehearsalOnly(user) ? { type: 'REHEARSAL' as const } : {}),
       },
-      orderBy: [{ startsAt: order }, { createdAt: 'asc' }],
-      take,
-      include,
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+      take: query.limit + 1,
+      ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
+      include: {
+        ...include,
+        votes: { where: { memberId: user.id }, select: { response: true } },
+        attendances: { where: { memberId: user.id }, select: { status: true } },
+      },
     });
-    return rows.map(toDto);
+    const page = rows.slice(0, query.limit);
+    return {
+      items: page.map((row) => ({
+        id: row.id,
+        title: row.title,
+        type: row.type,
+        startsAt: row.startsAt.toISOString(),
+        endsAt: row.endsAt.toISOString(),
+        venue: row.venue,
+        split: row.secondStartsAt !== null,
+        isTarget: isEventTarget({ type: row.type, ...targetOf(row) }, user),
+        myVote: row.votes[0]?.response ?? null,
+        myAttendance: row.attendances[0]?.status ?? null,
+      })),
+      nextCursor: rows.length > query.limit ? page.at(-1)!.id : null,
+    };
   }
 
-  /** 수정 화면용. 고칠 수 있는 사람만 본다. */
-  async get(user: AuthUser, id: string): Promise<EventDto> {
+  /** 일정 상세 (EVT-02). 수정 화면도 쓴다. */
+  async detail(user: AuthUser, id: string): Promise<EventDetailDto> {
     const row = await this.find(id);
-    this.assertManage(user, row);
-    return toDto(row);
+    if (rehearsalOnly(user) && row.type !== 'REHEARSAL') {
+      throw new ForbiddenException({
+        code: ApiErrorCode.MEMBER_NOT_REGULAR,
+        message: '정단원이 되면 볼 수 있어요',
+      });
+    }
+    const dto = toDto(row);
+    const target = { type: row.type, ...targetOf(row) };
+    const isTarget = isEventTarget(target, user);
+    // 투표 대상 단원: isEventTarget과 같은 조건
+    const members = {
+      status: 'ACTIVE' as const,
+      ...(row.type === 'REHEARSAL' ? {} : { memberType: 'REGULAR' as const }),
+      ...(row.targetScope === 'PARTS' ? { partId: { in: target.partIds } } : {}),
+    };
+    const [venue, myVote, myAttendance, total, responses, segmentInfo] = await Promise.all([
+      this.prisma.venue.findUniqueOrThrow({
+        where: { id: row.venueId },
+        select: { id: true, name: true, address: true, lat: true, lng: true, radiusM: true },
+      }),
+      this.prisma.vote.findUnique({
+        where: { eventId_memberId: { eventId: id, memberId: user.id } },
+        select: { response: true },
+      }),
+      this.prisma.attendance.findUnique({
+        where: { eventId_memberId: { eventId: id, memberId: user.id } },
+        select: { status: true },
+      }),
+      this.prisma.member.count({ where: members }),
+      this.prisma.vote.groupBy({
+        by: ['response'],
+        where: { eventId: id, member: members },
+        _count: { _all: true },
+      }),
+      this.segmentInfo(user, dto, isTarget),
+    ]);
+    const count = (response: string) => responses.find((r) => r.response === response)?._count._all ?? 0;
+    const attend = count('ATTEND');
+    const absent = count('ABSENT');
+    const undecided = count('UNDECIDED');
+    return {
+      ...dto,
+      venue,
+      isTarget,
+      myVote: myVote?.response ?? null,
+      myAttendance: myAttendance?.status ?? null,
+      canManage: canManage(user, targetOf(row)),
+      ...segmentInfo,
+      votes: { attend, absent, undecided, none: Math.max(total - attend - absent - undecided, 0) },
+    };
+  }
+
+  /** 1부·2부의 참석 대상 이름과 내 출석 기준 */
+  private async segmentInfo(
+    user: AuthUser,
+    event: EventDto,
+    isTarget: boolean,
+  ): Promise<Pick<EventDetailDto, 'segmentLabels' | 'mine'>> {
+    if (!event.split) return { segmentLabels: null, mine: null };
+    const [parts, groups] = await Promise.all([
+      this.prisma.part.findMany({ orderBy: { sortOrder: 'asc' }, select: { id: true, name: true } }),
+      this.partGroups.options(),
+    ]);
+    const label = (partIds: string[]) =>
+      partIds.length === 0 ? '전체' : partsLabel({ parts, groups }, partIds);
+    const part = parts.find((p) => p.id === user.partId);
+    return {
+      segmentLabels: {
+        first: label(event.split.first.partIds),
+        second: label(event.split.second.partIds),
+      },
+      mine:
+        isTarget && part ? { partName: part.name, window: memberWindow(event, part.id) } : null,
+    };
   }
 
   async create(user: AuthUser, input: EventInput): Promise<EventDto> {

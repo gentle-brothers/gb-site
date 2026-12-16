@@ -1,4 +1,12 @@
-import type { EventBulkInput, EventDto, EventFormOptions, EventInput } from '@gentle-brothers/shared'
+import type {
+  EventBulkInput,
+  EventDetailDto,
+  EventDto,
+  EventFormOptions,
+  EventInput,
+  EventListItem,
+  EventListPage,
+} from '@gentle-brothers/shared'
 import { api } from '@/lib/api'
 
 const json = (method: string, body: unknown): RequestInit => ({
@@ -8,10 +16,19 @@ const json = (method: string, body: unknown): RequestInit => ({
 })
 
 export const getEventFormOptions = () => api<EventFormOptions>('/events/form-options')
-export const getUpcomingEvents = () =>
-  api<{ items: EventDto[] }>('/events/upcoming').then((r) => r.items)
-export const getPastEvents = () => api<{ items: EventDto[] }>('/events/past').then((r) => r.items)
-export const getEvent = (id: string) => api<EventDto>(`/events/${id}`)
+/** 기간 안의 일정 전부. 한 번에 다 오지 않으면 커서를 따라 이어 받는다. */
+export async function getEvents(from: string, to: string): Promise<EventListItem[]> {
+  const items: EventListItem[] = []
+  let cursor: string | null = null
+  do {
+    const query: string = new URLSearchParams({ from, to, limit: '100', ...(cursor ? { cursor } : {}) }).toString()
+    const page: EventListPage = await api<EventListPage>(`/events?${query}`)
+    items.push(...page.items)
+    cursor = page.nextCursor
+  } while (cursor)
+  return items
+}
+export const getEvent = (id: string) => api<EventDetailDto>(`/events/${id}`)
 export const createEvent = (body: EventInput) => api<EventDto>('/events', json('POST', body))
 export const createEvents = (body: EventBulkInput) =>
   api<{ items: EventDto[] }>('/events/bulk', json('POST', body))

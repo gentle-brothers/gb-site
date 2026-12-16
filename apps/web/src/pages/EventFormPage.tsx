@@ -9,7 +9,7 @@ import { useEvent, useEventFormOptions } from '@/features/events/hooks'
 import { ManageEvent } from '@/features/events/ManageEvent'
 import { cn } from '@/lib/utils'
 
-/** 일정 만들기(`/schedule/new`)와 수정(`/schedule/:id`). 권한은 api가 다시 검사한다. */
+/** 일정 만들기(`/schedule/new`)와 수정(`/schedule/:id/edit`). 권한은 api가 다시 검사한다. */
 export function EventFormPage() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -21,7 +21,9 @@ export function EventFormPage() {
 
   const wide = isStaffRole(me?.role)
   const loaded = options.data && (!id || event.data)
-  const allowed = options.data && (id || options.data.canCreateAll || options.data.canCreateParts)
+  const allowed = id
+    ? event.data?.canManage
+    : options.data && (options.data.canCreateAll || options.data.canCreateParts)
 
   return (
     <div className={cn('mx-auto w-full', wide ? 'max-w-5xl' : 'max-w-xl')}>
@@ -39,8 +41,8 @@ export function EventFormPage() {
         }
       />
       <div className="flex flex-col gap-4 px-5 pb-10 md:px-0">
-        <Button variant="ghost" className="self-start" onClick={() => navigate('/schedule')}>
-          ← 일정으로
+        <Button variant="ghost" className="self-start" onClick={() => navigate(id ? `/schedule/${id}` : '/schedule')}>
+          {id ? '← 상세로' : '← 일정으로'}
         </Button>
         {(options.isError || event.isError) && (
           <p role="alert" className="text-label text-destructive">일정을 불러올 수 없어요. 권한이 없거나 없는 일정이에요.</p>
@@ -49,7 +51,7 @@ export function EventFormPage() {
           <p className="text-label text-muted-foreground">불러오는 중이에요</p>
         )}
         {loaded && !allowed && (
-          <p role="alert" className="text-label text-destructive">일정을 만들 권한이 없어요.</p>
+          <p role="alert" className="text-label text-destructive">{id ? '이 일정을 고칠 권한이 없어요.' : '일정을 만들 권한이 없어요.'}</p>
         )}
         {loaded && allowed && (
           <>
