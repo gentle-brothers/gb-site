@@ -193,24 +193,28 @@ describe('EventsService', () => {
     expect(event.delete).not.toHaveBeenCalled();
   });
 
-  it('임시 목록: 끝나지 않은 일정을 시작이 가까운 순, 담당은 자기 파트 일정만, 일반 단원은 빈 목록', async () => {
-    event.findMany.mockResolvedValue([row()]);
-    await service.upcoming(staff);
-    expect(event.findMany.mock.calls[0]![0].orderBy[0]).toEqual({ startsAt: 'asc' });
-    expect(event.findMany.mock.calls[0]![0].where.targetScope).toBeUndefined();
-    await service.upcoming(principal);
-    expect(event.findMany.mock.calls[1]![0].where).toMatchObject({ targetScope: 'PARTS', targetParts: { some: { partId: FLUTE } } });
-    await expect(service.upcoming(user())).resolves.toEqual([]);
-    expect(event.findMany).toHaveBeenCalledTimes(2);
+  const listQuery = { from: '2026-12-01T00:00:00+09:00', to: '2027-01-01T00:00:00+09:00', limit: 1 };
+
+  it('목록: 기간이 겹치는 일정에 내 상태를 붙이고, 더 있으면 다음 커서를 준다', async () => {
+    const mine = { votes: [{ response: 'ATTEND' }], attendances: [] };
+    event.findMany.mockResolvedValue([{ ...row(), id: 'e1', ...mine }, { ...row(), id: 'e2', ...mine }]);
+    const page = await service.list(user(), listQuery);
+    expect(page.nextCursor).toBe('e1');
+    expect(page.items).toEqual([
+      expect.objectContaining({ id: 'e1', isTarget: expect.any(Boolean), myVote: 'ATTEND', myAttendance: null }),
+    ]);
+    const query = event.findMany.mock.calls[0]![0];
+    expect(query.where).toEqual({ startsAt: { lt: new Date(listQuery.to) }, endsAt: { gt: new Date(listQuery.from) } });
+    expect(query.include.votes.where).toEqual({ memberId: U(50) });
   });
 
-  it('지난 일정: 끝난 것만 최근 순, 일반 단원은 빈 목록', async () => {
-    event.findMany.mockResolvedValue([row()]);
-    await service.past(staff);
-    const query = event.findMany.mock.calls[0]![0];
-    expect(query.where.endsAt.lt).toBeInstanceOf(Date);
-    expect(query.orderBy[0]).toEqual({ startsAt: 'desc' });
-    await expect(service.past(user())).resolves.toEqual([]);
+  it('신입은 연습만: 목록을 거르고, 다른 종류의 상세는 403', async () => {
+    event.findMany.mockResolvedValue([]);
+    await service.list(user({ memberType: 'NEW' }), listQuery);
+    expect(event.findMany.mock.calls[0]![0].where.type).toBe('REHEARSAL');
+    event.findUnique.mockResolvedValue({ ...row(), type: 'MT' });
+    const error = await service.detail(user({ memberType: 'NEW' }), 'e1').catch((e) => e);
+    expect(error.getResponse()).toMatchObject({ code: 'MEMBER_NOT_REGULAR' });
   });
 
   it('선택지: 권한이 없으면 비어 있고, 담당에게는 내 파트를 알려 준다', async () => {

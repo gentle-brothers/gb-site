@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import type { EventTargetScope, EventType } from './index.js';
+import type {
+  AttendanceStatus,
+  EventTargetScope,
+  EventType,
+  MemberStatus,
+  MemberType,
+  VoteResponse,
+} from './index.js';
 import type { PieceDto } from './concerts.js';
 import type { PartSection } from './parts.js';
 import type { PartGroupOption } from './part-groups.js';
@@ -189,4 +196,81 @@ export function memberWindow(
     startsAt: first ? startsAt : split.secondStartsAt,
     endsAt: second ? endsAt : split.secondStartsAt,
   };
+}
+
+/** 일정 목록 조회. from 이후에 끝나고 to 전에 시작하는 일정을 시작이 가까운 순으로 준다. */
+export const eventListQuerySchema = z
+  .object({
+    from: dateTime('조회 시작 시각이 필요해요'),
+    to: dateTime('조회 종료 시각이 필요해요'),
+    cursor: z.uuid().optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .refine((v) => Date.parse(v.to) > Date.parse(v.from), { error: '조회 기간이 잘못됐어요', path: ['to'] });
+export type EventListQuery = z.infer<typeof eventListQuerySchema>;
+
+/**
+ * 일정 대상인지 (설계서 6.1). 투표, 입장, 알림, 출석 통계는 모두 대상인 단원만 센다.
+ * 활동 중이고, 정단원이거나 연습이고, 전체 일정이거나 대상 파트여야 한다.
+ */
+export function isEventTarget(
+  event: { type: EventType; targetScope: EventTargetScope; partIds: string[] },
+  member: { status: MemberStatus; memberType: MemberType; partId: string | null },
+): boolean {
+  if (member.status !== 'ACTIVE') return false;
+  if (member.memberType !== 'REGULAR' && event.type !== 'REHEARSAL') return false;
+  return event.targetScope === 'ALL' || (member.partId !== null && event.partIds.includes(member.partId));
+}
+
+/** 일정 화면에서 보는 나의 상태 */
+export interface MyEventState {
+  isTarget: boolean;
+  myVote: VoteResponse | null;
+  myAttendance: AttendanceStatus | null;
+}
+
+/** 일정 목록 한 줄 */
+export interface EventListItem extends MyEventState {
+  id: string;
+  title: string;
+  type: EventType;
+  startsAt: string;
+  endsAt: string;
+  venue: { id: string; name: string };
+  /** 1부·2부로 나눈 연습 */
+  split: boolean;
+}
+
+export interface EventListPage {
+  items: EventListItem[];
+  nextCursor: string | null;
+}
+
+/** 일정 상세. 수정 화면도 같은 응답을 쓴다. */
+export interface EventDetailDto extends EventDto, MyEventState {
+  venue: { id: string; name: string; address: string; lat: number; lng: number; radiusM: number };
+  /** 수정, 삭제할 수 있는지 */
+  canManage: boolean;
+  /** 1부·2부의 참석 대상을 부르는 이름(예: '현악기', '전체'). 나누지 않았으면 null */
+  segmentLabels: { first: string; second: string } | null;
+  /** 1부·2부로 나눈 연습에서 내가 대상일 때의 출석 기준. 그 밖에는 null */
+  mine: { partName: string; window: { startsAt: string; endsAt: string } | null } | null;
+  /** 대상 단원의 응답 수 */
+  votes: { attend: number; absent: number; undecided: number; none: number };
+}
+
+/** 파트 목록을 짧게 부른다. 기본 묶음이 통째로 들어 있으면 묶음 이름을 쓴다. */
+export function partsLabel(
+  options: Pick<EventFormOptions, 'groups'> & { parts: { id: string; name: string }[] },
+  partIds: string[],
+): string {
+  const rest = new Set(partIds);
+  const names: string[] = [];
+  for (const group of options.groups.filter((g) => g.kind === 'DEFAULT')) {
+    if (group.partIds.length && group.partIds.every((id) => rest.has(id))) {
+      names.push(group.name);
+      group.partIds.forEach((id) => rest.delete(id));
+    }
+  }
+  return [...names, ...options.parts.filter((p) => rest.has(p.id)).map((p) => p.name)].join(', ');
 }

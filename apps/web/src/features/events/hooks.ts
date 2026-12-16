@@ -6,8 +6,7 @@ import {
   deleteEvent,
   getEvent,
   getEventFormOptions,
-  getPastEvents,
-  getUpcomingEvents,
+  getEvents,
   updateEvent,
 } from './api'
 
@@ -16,11 +15,8 @@ const eventsKey = ['events'] as const
 export const useEventFormOptions = () =>
   useQuery({ queryKey: [...eventsKey, 'form-options'], queryFn: getEventFormOptions, retry: false })
 
-export const useUpcomingEvents = (enabled: boolean) =>
-  useQuery({ queryKey: [...eventsKey, 'upcoming'], queryFn: getUpcomingEvents, enabled })
-
-export const usePastEvents = (enabled: boolean) =>
-  useQuery({ queryKey: [...eventsKey, 'past'], queryFn: getPastEvents, enabled })
+export const useEvents = (from: string, to: string) =>
+  useQuery({ queryKey: [...eventsKey, 'list', from, to], queryFn: () => getEvents(from, to) })
 
 export const useEvent = (id: string | undefined) =>
   useQuery({
@@ -55,10 +51,7 @@ export function useDeleteEvent() {
     // 지운 일정의 상세는 다시 받지 않고(404) 버린다. 목록만 새로 받는다.
     onSuccess: (_data, id) => {
       queryClient.removeQueries({ queryKey: [...eventsKey, 'detail', id] })
-      return Promise.all([
-        queryClient.invalidateQueries({ queryKey: [...eventsKey, 'upcoming'] }),
-        queryClient.invalidateQueries({ queryKey: [...eventsKey, 'past'] }),
-      ])
+      return queryClient.invalidateQueries({ queryKey: [...eventsKey, 'list'] })
     },
   })
 }

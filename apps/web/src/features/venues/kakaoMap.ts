@@ -34,7 +34,7 @@ export interface PlaceResult {
 interface Maps {
   load(callback: () => void): void
   LatLng: new (lat: number, lng: number) => LatLng
-  Map: new (container: HTMLElement, options: { center: LatLng; level: number }) => KakaoMap
+  Map: new (container: HTMLElement, options: { center: LatLng; level: number; draggable?: boolean }) => KakaoMap
   Marker: new (options: { position: LatLng; draggable?: boolean; map?: KakaoMap }) => Marker
   Circle: new (options: {
     center: LatLng

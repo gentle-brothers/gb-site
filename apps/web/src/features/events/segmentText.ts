@@ -1,18 +1,5 @@
-import { memberWindow, type EventFormOptions } from '@gentle-brothers/shared'
+import { memberWindow, partsLabel, type EventFormOptions } from '@gentle-brothers/shared'
 import type { Schedule, Segment } from './schedule'
-
-/** 파트 목록을 짧게 부른다. 기본 묶음이 통째로 들어 있으면 묶음 이름을 쓴다. */
-export function partsLabel(options: EventFormOptions, partIds: string[]): string {
-  const rest = new Set(partIds)
-  const names: string[] = []
-  for (const group of options.groups.filter((g) => g.kind === 'DEFAULT')) {
-    if (group.partIds.length && group.partIds.every((id) => rest.has(id))) {
-      names.push(group.name)
-      group.partIds.forEach((id) => rest.delete(id))
-    }
-  }
-  return [...names, ...options.parts.filter((p) => rest.has(p.id)).map((p) => p.name)].join(', ')
-}
 
 /** 일괄 등록 회차의 한 줄 요약 */
 export function scheduleSummary(options: EventFormOptions, schedule: Schedule): string[] {

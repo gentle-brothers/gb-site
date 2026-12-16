@@ -165,8 +165,8 @@ erDiagram
 
 ### 6.0.3 일정 (ST-04)
 
-- `GET /events/form-options`(할 수 있는 일, 장소, 파트, 묶음), `GET /events/upcoming`(고칠 수 있는 일정 중 끝나지 않은 것, 시작이 가까운 순. #39 전까지의 임시 목록), `GET /events/past`(끝난 일정, 최근 순 30개), `GET /events/:id`, `POST /events`, `PUT /events/:id`, `DELETE /events/:id`.
-- 직책에 따라 권한이 달라 `@Roles`를 쓰지 않고 `events/event-access.ts`에서 검사한다. 거절은 403 `EVENT_FORBIDDEN`, 출석 기록이 있는 일정 삭제는 409 `EVENT_HAS_ATTENDANCE`(`details.attendanceCount`). 신입은 가드에서 막힌다.
+- `GET /events/form-options`(할 수 있는 일, 장소, 파트, 묶음), `GET /events?from&to&cursor&limit`(기간과 겹치는 일정, 시작이 가까운 순, `{ items, nextCursor }`. 항목에 `isTarget`, `myVote`, `myAttendance`), `GET /events/:id`(상세: 장소 좌표, 투표 수, 1부·2부 대상 이름, 내 출석 기준, `canManage`. 수정 화면도 쓴다), `POST /events`, `PUT /events/:id`, `DELETE /events/:id`.
+- 직책에 따라 권한이 달라 `@Roles`를 쓰지 않고 `events/event-access.ts`에서 검사한다. 거절은 403 `EVENT_FORBIDDEN`, 출석 기록이 있는 일정 삭제는 409 `EVENT_HAS_ATTENDANCE`(`details.attendanceCount`). 신입은 목록과 상세만 쓸 수 있고(`@AllowNewMember`) 연습만 보인다. 다른 종류의 상세는 403 `MEMBER_NOT_REGULAR`. 대상 판정은 shared의 `isEventTarget`(6.1).
 - 시각은 시간대를 붙인 ISO 문자열로 받아 UTC로 저장한다. 화면은 Asia/Seoul로 입력하고 표시한다.
 - 만들 때 현재 출석 규칙을 `policyId`로 연결하고 수정해도 바꾸지 않는다.
 - 장소는 사용 중이어야 하고 대상 파트는 공개 중이어야 한다. 이미 쓰던 장소와 파트는 수정할 때 그대로 둘 수 있다.

@@ -1,10 +1,22 @@
-import type { EventDto, EventType } from '@gentle-brothers/shared'
+import type { AttendanceStatus, EventDto, EventType, VoteResponse } from '@gentle-brothers/shared'
 
 export const EVENT_TYPE_LABEL: Record<EventType, string> = {
   REHEARSAL: '연습',
   CONCERT: '공연',
   MT: 'MT',
   ETC: '기타',
+}
+
+export const VOTE_LABEL: Record<VoteResponse, string> = { ATTEND: '참석', ABSENT: '불참', UNDECIDED: '미정' }
+
+export const ATTENDANCE_LABEL: Record<AttendanceStatus, string> = {
+  PRESENT: '출석',
+  LATE: '지각',
+  EARLY_LEAVE: '조퇴',
+  LATE_AND_EARLY_LEAVE: '지각·조퇴',
+  ABSENT: '결석',
+  PENDING: '승인 대기',
+  REJECTED: '반려',
 }
 
 const KST = 'Asia/Seoul'
@@ -21,6 +33,19 @@ export function toKstParts(iso: string) {
 /** 한국 시간으로 입력한 날짜와 시각을 시간대를 붙인 ISO 문자열로. 비어 있으면 '' */
 export const fromKstParts = (date: string, time: string) =>
   date && time ? `${date}T${time}:00+09:00` : ''
+
+/** '1월 12일 (화)' */
+export const formatDay = (date: string) =>
+  new Intl.DateTimeFormat('ko-KR', { timeZone: KST, month: 'long', day: 'numeric', weekday: 'short' }).format(
+    new Date(`${date}T12:00:00+09:00`),
+  )
+
+/** 카드에 쓰는 시각. 날짜가 넘어가면 끝나는 날을 붙인다. */
+export function formatTimeRange({ startsAt, endsAt }: Pick<EventDto, 'startsAt' | 'endsAt'>) {
+  const start = toKstParts(startsAt)
+  const end = toKstParts(endsAt)
+  return `${start.time} ~ ${start.date === end.date ? '' : `${Number(end.date.slice(8))}일 `}${end.time}`
+}
 
 export function formatEventTime({ startsAt, endsAt }: Pick<EventDto, 'startsAt' | 'endsAt'>) {
   const day = new Intl.DateTimeFormat('ko-KR', { timeZone: KST, month: 'long', day: 'numeric', weekday: 'short' }).format(new Date(startsAt))
