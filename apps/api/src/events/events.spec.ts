@@ -1,4 +1,4 @@
-import { buildBulkTitle, eventBulkSchema, eventInputSchema, type EventInput } from '@gentle-brothers/shared';
+import { buildBulkTitle, eventBulkSchema, eventInputSchema, memberWindow, type EventInput } from '@gentle-brothers/shared';
 import type { AuthUser } from '../common/current-user.decorator.js';
 import { canCreate, canManage, canSave, leadingPartId } from './event-access.js';
 import { EventsService } from './events.service.js';
@@ -20,7 +20,7 @@ const parts = (...partIds: string[]) => ({ targetScope: 'PARTS' as const, partId
 
 const input = (over: Partial<EventInput> = {}): EventInput => ({
   title: '연습', type: 'REHEARSAL', startsAt: '2026-12-19T14:00:00+09:00', endsAt: '2026-12-19T18:00:00+09:00',
-  venueId: VENUE, targetScope: 'ALL', partIds: [], memo: '', runThrough: true, pieceIds: [], ...over,
+  venueId: VENUE, targetScope: 'ALL', partIds: [], memo: '', runThrough: true, pieceIds: [], split: null, ...over,
 });
 
 describe('일정 입력 검증', () => {
@@ -95,9 +95,12 @@ describe('일정 권한', () => {
 });
 
 describe('EventsService', () => {
-  const event = { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), createMany: vi.fn(), update: vi.fn() };
+  const event = { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), createMany: vi.fn(), update: vi.fn(), delete: vi.fn() };
+  const attendance = { count: vi.fn() };
+  const vote = { deleteMany: vi.fn() };
   const eventTargetPart = { createMany: vi.fn() };
   const eventPiece = { createMany: vi.fn() };
+  const eventSegmentPart = { createMany: vi.fn() };
   const venue = { findUnique: vi.fn() };
   const part = { count: vi.fn(), findMany: vi.fn() };
   const policy = { findCurrentRow: vi.fn() };
@@ -106,14 +109,15 @@ describe('EventsService', () => {
   const concerts = { current: vi.fn(), get: vi.fn() };
   const transaction = vi.fn();
   const service = new EventsService(
-    { event, venue, part, eventTargetPart, eventPiece, $transaction: transaction } as never, policy as never, venues as never, groups as never, concerts as any,
+    { event, venue, part, eventTargetPart, eventPiece, eventSegmentPart, attendance, vote, $transaction: transaction } as never, policy as never, venues as never, groups as never, concerts as any,
   );
 
   const row = (over: Record<string, unknown> = {}) => ({
     id: 'e1', title: '연습', type: 'REHEARSAL', targetScope: 'ALL',
     startsAt: new Date('2026-12-19T05:00:00Z'), endsAt: new Date('2026-12-19T09:00:00Z'),
-    venueId: VENUE, venue: { id: VENUE, name: '합주실' }, memo: null, canceledAt: null, targetParts: [],
-    concertId: null, concert: null, runThrough: false, pieces: [], ...over,
+    venueId: VENUE, venue: { id: VENUE, name: '합주실' }, memo: null, targetParts: [],
+    concertId: null, concert: null, runThrough: false, pieces: [],
+    secondStartsAt: null, secondRunThrough: false, segmentParts: [], ...over,
   });
   const partRow = (...ids: string[]) =>
     row({ targetScope: 'PARTS', targetParts: ids.map((id, i) => ({ partId: id, part: { id, name: id, sortOrder: i } })) });
@@ -123,7 +127,9 @@ describe('EventsService', () => {
     venue.findUnique.mockResolvedValue({ isActive: true });
     part.count.mockImplementation(({ where }: { where: { id: { in: string[] } } }) => Promise.resolve(where.id.in.length));
     policy.findCurrentRow.mockResolvedValue({ id: 'policy-now' });
-    transaction.mockImplementation((items: Promise<unknown>[]) => Promise.all(items));
+    transaction.mockImplementation((arg: Promise<unknown>[] | ((tx: unknown) => unknown)) =>
+      typeof arg === 'function' ? arg({ attendance, vote, event }) : Promise.all(arg),
+    );
   });
 
   it('만들 때 현재 규칙을 연결하고 UTC로 저장하며 파트를 펼쳐 저장한다', async () => {
@@ -168,21 +174,23 @@ describe('EventsService', () => {
     expect(policy.findCurrentRow).not.toHaveBeenCalled();
   });
 
-  it('취소한 일정은 409 EVENT_CANCELED, 다시 취소해도 처음 시각을 유지한다', async () => {
-    event.findUnique.mockResolvedValue(row({ canceledAt: new Date('2026-12-16T00:00:00Z') }));
-    const error = await service.update(staff, 'e1', input()).catch((e) => e);
-    expect(error.getResponse()).toMatchObject({ code: 'EVENT_CANCELED' });
-    const dto = await service.cancel(staff, 'e1');
-    expect(dto.canceledAt).toBe('2026-12-16T00:00:00.000Z');
-    expect(event.update).not.toHaveBeenCalled();
+  it('삭제는 투표와 일정을 지우고, 담당이 아니면 403', async () => {
+    event.findUnique.mockResolvedValue(row());
+    await expect(service.remove(principal, 'e1')).rejects.toMatchObject({ status: 403 });
+    expect(event.delete).not.toHaveBeenCalled();
+    attendance.count.mockResolvedValue(0);
+    await service.remove(staff, 'e1');
+    expect(vote.deleteMany).toHaveBeenCalledWith({ where: { eventId: 'e1' } });
+    expect(event.delete).toHaveBeenCalledWith({ where: { id: 'e1' } });
   });
 
-  it('취소는 지우지 않고 canceledAt을 채우며 담당이 아니면 403', async () => {
+  it('출석 기록이 있으면 409 EVENT_HAS_ATTENDANCE로 아무것도 지우지 않는다', async () => {
     event.findUnique.mockResolvedValue(row());
-    await expect(service.cancel(principal, 'e1')).rejects.toMatchObject({ status: 403 });
-    event.update.mockResolvedValue(row({ canceledAt: new Date() }));
-    await service.cancel(staff, 'e1');
-    expect(event.update.mock.calls[0]![0].data.canceledAt).toBeInstanceOf(Date);
+    attendance.count.mockResolvedValue(3);
+    const error = await service.remove(staff, 'e1').catch((e) => e);
+    expect(error.getResponse()).toMatchObject({ code: 'EVENT_HAS_ATTENDANCE', details: { attendanceCount: 3 } });
+    expect(vote.deleteMany).not.toHaveBeenCalled();
+    expect(event.delete).not.toHaveBeenCalled();
   });
 
   it('임시 목록: 끝나지 않은 일정을 시작이 가까운 순, 담당은 자기 파트 일정만, 일반 단원은 빈 목록', async () => {
@@ -194,6 +202,15 @@ describe('EventsService', () => {
     expect(event.findMany.mock.calls[1]![0].where).toMatchObject({ targetScope: 'PARTS', targetParts: { some: { partId: FLUTE } } });
     await expect(service.upcoming(user())).resolves.toEqual([]);
     expect(event.findMany).toHaveBeenCalledTimes(2);
+  });
+
+  it('지난 일정: 끝난 것만 최근 순, 일반 단원은 빈 목록', async () => {
+    event.findMany.mockResolvedValue([row()]);
+    await service.past(staff);
+    const query = event.findMany.mock.calls[0]![0];
+    expect(query.where.endsAt.lt).toBeInstanceOf(Date);
+    expect(query.orderBy[0]).toEqual({ startsAt: 'desc' });
+    await expect(service.past(user())).resolves.toEqual([]);
   });
 
   it('선택지: 권한이 없으면 비어 있고, 담당에게는 내 파트를 알려 준다', async () => {
@@ -268,7 +285,7 @@ describe('EventsService', () => {
     expect(events).toHaveLength(2);
     expect(events[0].id).not.toBe(events[1].id);
     expect(eventTargetPart.createMany.mock.calls[0]![0].data).toEqual([{ eventId: events[0].id, partId: FLUTE }]);
-    expect(eventPiece.createMany.mock.calls[0]![0].data).toEqual([{ eventId: events[1].id, pieceId: 'p1' }]);
+    expect(eventPiece.createMany.mock.calls[0]![0].data).toEqual([{ eventId: events[1].id, pieceId: 'p1', segment: 1 }]);
     expect(venue.findUnique).toHaveBeenCalledTimes(1);
   });
 
@@ -281,5 +298,65 @@ describe('EventsService', () => {
     expect(error.getResponse()).toMatchObject({ message: expect.stringContaining('1월 12일 연습'), details: { index: 1 } });
     expect(event.createMany).not.toHaveBeenCalled();
     await expect(service.createMany(principal, [input()])).rejects.toMatchObject({ status: 403 });
+  });
+
+  const split = (first: string[], second: string[], over: object = {}) => ({
+    secondStartsAt: '2026-12-19T15:30:00+09:00',
+    first: { partIds: first, runThrough: true, pieceIds: [] as string[] },
+    second: { partIds: second, runThrough: true, pieceIds: [] as string[] },
+    ...over,
+  });
+
+  it('1부·2부: 2부 시각, 부별 파트와 연습곡을 나눠 저장한다', async () => {
+    concerts.current.mockResolvedValue(concert);
+    event.create.mockResolvedValue(row());
+    const value = split([FLUTE], []);
+    value.first = { partIds: [FLUTE], runThrough: false, pieceIds: ['p1'] };
+    await service.create(staff, input({ split: value }));
+    expect(event.create.mock.calls[0]![0].data).toMatchObject({
+      secondStartsAt: new Date('2026-12-19T06:30:00Z'),
+      runThrough: false,
+      secondRunThrough: true,
+      pieces: { create: [{ pieceId: 'p1', segment: 1 }] },
+      segmentParts: { create: [{ partId: FLUTE, segment: 1 }] },
+    });
+  });
+
+  it('1부·2부: 대상 파트가 어느 부에도 없거나 대상 밖 파트면 400', async () => {
+    part.findMany.mockResolvedValue([{ id: FLUTE }, { id: CELLO }]);
+    await expect(service.create(staff, input({ split: split([FLUTE], [FLUTE]) }))).rejects.toMatchObject({ status: 400 });
+    await expect(
+      service.create(admin, input({ targetScope: 'PARTS', partIds: [FLUTE], split: split([CELLO], []) })),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(event.create).not.toHaveBeenCalled();
+  });
+
+  it('2부 시작은 시작과 종료 사이, 연습만 나눌 수 있다', () => {
+    const ok = (over: object) => eventInputSchema.safeParse({ ...input(), split: split([], []), ...over }).success;
+    expect(ok({})).toBe(true);
+    expect(ok({ split: split([], [], { secondStartsAt: '2026-12-19T18:00:00+09:00' }) })).toBe(false);
+    expect(ok({ type: 'MT' })).toBe(false);
+  });
+});
+
+describe('단원의 출석 기준 시각', () => {
+  const [start, second, end] = ['18:00', '19:30', '21:00'].map((t) => `2027-01-12T${t}:00+09:00`) as [string, string, string];
+  const event = (first: string[], last: string[]) => ({
+    startsAt: start, endsAt: end, split: { secondStartsAt: second, first: { partIds: first }, second: { partIds: last } },
+  });
+
+  it('1부 현악 파트연습이면 관악은 2부 시작부터', () => {
+    expect(memberWindow(event([CELLO], []), FLUTE)).toEqual({ startsAt: second, endsAt: end });
+    expect(memberWindow(event([CELLO], []), CELLO)).toEqual({ startsAt: start, endsAt: end });
+  });
+
+  it('2부 현악 파트연습이면 관악은 2부 시작까지', () => {
+    expect(memberWindow(event([], [CELLO]), FLUTE)).toEqual({ startsAt: start, endsAt: second });
+  });
+
+  it('나누지 않았거나 파트가 없으면 전체, 어느 부에도 없으면 null', () => {
+    expect(memberWindow({ startsAt: start, endsAt: end, split: null }, FLUTE)).toEqual({ startsAt: start, endsAt: end });
+    expect(memberWindow(event([CELLO], [CELLO]), null)).toEqual({ startsAt: start, endsAt: end });
+    expect(memberWindow(event([CELLO], [CELLO]), FLUTE)).toBeNull();
   });
 });

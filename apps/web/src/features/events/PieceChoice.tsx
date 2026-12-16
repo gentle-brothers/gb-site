@@ -1,13 +1,7 @@
 import { PIECE_HALVES, type EventFormOptions } from '@gentle-brothers/shared'
 import { Checkbox } from '@/components/ui/checkbox'
-import { FieldError } from '@/components/ui/field'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { FormCard } from '@/features/registration/FormCard'
-
-export interface Music {
-  runThrough: boolean
-  pieceIds: string[]
-}
+import type { Music } from './schedule'
 
 type Concert = NonNullable<EventFormOptions['concert']>
 
@@ -45,8 +39,8 @@ export function PieceChoice({
             const pieces = concert.pieces.filter((piece) => piece.half === half)
             if (pieces.length === 0) return null
             return (
-              <div key={half} role="group" aria-label={`${half}부`} className="flex flex-col gap-1.5">
-                <span className="text-caption font-semibold text-highlight-text">{half}부</span>
+              <div key={half} role="group" aria-label={`공연 ${half}부`} className="flex flex-col gap-1.5">
+                <span className="text-caption font-semibold text-highlight-text">공연 {half}부</span>
                 <ul className="flex flex-col border border-border">
                   {pieces.map((piece) => (
                     <li key={piece.id} className="border-b border-border last:border-b-0">
@@ -78,36 +72,5 @@ export function PieceChoice({
         </>
       )}
     </>
-  )
-}
-
-/** 연습곡 카드 */
-export function PiecePicker({
-  concert,
-  value,
-  onChange,
-  error,
-}: {
-  concert: EventFormOptions['concert']
-  value: Music
-  onChange: (next: Music) => void
-  error?: string
-}) {
-  return (
-    <FormCard title="연습곡">
-      {concert ? (
-        <>
-          <p className="text-caption text-muted-foreground">
-            공연: <b className="text-foreground">{concert.name}</b>
-          </p>
-          <PieceChoice concert={concert} value={value} onChange={onChange} />
-          {error && <FieldError>{error}</FieldError>}
-        </>
-      ) : (
-        <p className="text-label font-normal text-muted-foreground">
-          준비 중인 공연이 없어요. 운영진이 공연 곡 관리에서 등록하면 고를 수 있어요.
-        </p>
-      )}
-    </FormCard>
   )
 }

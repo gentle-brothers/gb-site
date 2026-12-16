@@ -20,11 +20,21 @@ import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import type { BulkPreset } from './BulkEventForm'
 import { useSaveEvent } from './hooks'
-import { EVENT_TYPE_LABEL, fromKstParts, toKstParts } from './labels'
-import { PiecePicker } from './PiecePicker'
+import { EVENT_TYPE_LABEL, toKstParts } from './labels'
+import { AttendancePreview } from './AttendancePreview'
+import { RehearsalStructure } from './RehearsalStructure'
+import {
+  emptySchedule,
+  scheduleFrom,
+  scheduleInput,
+  validateSchedule,
+  type Schedule,
+  type ScheduleErrors,
+} from './schedule'
 import { TargetCard } from './TargetCard'
+import { TimeRange } from './TimeRange'
 
-type ErrorKey = 'title' | 'startsAt' | 'endsAt' | 'venueId' | 'partIds' | 'memo' | 'pieceIds'
+type ErrorKey = 'title' | 'venueId' | 'partIds' | 'memo'
 type Errors = Partial<Record<ErrorKey, string>>
 
 /** 일정 만들기와 수정(ST-04). event가 있으면 수정이고, template은 복제해서 만들 때 채울 내용이다. */
@@ -49,7 +59,6 @@ export function EventForm({
   const [now] = useState(() => new Date())
   const source = event ?? template ?? null
   const start = source ? toKstParts(source.startsAt) : null
-  const end = source ? toKstParts(source.endsAt) : null
 
   // 수정할 때는 이미 파트 일정이면 운영진도 파트를 바꿀 수 있다.
   const allowAll = options.canCreateAll
@@ -61,8 +70,6 @@ export function EventForm({
   const [title, setTitle] = useState(source?.title ?? '')
   const [type, setType] = useState<EventType>(source?.type ?? 'REHEARSAL')
   const [date, setDate] = useState(start?.date ?? dayKey(now))
-  const [startTime, setStartTime] = useState(start?.time ?? '14:00')
-  const [endTime, setEndTime] = useState(end?.time ?? '18:00')
   const [venueId, setVenueId] = useState(
     source?.venue.id && (event || options.venues.some((v) => v.id === source.venue.id)) ? source.venue.id : '',
   )
@@ -79,14 +86,13 @@ export function EventForm({
   const concert = event?.concert ?? options.concert
   // 복제한 원본의 공연이 지금 준비 중인 공연과 다르면 고른 곡을 가져오지 않는다.
   const sameConcert = Boolean(source?.concert && source.concert.id === concert?.id)
-  const [music, setMusic] = useState({
-    runThrough: sameConcert ? source!.runThrough : true,
-    pieceIds: sameConcert ? source!.pieceIds : [],
-  })
+  const [schedule, setSchedule] = useState<Schedule>(() =>
+    source ? scheduleFrom(source, sameConcert) : emptySchedule(),
+  )
+  const [timeErrors, setTimeErrors] = useState<ScheduleErrors>({})
   const [errors, setErrors] = useState<Errors>({})
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
-  const canceled = Boolean(event?.canceledAt)
   // 지금 일정이 쓰는 장소는 그 뒤에 사용을 멈췄어도 선택지에 남긴다.
   const venues = [
     ...options.venues.map((v) => ({ value: v.id, label: v.name })),
@@ -100,20 +106,31 @@ export function EventForm({
     setMessage(null)
   }
 
+  const changeSchedule = (next: Schedule) => {
+    setSchedule(next)
+    setTimeErrors({})
+    setMessage(null)
+  }
+  const rehearsal = type === 'REHEARSAL'
+  // 1부·2부의 참석 파트를 고를 수 있는 범위: 이 일정의 대상
+  const targetPartIds =
+    scope === 'PARTS' ? partIds : options.parts.filter((p) => p.isActive).map((p) => p.id)
+
   const submit = (formEvent: FormEvent) => {
     formEvent.preventDefault()
     const parsed = eventInputSchema.safeParse({
       title,
       type,
-      startsAt: fromKstParts(date, startTime),
-      endsAt: fromKstParts(date, endTime),
       venueId,
       targetScope: scope,
       partIds: scope === 'PARTS' ? partIds : [],
       memo,
-      // 공연이 없으면 고를 곡이 없어 기본값(런쓰루)으로 보낸다.
-      runThrough: concert ? music.runThrough : true,
-      pieceIds: concert && !music.runThrough ? music.pieceIds : [],
+      ...scheduleInput(schedule, date, rehearsal, Boolean(concert)),
+    })
+    const nextTime = validateSchedule(schedule, {
+      rehearsal,
+      hasConcert: Boolean(concert),
+      targetPartIds,
     })
     const next: Errors = {}
     if (!parsed.success) {
@@ -123,7 +140,8 @@ export function EventForm({
       next.partIds = `내 파트(${required.name})를 하나 이상 골라 주세요`
     }
     setErrors(next)
-    if (!parsed.success || next.partIds) {
+    setTimeErrors(nextTime)
+    if (!parsed.success || next.partIds || Object.keys(nextTime).length > 0) {
       return setMessage({ kind: 'error', text: '입력을 확인해 주세요.' })
     }
     save.mutate(parsed.data, {
@@ -177,53 +195,20 @@ export function EventForm({
           ))}
         </ToggleGroup>
       </Field>
-      <Field data-invalid={errors.startsAt ? true : undefined}>
+      <Field>
         <FieldLabel>날짜</FieldLabel>
         <DatePicker
           aria-label="날짜"
           className="h-11"
           value={date}
           max={`${now.getFullYear() + 2}-12-31`}
-          invalid={Boolean(errors.startsAt)}
           onChange={(value) => {
             setDate(value)
-            clear('startsAt')
+            setMessage(null)
           }}
         />
       </Field>
-      <div className="grid grid-cols-2 items-start gap-3">
-        <Field data-invalid={errors.startsAt ? true : undefined}>
-          <FieldLabel htmlFor="event-start">시작</FieldLabel>
-          <Input
-            id="event-start"
-          className="h-11"
-            type="time"
-            value={startTime}
-            aria-invalid={errors.startsAt ? true : undefined}
-            onChange={(e) => {
-              setStartTime(e.target.value)
-              clear('startsAt')
-              clear('endsAt')
-            }}
-          />
-          {errors.startsAt && <FieldError>{errors.startsAt}</FieldError>}
-        </Field>
-        <Field data-invalid={errors.endsAt ? true : undefined}>
-          <FieldLabel htmlFor="event-end">종료</FieldLabel>
-          <Input
-            id="event-end"
-          className="h-11"
-            type="time"
-            value={endTime}
-            aria-invalid={errors.endsAt ? true : undefined}
-            onChange={(e) => {
-              setEndTime(e.target.value)
-              clear('endsAt')
-            }}
-          />
-          {errors.endsAt && <FieldError>{errors.endsAt}</FieldError>}
-        </Field>
-      </div>
+      <TimeRange value={schedule} onChange={changeSchedule} errors={timeErrors} />
       <Field data-invalid={errors.venueId ? true : undefined}>
         <FieldLabel>장소</FieldLabel>
         <Select
@@ -295,38 +280,41 @@ export function EventForm({
         <div className="flex flex-col gap-2.5 border border-highlight bg-card px-4 py-3 md:flex-row md:items-center md:justify-between">
           <div>
             <p className="text-label font-bold">여러 회차를 한 번에 만들 수 있어요</p>
-            <p className="text-caption text-muted-foreground">지금 적은 시간, 장소, 대상, 연습곡을 가져가요.</p>
+            <p className="text-caption text-muted-foreground">지금 적은 시간, 장소, 대상, 연습 구성을 가져가요.</p>
           </div>
           <Button
             type="button"
             variant="outline"
-            onClick={() => onBulk({ startTime, endTime, venueId, scope, partIds, music })}
+            onClick={() => onBulk({ venueId, scope, partIds, schedule })}
           >
             일괄 등록하기
           </Button>
         </div>
       )}
 
-      <fieldset
-        disabled={canceled}
+      <div
         className={cn('flex min-w-0 flex-col gap-4', wide && 'md:grid md:grid-cols-[7fr_5fr] md:items-start')}
       >
         {info}
         <div className="flex min-w-0 flex-col gap-4">
           {target}
-          {type === 'REHEARSAL' && (
-            <PiecePicker
-              concert={concert}
-              value={music}
-              onChange={(next) => {
-                setMusic(next)
-                clear('pieceIds')
-              }}
-              error={errors.pieceIds}
-            />
+          {rehearsal && (
+            <FormCard title="연습 구성">
+              <RehearsalStructure
+                value={schedule}
+                onChange={changeSchedule}
+                options={options}
+                concert={concert}
+                targetPartIds={targetPartIds}
+                errors={timeErrors}
+              />
+            </FormCard>
+          )}
+          {rehearsal && schedule.split && (
+            <AttendancePreview options={options} schedule={schedule} targetPartIds={targetPartIds} />
           )}
         </div>
-      </fieldset>
+      </div>
 
       {message && (
         <p
@@ -338,13 +326,11 @@ export function EventForm({
       )}
 
       {/* 모바일은 하단 탭 바로 위에 고정해 한 손으로 누를 수 있게 한다. PC는 제목 오른쪽 버튼을 쓴다. */}
-      {!canceled && (
-        <div className="sticky bottom-[calc(4rem+1px+env(safe-area-inset-bottom))] -mx-5 border-t border-border bg-background px-5 py-3 md:hidden">
-          <Button type="submit" size="lg" className="w-full" disabled={save.isPending}>
-            {submitLabel}
-          </Button>
-        </div>
-      )}
+      <div className="sticky bottom-[calc(4rem+1px+env(safe-area-inset-bottom))] -mx-5 border-t border-border bg-background px-5 py-3 md:hidden">
+        <Button type="submit" size="lg" className="w-full" disabled={save.isPending}>
+          {submitLabel}
+        </Button>
+      </div>
     </form>
   )
 }

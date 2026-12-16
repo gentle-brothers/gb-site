@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
 import {
   eventBulkSchema,
   eventInputSchema,
@@ -24,6 +24,11 @@ export class EventsController {
   @Get('upcoming')
   async upcoming(@CurrentUser() user: AuthUser) {
     return { items: await this.events.upcoming(user) };
+  }
+
+  @Get('past')
+  async past(@CurrentUser() user: AuthUser) {
+    return { items: await this.events.past(user) };
   }
 
   @Get(':id')
@@ -54,9 +59,9 @@ export class EventsController {
     return this.events.update(user, id, body);
   }
 
-  @Post(':id/cancel')
-  @HttpCode(200)
-  cancel(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    return this.events.cancel(user, id);
+  @Delete(':id')
+  @HttpCode(204)
+  remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.events.remove(user, id);
   }
 }

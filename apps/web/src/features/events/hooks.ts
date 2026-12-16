@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { EventInput } from '@gentle-brothers/shared'
 import {
-  cancelEvent,
   createEvent,
   createEvents,
+  deleteEvent,
   getEvent,
   getEventFormOptions,
+  getPastEvents,
   getUpcomingEvents,
   updateEvent,
 } from './api'
@@ -17,6 +18,9 @@ export const useEventFormOptions = () =>
 
 export const useUpcomingEvents = (enabled: boolean) =>
   useQuery({ queryKey: [...eventsKey, 'upcoming'], queryFn: getUpcomingEvents, enabled })
+
+export const usePastEvents = (enabled: boolean) =>
+  useQuery({ queryKey: [...eventsKey, 'past'], queryFn: getPastEvents, enabled })
 
 export const useEvent = (id: string | undefined) =>
   useQuery({
@@ -44,7 +48,17 @@ export function useCreateEvents() {
   return useMutation({ mutationFn: createEvents, onSuccess: invalidate })
 }
 
-export function useCancelEvent() {
-  const invalidate = useInvalidateEvents()
-  return useMutation({ mutationFn: cancelEvent, onSuccess: invalidate })
+export function useDeleteEvent() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: deleteEvent,
+    // 지운 일정의 상세는 다시 받지 않고(404) 버린다. 목록만 새로 받는다.
+    onSuccess: (_data, id) => {
+      queryClient.removeQueries({ queryKey: [...eventsKey, 'detail', id] })
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: [...eventsKey, 'upcoming'] }),
+        queryClient.invalidateQueries({ queryKey: [...eventsKey, 'past'] }),
+      ])
+    },
+  })
 }

@@ -10,6 +10,33 @@ export const EVENT_MEMO_MAX_LENGTH = 500;
 
 const dateTime = (message: string) => z.iso.datetime({ offset: true, error: message });
 
+const uniqueIds = (message: string) =>
+  z
+    .array(z.uuid())
+    .default([])
+    .refine((ids) => new Set(ids).size === ids.length, { error: message });
+
+/** 1부 또는 2부. partIds가 비어 있으면 일정 대상 전체가 참석한다. */
+const segmentSchema = z
+  .object({
+    partIds: uniqueIds('같은 파트를 두 번 고를 수 없어요'),
+    runThrough: z.boolean().default(true),
+    pieceIds: uniqueIds('같은 곡을 두 번 고를 수 없어요'),
+  })
+  .refine((v) => v.runThrough || v.pieceIds.length > 0, {
+    error: '연습할 곡을 하나 이상 골라 주세요',
+    path: ['pieceIds'],
+  });
+
+/** 1부·2부로 나눈 연습 */
+const splitSchema = z.object({
+  secondStartsAt: dateTime('2부 시작 시각을 입력해 주세요'),
+  first: segmentSchema,
+  second: segmentSchema,
+});
+export type EventSplit = z.infer<typeof splitSchema>;
+export type EventSegment = EventSplit['first'];
+
 /**
  * 일정 입력 (ST-04). 만들기와 수정이 같은 모양이다(수정은 전체를 다시 보낸다).
  * 시각은 시간대를 붙인 ISO 문자열로 주고받는다. 화면은 Asia/Seoul(+09:00)로 입력한다.
@@ -43,6 +70,8 @@ export const eventInputSchema = z
       .array(z.uuid())
       .default([])
       .refine((ids) => new Set(ids).size === ids.length, { error: '같은 곡을 두 번 고를 수 없어요' }),
+    /** 연습을 1부·2부로 나눈다. 있으면 runThrough, pieceIds 대신 부별 값을 쓴다. */
+    split: splitSchema.nullable().default(null),
   })
   .refine((v) => Date.parse(v.endsAt) > Date.parse(v.startsAt), {
     error: '종료 시각은 시작 시각보다 늦어야 해요',
@@ -52,7 +81,18 @@ export const eventInputSchema = z
     error: '대상 파트를 하나 이상 골라 주세요',
     path: ['partIds'],
   })
-  .refine((v) => v.type !== 'REHEARSAL' || v.runThrough || v.pieceIds.length > 0, {
+  .refine((v) => !v.split || v.type === 'REHEARSAL', {
+    error: '연습만 1부·2부로 나눌 수 있어요',
+    path: ['split'],
+  })
+  .refine(
+    (v) =>
+      !v.split ||
+      (Date.parse(v.split.secondStartsAt) > Date.parse(v.startsAt) &&
+        Date.parse(v.split.secondStartsAt) < Date.parse(v.endsAt)),
+    { error: '2부 시작은 시작과 종료 사이여야 해요', path: ['split', 'secondStartsAt'] },
+  )
+  .refine((v) => v.type !== 'REHEARSAL' || v.split || v.runThrough || v.pieceIds.length > 0, {
     error: '연습할 곡을 하나 이상 골라 주세요',
     path: ['pieceIds'],
   });
@@ -102,11 +142,12 @@ export interface EventDto {
   venue: { id: string; name: string };
   parts: { id: string; name: string }[];
   memo: string;
-  canceledAt: string | null;
   /** 연습곡을 고른 공연과 그 공연의 전체 곡. 연습이 아니면 null */
   concert: { id: string; name: string; pieces: PieceDto[] } | null;
   runThrough: boolean;
   pieceIds: string[];
+  /** 1부·2부로 나눈 연습이면 부별 구성 */
+  split: EventSplit | null;
 }
 
 /** 일정 화면에서 쓸 선택지와 내가 할 수 있는 일 */
@@ -122,4 +163,30 @@ export interface EventFormOptions {
   groups: PartGroupOption[];
   /** 새 연습의 곡을 고를 준비 중인 공연. 없으면 null */
   concert: { id: string; name: string; pieces: PieceDto[] } | null;
+}
+
+/**
+ * 단원 한 명의 출석 기준 시각. 1부·2부로 나눈 연습은 자기 파트가 참석하는 첫 부의 시작부터
+ * 마지막 부의 끝까지다. 파트가 없으면 일정 전체, 어느 부에도 없으면 null.
+ * 일정 대상인지는 따로 확인한다.
+ */
+export function memberWindow(
+  event: {
+    startsAt: string;
+    endsAt: string;
+    split: { secondStartsAt: string; first: { partIds: string[] }; second: { partIds: string[] } } | null;
+  },
+  partId: string | null,
+): { startsAt: string; endsAt: string } | null {
+  const { startsAt, endsAt, split } = event;
+  if (!split || !partId) return { startsAt, endsAt };
+  const attends = (segment: { partIds: string[] }) =>
+    segment.partIds.length === 0 || segment.partIds.includes(partId);
+  const first = attends(split.first);
+  const second = attends(split.second);
+  if (!first && !second) return null;
+  return {
+    startsAt: first ? startsAt : split.secondStartsAt,
+    endsAt: second ? endsAt : split.secondStartsAt,
+  };
 }

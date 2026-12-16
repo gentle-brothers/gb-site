@@ -33,7 +33,7 @@ export function BulkEventPage() {
             options={options.data!}
             preset={preset}
             wide={wide}
-            onCreated={() => navigate('/schedule')}
+            onCreated={(count) => navigate('/schedule', { state: { notice: `${count}개 일정을 만들었어요.` } })}
           />
         )}
       </div>
