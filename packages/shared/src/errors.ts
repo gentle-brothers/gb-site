@@ -24,6 +24,8 @@ export const ApiErrorCode = {
   EVENT_FORBIDDEN: 'EVENT_FORBIDDEN',
   /** 취소한 일정은 고칠 수 없다. */
   EVENT_CANCELED: 'EVENT_CANCELED',
+  /** 일정에 쓰인 곡이라 삭제할 수 없음 */
+  PIECE_IN_USE: 'PIECE_IN_USE',
   /** 가입 신청은 승인 대기(PENDING) 단원만 낼 수 있다. */
   SIGNUP_NOT_PENDING: 'SIGNUP_NOT_PENDING',
   /** 고른 파트가 없거나 공개되지 않은 파트다. */

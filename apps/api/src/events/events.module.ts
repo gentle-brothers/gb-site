@@ -1,3 +1,4 @@
+import { ScoresModule } from '../scores/scores.module.js';
 import { Module } from '@nestjs/common';
 import { AttendanceModule } from '../attendance/attendance.module.js';
 import { MembersModule } from '../members/members.module.js';
@@ -7,7 +8,7 @@ import { VenuesController } from './venues.controller.js';
 import { VenuesService } from './venues.service.js';
 
 @Module({
-  imports: [AttendanceModule, MembersModule],
+  imports: [AttendanceModule, MembersModule, ScoresModule],
   controllers: [VenuesController, EventsController],
   providers: [VenuesService, EventsService],
   exports: [VenuesService, EventsService],

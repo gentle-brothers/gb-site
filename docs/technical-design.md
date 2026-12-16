@@ -71,7 +71,7 @@ erDiagram
 | AuthAccount | provider, providerUserId, memberId | (provider, providerUserId) 유니크 |
 | Venue | name, address, lat, lng, radiusM (기본 500), isActive | 일정에 쓰인 장소는 삭제하지 않고 isActive=false로 숨긴다. lat, lng는 반경 판정용이라 Float |
 | AttendancePolicy | lateAfterMin(기본 10), earlyLeaveBeforeMin(기본 10), promotionAttendCount(기본 3), scorePresent(1.0), scoreLate(0.5), scoreEarlyLeave(0.5), scoreLateAndEarly(0.5), effectiveFrom | 점수는 Decimal(3,1). 시드로 기본 규칙 1건을 만든다(이미 있으면 건드리지 않음). 일정은 만들 때 적용된 규칙(policyId)을 가리킨다 |
-| Event | title, type(REHEARSAL, CONCERT, MT, ETC), targetScope(ALL, PARTS), startsAt, endsAt, venueId, policyId, memo, canceledAt, createdById | 취소해도 지우지 않고 canceledAt을 채운다. 장소는 필수(모든 일정이 위치 기반 출석을 쓴다) |
+| Event | title, type(REHEARSAL, CONCERT, MT, ETC), targetScope(ALL, PARTS), startsAt, endsAt, venueId, policyId, memo, canceledAt, concertId, runThrough, createdById | 취소해도 지우지 않고 canceledAt을 채운다. 장소는 필수(모든 일정이 위치 기반 출석을 쓴다) |
 | EventTargetPart | eventId, partId | targetScope=PARTS일 때 대상 파트. 파트 묶음을 고르면 저장할 때 개별 파트로 펼친다 |
 | Vote | eventId, memberId, response, respondedAt | (eventId, memberId) 유니크 |
 | Attendance | eventId, memberId, checkInAt, checkOutAt, checkInDistanceM, checkOutDistanceM, status, score, createdAt | (eventId, memberId) 유니크. 점수는 결석, 대기, 반려이면 비어 있다 |
@@ -79,7 +79,10 @@ erDiagram
 | AttendanceLog | attendanceId, changedBy, fromStatus, toStatus, reason, createdAt | 모든 수정 기록 |
 | PushSubscription | memberId, endpoint, keys, userAgent | |
 | NotificationJob | type, runAt, payload, status, attempts | 예약 알림 큐 |
-| Piece, Concert, Score | M5에서 추가 | |
+| Concert | name, date, isCurrent | 준비 중인 공연(isCurrent)은 부분 유니크 인덱스로 한 건. 삭제 API 없음 |
+| Piece | concertId, title, composer, half, sortOrder | half는 1부(1), 2부(2). 더 나뉘게 되면 구조를 바꾼다. 일정에서 고른 곡은 삭제하지 않는다(409 `PIECE_IN_USE`) |
+| EventPiece | eventId, pieceId | 곡을 골라 연습하는 일정의 연습곡. 런쓰루(`Event.runThrough`)는 곡을 저장하지 않는다 |
+| Score | M5에서 추가 | |
 
 - 시간은 모두 `timestamptz`(UTC)로 저장하고 화면에서 Asia/Seoul로 바꾼다.
 - enum 값은 `@gentle-brothers/shared`와 같게 유지한다.
@@ -163,7 +166,14 @@ erDiagram
 - 시각은 시간대를 붙인 ISO 문자열로 받아 UTC로 저장한다. 화면은 Asia/Seoul로 입력하고 표시한다.
 - 만들 때 현재 출석 규칙을 `policyId`로 연결하고 수정해도 바꾸지 않는다.
 - 장소는 사용 중이어야 하고 대상 파트는 공개 중이어야 한다. 이미 쓰던 장소와 파트는 수정할 때 그대로 둘 수 있다.
+- 연습(REHEARSAL)은 `runThrough`(기본 true)와 `pieceIds`를 받는다. 일정에 연결된 공연(`concertId`)이 있으면 그 공연의 곡만, 없으면 준비 중인 공연의 곡만 받는다. 공연이 없으면 곡 없이 저장하고, 연습이 아니면 곡을 비운다.
 - 알림 작업(`NotificationJob`)은 M3에서 붙인다. 투표(#40)와 입장(#42)은 `canceledAt`이 있는 일정을 거절해야 한다.
+
+### 6.0.4 공연 곡 (ST-13)
+
+- `GET/POST /concerts`, `PUT /concerts/:id`, `POST /concerts/:id/pieces`, `PUT /concerts/:id/pieces/order`, `PUT/DELETE /concerts/:id/pieces/:pieceId`. 모두 운영진 이상.
+- `pieces/order`는 `{ pieces: [{ id, half }] }`로 그 공연의 곡을 모두 보낸다. 곡의 부를 바꿔 수정하면 그 부의 맨 뒤로 간다.
+- 코드는 `scores` 모듈에 두고 M5 악보가 `Piece`를 가리킨다. 일정 화면은 `/events/form-options`의 `concert`로 곡을 받는다.
 
 ### 6.0.2 파트 묶음 (ST-09)
 

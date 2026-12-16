@@ -4,6 +4,7 @@ import { LoginPage } from '@/pages/LoginPage'
 import { MePage } from '@/pages/MePage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
 import { ApprovalsPage } from '@/pages/staff/ApprovalsPage'
+import { ConcertsPage } from '@/pages/staff/ConcertsPage'
 import { VenuesPage } from '@/pages/staff/VenuesPage'
 import { PartGroupsPage } from '@/pages/staff/PartGroupsPage'
 import { EventFormPage } from '@/pages/EventFormPage'
@@ -51,6 +52,7 @@ export const router = createBrowserRouter([
               { path: '/staff/rules', element: <RulesPage /> },
               { path: '/staff/venues', element: <VenuesPage /> },
               { path: '/staff/part-groups', element: <PartGroupsPage /> },
+              { path: '/staff/concerts', element: <ConcertsPage /> },
             ],
           },
         ],

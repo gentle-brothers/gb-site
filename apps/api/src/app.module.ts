@@ -9,6 +9,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { EventsModule } from './events/events.module.js';
 import { HealthModule } from './health/health.module.js';
 import { MembersModule } from './members/members.module.js';
+import { ScoresModule } from './scores/scores.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
 @Module({
@@ -18,6 +19,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     MembersModule,
     AttendanceModule,
     EventsModule,
+    ScoresModule,
     AuthModule,
     HealthModule,
   ],

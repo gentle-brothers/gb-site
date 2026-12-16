@@ -45,7 +45,9 @@ export function DateCalendar({
   const maxDate = parseDay(max)!
   const calendar = useRef<FullCalendar>(null)
   const [step, setStep] = useState<Step>('day')
-  const start = parseDay(value) ?? maxDate
+  // 값이 없으면 이번 달에서 연다. 미래까지 고를 수 있는 달력이 마지막 달에서 열리지 않게 한다.
+  const [today] = useState(() => new Date())
+  const start = parseDay(value) ?? (today < maxDate ? today : maxDate)
   const [cursor, setCursor] = useState({ year: start.getFullYear(), month: start.getMonth() + 1 })
   const maxYear = maxDate.getFullYear()
   const maxMonth = maxDate.getMonth() + 1
