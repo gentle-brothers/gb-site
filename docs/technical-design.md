@@ -109,10 +109,12 @@ erDiagram
 2. api가 OAuth 콜백을 받아 `AuthAccount`로 단원을 찾는다. 판별 기준은 `(provider, providerUserId)` 하나뿐이다. 없으면 이름만 있는 가입 대기 단원(status=PENDING, partId 없음)과 `AuthAccount`를 만든다.
 3. api가 httpOnly, Secure, SameSite=Lax 쿠키로 액세스 토큰(15분)과 리프레시 토큰(30일, DB 저장, 회전)을 내려준다.
 4. web은 토큰을 직접 다루지 않는다. 401이면 `/auth/refresh`를 한 번 시도한다.
-5. 가드 순서: 로그인 → 승인 상태(ACTIVE) → 신분(신입 제한) → 권한(`@Roles`) → 파트장 범위.
-6. 상태와 신분은 토큰이 아니라 요청마다 DB에서 읽는다(탈단, 권한 변경이 15분을 기다리지 않고 바로 반영됨). 가드는 `AuthGuard`(로그인)와 `MemberAccessGuard`(상태, 신분) 두 단계다. LEFT 단원은 항상 403 `MEMBER_LEFT`.
+5. 가드 순서(전역 `APP_GUARD` 4개): `AuthGuard`(로그인) → `MemberAccessGuard`(승인 상태, 신분) → `RolesGuard`(`@Roles`) → `PartScopeGuard`(파트장 범위).
+6. 상태, 신분, 파트, 파트장 여부는 토큰이 아니라 요청마다 DB에서 읽는다(탈단, 권한 변경이 15분을 기다리지 않고 바로 반영됨). LEFT 단원은 항상 403 `MEMBER_LEFT`.
 7. PENDING 단원은 가입 신청, 내 신청 조회/수정, 내 정보, 로그아웃, 처리방침(M3부터는 알림 구독도)만 호출할 수 있다. 나머지는 403 `MEMBER_NOT_ACTIVE`.
 8. 신입(memberType=NEW)은 기본적으로 모든 엔드포인트가 막혀 있고, 허용할 엔드포인트에만 `@AllowNewMember()`를 붙인다(허용 목록 방식). 이렇게 해야 앞으로 만드는 기능이 실수로 신입에게 열리지 않는다. 막히면 403 `MEMBER_NOT_REGULAR`. 허용 범위는 기획서 4.1.1.1과 같다. PENDING에 허용하는 엔드포인트는 `@AllowPending()`으로 표시하고 `@AllowNewMember()`와는 별개다. 운영진(STAFF)과 관리자(ADMIN)는 신분과 관계없이 신입 제한을 받지 않으므로, 첫 관리자도 신분을 REGULAR로 만들 필요는 없다.
+9. 권한 단계: 관리자는 모든 엔드포인트를, 운영진은 관리자 전용(`@Roles(Role.ADMIN)`)을 뺀 모든 엔드포인트를 쓴다. 시스템 기능(권한 관리 등)은 `@Roles(Role.ADMIN)`을 붙이고, 모임 운영 기능은 `@Roles(Role.STAFF)`를 붙인다. 막히면 403 `ROLE_REQUIRED`.
+10. 파트장 범위: 파트장 여부(`isPartLeader`)는 권한(role)과 별개다. 파트장에게 열 운영진 전용 엔드포인트에는 `@AllowPartLeader()`를 함께 붙이고(관리자 전용에는 효과가 없다), 파트 id가 요청의 params, query, body에 있으면 `@PartScope({ in, key })`로 범위를 건다. 파트장은 자기 파트일 때만 통과하고 운영진 이상은 모든 파트에 접근한다. 대상 자원에서 파트를 알아내야 하는 경우(예: 임시 출석 신청 → 신청자의 파트)는 서비스에서 `assertPartAccess(user, partId)`를 호출한다. 어긋나면 403 `PART_SCOPE_FORBIDDEN`이고, 범위를 확인할 수 없는 경우(요청에 파트 id가 없음)도 거절한다. 휴단 중이거나 소속 파트가 없는 파트장은 파트장 권한을 쓰지 못한다. 파트장 혼자서는 단원 목록 같은 다른 운영진 API를 쓸 수 없다.
 
 ### 5.0 판별 기준과 카카오톡 ID
 

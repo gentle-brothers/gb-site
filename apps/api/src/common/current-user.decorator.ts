@@ -7,6 +7,9 @@ export interface AuthUser {
   role: Role;
   status: MemberStatus;
   memberType: MemberType;
+  /** 소속 파트. 승인 전 단원은 비어 있다. */
+  partId: string | null;
+  isPartLeader: boolean;
 }
 
 export const CurrentUser = createParamDecorator(
