@@ -4,6 +4,7 @@ import { LoginPage } from '@/pages/LoginPage'
 import { MePage } from '@/pages/MePage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
 import { ApprovalsPage } from '@/pages/staff/ApprovalsPage'
+import { MembersPage } from '@/pages/staff/MembersPage'
 import { MemberNewPage } from '@/pages/staff/MemberNewPage'
 import { PartsPage } from '@/pages/staff/PartsPage'
 import { StaffMenuPage } from '@/pages/staff/StaffMenuPage'
@@ -36,8 +37,9 @@ export const router = createBrowserRouter([
               { path: '/staff', element: <StaffMenuPage /> },
               { path: '/staff/approvals', element: <ApprovalsPage /> },
               { path: '/staff/approvals/:id', element: <ApprovalsPage /> },
-              { path: '/staff/members', element: <PlaceholderPage title="단원 목록" /> },
+              { path: '/staff/members', element: <MembersPage /> },
               { path: '/staff/members/new', element: <MemberNewPage /> },
+              { path: '/staff/members/:id', element: <MembersPage /> },
               { path: '/staff/parts', element: <PartsPage /> },
               { path: '/staff/rules', element: <PlaceholderPage title="출석 규칙" /> },
             ],

@@ -61,7 +61,7 @@ erDiagram
 
 | 모델 | 주요 필드 | 비고 |
 | --- | --- | --- |
-| Part | name, sortOrder, isActive | 시드로 생성하고 운영진이 파트 관리(ST-10)에서 추가, 수정, 공개/비공개. 비공개(isActive=false) 파트는 가입 신청 선택지에 나오지 않는다. 삭제하지 않음 |
+| Part | name, sortOrder, isActive | 시드로 생성하고 운영진이 파트 관리(ST-10)에서 추가, 수정, 공개/비공개. 비공개(isActive=false) 파트는 가입 신청 선택지에 나오지 않는다. 소속 단원이 탈단, 승인 대기까지 한 명도 없을 때만 `DELETE /parts/:id`로 삭제하고, 있으면 409 `PART_IN_USE`(`details.memberCount`) |
 | PartGroup | name, sortOrder, parts(다대다) | 현악, 목관, 금관, 타악. 운영진이 관리 |
 | Member | name, partId, joinedYear, memberType, position, isPartLeader, role, status, kakaoTalkId, phoneEncrypted, promotionSuggestedAt, promotionDeferredAt, appliedAt, privacyConsentedAt, mergedIntoId, rejectReason, rejectedAt | status: PENDING, ACTIVE, ON_LEAVE, LEFT. 삭제하지 않음. joinedYear는 입단년도(기수 필드는 쓰지 않음). mergedIntoId는 병합으로 LEFT가 된 신청용 단원이 가리키는 기존 단원 |
 | LegacyAttendance | memberId, date, createdBy | 앱 도입 전 과거 출석 날짜. (memberId, date) 유니크. 점수 없음, 통계 제외. 신입의 정단원 조건 횟수에는 더한다 |
@@ -178,6 +178,10 @@ isTarget(event, member) =
 - 파트(`Part`)에는 악기군 `section`(금관악기, 목관악기, 현악기, 퍼커션·피아노, 지휘, 비어 있을 수 있음)을 둔다. 단원 등록 화면이 파트를 악기군별 선택칩으로 묶어 보여 줄 때 쓰고, 비어 있는 파트는 "기타"로 묶는다. 파트 추가와 수정(ST-10)에서 지정한다. 기본 파트의 악기군은 마이그레이션과 시드가 채운다.
 - 입단 시점은 `joinedYear`와 `joinedMonth`(1~12, 선택)로 저장한다. 단원 등록은 둘 다 채우고, 가입 승인으로 만든 단원은 승인한 해만 채워 `joinedMonth`가 비어 있다. 일괄 등록의 입단년월은 `2023-03`, `2023.3`, `2023년 3월`, `202303` 모양을 읽는다.
 - 단원 등록(ST-11)과 일괄 등록(ST-12)은 status=ACTIVE, 로그인 수단 없는 단원을 만든다. 운영진 이상만 쓰며 엔드포인트는 `POST /members/registrations`(한 명), `GET /members/registrations/duplicates?name=&partId=`(중복 확인), `POST /members/registrations/bulk`(일괄, `dryRun`)이다. 앞으로 만들 `GET /members/:id`와 겹치지 않도록 `registrations` 아래에 둔다.
+- 단원 관리(ST-02, 운영진 이상): `GET /members`(목록. `q`, `partId`, `memberType`, `status`(쉼표로 여러 개, 비우면 활동+휴단)와 상태별 건수), `GET /members/:id`(상세. 전화번호 복호화, 로그인 수단, 과거 출석 날짜, 연도별 점수), `PATCH /members/:id`(보낸 항목만 수정. `role`과 `status`는 받지 않는다(앱 권한은 AD-01), 과거 출석 날짜와 연도별 점수는 보내면 그 목록으로 통째로 바꿈), `POST /members/:id/status`(활동, 휴단, 탈단), `DELETE /members/:id/auth-accounts/:accountId`(로그인 수단 해제).
+- 이름 검색은 `matchesKoreanName`(초성, 혼합, 입력 중 글자)으로 서버에서 거른다. 병합으로 끝난 신청용 단원(`mergedIntoId`)은 목록과 상세에서 제외한다.
+- 탈단으로 바꾸면 리프레시 토큰을 모두 폐기하고, 인증 가드가 요청마다 상태를 보므로 남은 액세스 토큰도 바로 막힌다. 승인 대기 단원은 이 API로 바꿀 수 없다(409 `MEMBER_STATE_INVALID`). 로그인 수단을 해제하면 세션도 폐기하고 `auth_account_unlink_log`에 누가 어느 수단을 해제했는지 남긴다(계정 식별자는 남기지 않는다).
+- 파트장은 파트마다 활동, 휴단 단원 한 명이다. 이미 있으면 409 `PART_LEADER_TAKEN`(`details.leaderName`)이고, 기존 파트장을 먼저 해제해야 한다. 승인 대기, 탈단 단원은 세지 않는다.
 - 중복은 같은 이름(대소문자 무시)과 같은 파트에 ACTIVE, ON_LEAVE, LEFT 단원이 있는 경우다. 병합되어 끝난 신청용 단원(`mergedIntoId`)과 승인 대기 신청자는 세지 않는다. 한 명 등록은 중복이면 409 `MEMBER_DUPLICATE`(`details.duplicates`)를 돌려주고, 운영진이 확인한 뒤 `allowDuplicate: true`로 다시 보내면 등록한다. 일괄 등록은 중복을 건너뛴다.
 - 일괄 등록은 한 번에 최대 200행(넘으면 400 `BULK_TOO_MANY_ROWS`)이다. web이 붙여넣은 글이나 CSV를 읽어 칸 문자열 그대로 보내고, 서버가 행마다 검증해서 정상 행만 한 트랜잭션으로 저장한다. 파트는 파트 이름과 일치해야 하며 비공개(isActive=false) 파트도 허용한다(응답 `note: '비공개 파트'`). 같은 파일 안에서 같은 이름과 파트가 또 나오면 뒤쪽 행을 중복으로 본다. 응답에 행별 결과(OK, DUPLICATE, ERROR와 이유)를 돌려주고, 이유에는 전화번호와 카카오톡 ID 값을 넣지 않는다. `dryRun: true`면 저장 없이 결과만 돌려준다(미리보기). 같은 요청을 다시 보내도 중복이 생기지 않는다. 동시에 두 번 보내도 중복이 생기지 않도록 확인과 저장을 `pg_advisory_xact_lock` 안에서 한다.
 - 양식 CSV와 결과 CSV는 web이 만든다. 결과 CSV에는 연락처를 넣지 않고, 엑셀 수식으로 읽힐 수 있는 칸에는 작은따옴표를 붙인다. 한국어 엑셀의 CSV는 EUC-KR인 경우가 많아 UTF-8로 읽다가 깨지면 EUC-KR로 다시 읽는다.

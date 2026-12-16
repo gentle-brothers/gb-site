@@ -1,5 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Plus, X } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   ApiErrorCode,
   KAKAO_TALK_ID_MAX_LENGTH,
@@ -7,54 +6,23 @@ import {
   NAME_MAX_LENGTH,
   POSITION_LABEL,
   registerMemberSchema,
-  todayKst,
   type DuplicateMember,
   type MemberType,
   type Position,
 } from '@gentle-brothers/shared'
 import { Button } from '@/components/ui/button'
-import { DatePicker } from '@/components/DatePicker'
 import { MonthPicker, type YearMonth } from '@/components/MonthPicker'
-import { YearPicker } from '@/components/YearPicker'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useParts } from '@/features/parts/hooks'
-import { FormCard } from './FormCard'
+import { FormCard, FormField, type Errors } from './FormCard'
+import { PastRecordFields } from './PastRecordFields'
 import { PartChips } from './PartChips'
 import { ApiError } from '@/lib/api'
 import { useCheckDuplicates, useRegisterMember } from './hooks'
 
 const memberStatusLabel = (status: string) =>
   status === 'ON_LEAVE' ? '휴단' : status === 'LEFT' ? '탈단' : '활동'
-
-type Errors = Record<string, string>
-
-function FormField({
-  label,
-  required,
-  hint,
-  error,
-  children,
-}: {
-  label: string
-  required?: boolean
-  hint?: string
-  error?: string
-  children: ReactNode
-}) {
-  return (
-    <Field data-invalid={error ? true : undefined}>
-      <FieldLabel>
-        {label}
-        <span className="font-normal text-muted-foreground">({required ? '필수' : '선택'})</span>
-      </FieldLabel>
-      {children}
-      {hint && <FieldDescription>{hint}</FieldDescription>}
-      {error && <FieldError>{error}</FieldError>}
-    </Field>
-  )
-}
 
 /** 단원 한 명 등록 (ST-11). 앱을 쓰기 전부터 있던 단원을 명단에 올린다. */
 export function MemberForm() {
@@ -320,111 +288,14 @@ export function MemberForm() {
       </FormCard>
 
       <FormCard title="과거 기록" note="선택">
-      <FormField
-        label="과거 출석 날짜"
-        hint="날짜만 기록하고 출석 점수와 통계에는 넣지 않아요. 신입이면 정단원 조건 횟수에는 더해요."
-      >
-        <div className="flex flex-col gap-2">
-          {dates.map((date, i) => (
-            <div key={i} className="flex flex-col gap-1">
-              <div className="flex gap-2">
-                <DatePicker
-                  aria-label={`과거 출석 날짜 ${i + 1}`}
-                  value={date}
-                  max={todayKst()}
-                  className="flex-1"
-                  invalid={Boolean(errors[`attendanceDates.${i}`])}
-                  onChange={(value) => {
-                    setDates((list) => list.map((d, j) => (j === i ? value : d)))
-                    clearError(`attendanceDates.${i}`)
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`날짜 ${i + 1} 지우기`}
-                  onClick={() => setDates((list) => list.filter((_, j) => j !== i))}
-                >
-                  <X aria-hidden />
-                </Button>
-              </div>
-              {errors[`attendanceDates.${i}`] && (
-                <p role="alert" className="text-caption text-destructive">
-                  {errors[`attendanceDates.${i}`]}
-                </p>
-              )}
-            </div>
-          ))}
-          <Button
-            type="button"
-            variant="outline"
-            className="self-start"
-            onClick={() => setDates((list) => [...list, ''])}
-          >
-            <Plus aria-hidden /> 날짜 추가
-          </Button>
-        </div>
-      </FormField>
-
-      <FormField label="앱 도입 전 연도별 점수" hint="참고용이에요. 앱의 통계와 순위에는 넣지 않아요." error={errors.yearScores}>
-        <div className="flex flex-col gap-2">
-          {scores.map((item, i) => (
-            <div key={i} className="flex flex-col gap-1">
-              <div className="flex gap-2">
-                <YearPicker
-                  aria-label={`연도 ${i + 1}`}
-                  value={item.year ? Number(item.year) : null}
-                  invalid={Boolean(errors[`yearScores.${i}.year`])}
-                  className="flex-1"
-                  onChange={(year) => {
-                    setScores((list) => list.map((s, j) => (j === i ? { ...s, year: String(year) } : s)))
-                    clearError(`yearScores.${i}`)
-                  }}
-                />
-                <Input
-                  aria-label={`점수 ${i + 1}`}
-                  type="text"
-                  inputMode="decimal"
-                  value={item.score}
-                  placeholder="점수"
-                  aria-invalid={errors[`yearScores.${i}.score`] ? true : undefined}
-                  className="w-32"
-                  onChange={(event) => {
-                    // 숫자와 소수점 한 개만, 소수점 아래는 한 자리까지 입력할 수 있다.
-                    const next = event.target.value
-                    if (!/^\d{0,3}(\.\d?)?$/.test(next)) return
-                    setScores((list) => list.map((s, j) => (j === i ? { ...s, score: next } : s)))
-                    clearError(`yearScores.${i}`)
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`연도 ${i + 1} 지우기`}
-                  onClick={() => setScores((list) => list.filter((_, j) => j !== i))}
-                >
-                  <X aria-hidden />
-                </Button>
-              </div>
-              {(errors[`yearScores.${i}.year`] || errors[`yearScores.${i}.score`]) && (
-                <p role="alert" className="text-caption text-destructive">
-                  {errors[`yearScores.${i}.year`] ?? errors[`yearScores.${i}.score`]}
-                </p>
-              )}
-            </div>
-          ))}
-          <Button
-            type="button"
-            variant="outline"
-            className="self-start"
-            onClick={() => setScores((list) => [...list, { year: '', score: '' }])}
-          >
-            <Plus aria-hidden /> 연도 추가
-          </Button>
-        </div>
-      </FormField>
+      <PastRecordFields
+        dates={dates}
+        setDates={setDates}
+        scores={scores}
+        setScores={setScores}
+        errors={errors}
+        clearError={clearError}
+      />
 
       </FormCard>
 

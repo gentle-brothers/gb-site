@@ -18,6 +18,7 @@ export const createPart = (body: CreatePartRequest) =>
   api<PartSummary>('/parts', json('POST', body))
 export const updatePart = (id: string, body: UpdatePartRequest) =>
   api<PartSummary>(`/parts/${id}`, json('PATCH', body))
+export const deletePart = (id: string) => api<void>(`/parts/${id}`, { method: 'DELETE' })
 export const reorderParts = (ids: string[]) =>
   api<void>('/parts/order', json('PUT', { ids }))
 
