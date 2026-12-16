@@ -58,6 +58,40 @@ export const eventInputSchema = z
   });
 export type EventInput = z.infer<typeof eventInputSchema>;
 
+/** 한 번에 만들 수 있는 연습 수 */
+export const BULK_EVENT_MAX = 60;
+
+/** 연습 일괄 등록 (ST-04). 회차마다 일정 하나를 그대로 보낸다. 하나라도 잘못되면 아무것도 만들지 않는다. */
+export const eventBulkSchema = z.object({
+  events: z
+    .array(eventInputSchema)
+    .min(1, { error: '날짜를 하나 이상 골라 주세요' })
+    .max(BULK_EVENT_MAX, { error: `한 번에 ${BULK_EVENT_MAX}개까지 만들 수 있어요` })
+    .refine((events) => events.every((e) => e.type === 'REHEARSAL'), {
+      error: '연습만 한 번에 만들 수 있어요',
+    }),
+});
+export type EventBulkInput = z.infer<typeof eventBulkSchema>;
+
+/** 제목 규칙에 넣을 수 있는 변수 */
+export const BULK_TITLE_TOKENS = { seq: '{순번}', date: '{날짜}', text: '{직접 입력}' } as const;
+
+/**
+ * 제목 규칙을 회차 제목으로. 날짜는 'YYYY-MM-DD'를 '1/5'로 넣고,
+ * 직접 입력이 비어 생기는 겹친 공백은 지운다.
+ */
+export function buildBulkTitle(
+  template: string,
+  { seq, date, text }: { seq: number; date: string; text: string },
+): string {
+  return template
+    .replaceAll(BULK_TITLE_TOKENS.seq, String(seq))
+    .replaceAll(BULK_TITLE_TOKENS.date, `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`)
+    .replaceAll(BULK_TITLE_TOKENS.text, text.trim())
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export interface EventDto {
   id: string;
   title: string;

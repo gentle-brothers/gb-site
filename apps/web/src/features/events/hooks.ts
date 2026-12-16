@@ -3,6 +3,7 @@ import type { EventInput } from '@gentle-brothers/shared'
 import {
   cancelEvent,
   createEvent,
+  createEvents,
   getEvent,
   getEventFormOptions,
   getUpcomingEvents,
@@ -36,6 +37,11 @@ export function useSaveEvent(id: string | undefined) {
     mutationFn: (body: EventInput) => (id ? updateEvent(id, body) : createEvent(body)),
     onSuccess: invalidate,
   })
+}
+
+export function useCreateEvents() {
+  const invalidate = useInvalidateEvents()
+  return useMutation({ mutationFn: createEvents, onSuccess: invalidate })
 }
 
 export function useCancelEvent() {

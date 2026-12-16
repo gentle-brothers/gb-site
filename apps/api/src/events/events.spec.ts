@@ -1,4 +1,4 @@
-import { eventInputSchema, type EventInput } from '@gentle-brothers/shared';
+import { buildBulkTitle, eventBulkSchema, eventInputSchema, type EventInput } from '@gentle-brothers/shared';
 import type { AuthUser } from '../common/current-user.decorator.js';
 import { canCreate, canManage, canSave, leadingPartId } from './event-access.js';
 import { EventsService } from './events.service.js';
@@ -95,15 +95,18 @@ describe('일정 권한', () => {
 });
 
 describe('EventsService', () => {
-  const event = { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() };
+  const event = { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), createMany: vi.fn(), update: vi.fn() };
+  const eventTargetPart = { createMany: vi.fn() };
+  const eventPiece = { createMany: vi.fn() };
   const venue = { findUnique: vi.fn() };
   const part = { count: vi.fn(), findMany: vi.fn() };
   const policy = { findCurrentRow: vi.fn() };
   const venues = { options: vi.fn() };
   const groups = { options: vi.fn() };
   const concerts = { current: vi.fn(), get: vi.fn() };
+  const transaction = vi.fn();
   const service = new EventsService(
-    { event, venue, part } as never, policy as never, venues as never, groups as never, concerts as any,
+    { event, venue, part, eventTargetPart, eventPiece, $transaction: transaction } as never, policy as never, venues as never, groups as never, concerts as any,
   );
 
   const row = (over: Record<string, unknown> = {}) => ({
@@ -120,6 +123,7 @@ describe('EventsService', () => {
     venue.findUnique.mockResolvedValue({ isActive: true });
     part.count.mockImplementation(({ where }: { where: { id: { in: string[] } } }) => Promise.resolve(where.id.in.length));
     policy.findCurrentRow.mockResolvedValue({ id: 'policy-now' });
+    transaction.mockImplementation((items: Promise<unknown>[]) => Promise.all(items));
   });
 
   it('만들 때 현재 규칙을 연결하고 UTC로 저장하며 파트를 펼쳐 저장한다', async () => {
@@ -235,5 +239,47 @@ describe('EventsService', () => {
     await service.update(staff, 'e1', input({ runThrough: false, pieceIds: ['p1'] }));
     expect(concerts.current).not.toHaveBeenCalled();
     expect(event.update.mock.calls[0]![0].data).toMatchObject({ concertId: 'c0', runThrough: false });
+  });
+
+  it('일괄 등록은 연습만, 1개 이상', () => {
+    expect(eventBulkSchema.safeParse({ events: [input()] }).success).toBe(true);
+    expect(eventBulkSchema.safeParse({ events: [] }).success).toBe(false);
+    expect(eventBulkSchema.safeParse({ events: [input({ type: 'MT' })] }).success).toBe(false);
+  });
+
+  it('제목 규칙: 순번, 날짜, 직접 입력', () => {
+    const values = { seq: 5, date: '2027-01-05', text: '' };
+    expect(buildBulkTitle('정기연습 {순번}회차 {직접 입력}', values)).toBe('정기연습 5회차');
+    expect(buildBulkTitle('{날짜} {직접 입력} 연습', { ...values, text: ' 현악 ' })).toBe('1/5 현악 연습');
+  });
+
+  it('일괄 등록은 표마다 한 번에 넣고 한 트랜잭션으로 만든다', async () => {
+    concerts.current.mockResolvedValue(concert);
+    event.findMany.mockResolvedValue([row(), row()]);
+    const made = await service.createMany(staff, [
+      input({ targetScope: 'PARTS', partIds: [FLUTE] }),
+      input({ runThrough: false, pieceIds: ['p1'] }),
+    ]).catch((e) => e);
+    // 운영진은 파트 일정을 만들지 않으므로 관리자로 확인한다.
+    expect(made.status).toBe(403);
+    await service.createMany(admin, [input({ targetScope: 'PARTS', partIds: [FLUTE] }), input({ runThrough: false, pieceIds: ['p1'] })]);
+    expect(transaction).toHaveBeenCalledTimes(1);
+    const events = event.createMany.mock.calls[0]![0].data;
+    expect(events).toHaveLength(2);
+    expect(events[0].id).not.toBe(events[1].id);
+    expect(eventTargetPart.createMany.mock.calls[0]![0].data).toEqual([{ eventId: events[0].id, partId: FLUTE }]);
+    expect(eventPiece.createMany.mock.calls[0]![0].data).toEqual([{ eventId: events[1].id, pieceId: 'p1' }]);
+    expect(venue.findUnique).toHaveBeenCalledTimes(1);
+  });
+
+  it('한 회차라도 잘못되면 아무것도 만들지 않고 어느 회차인지 알려 준다', async () => {
+    concerts.current.mockResolvedValue(concert);
+    const error = await service
+      .createMany(staff, [input(), input({ startsAt: '2027-01-12T14:00:00+09:00', runThrough: false, pieceIds: ['other'] })])
+      .catch((e) => e);
+    expect(error.getStatus()).toBe(400);
+    expect(error.getResponse()).toMatchObject({ message: expect.stringContaining('1월 12일 연습'), details: { index: 1 } });
+    expect(event.createMany).not.toHaveBeenCalled();
+    await expect(service.createMany(principal, [input()])).rejects.toMatchObject({ status: 403 });
   });
 });

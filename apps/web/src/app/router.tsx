@@ -7,6 +7,7 @@ import { ApprovalsPage } from '@/pages/staff/ApprovalsPage'
 import { ConcertsPage } from '@/pages/staff/ConcertsPage'
 import { VenuesPage } from '@/pages/staff/VenuesPage'
 import { PartGroupsPage } from '@/pages/staff/PartGroupsPage'
+import { BulkEventPage } from '@/pages/BulkEventPage'
 import { EventFormPage } from '@/pages/EventFormPage'
 import { SchedulePage } from '@/pages/SchedulePage'
 import { RulesPage } from '@/pages/staff/RulesPage'
@@ -35,6 +36,7 @@ export const router = createBrowserRouter([
           { path: '/', element: <HomePage /> },
           { path: '/schedule', element: <SchedulePage /> },
           { path: '/schedule/new', element: <EventFormPage /> },
+          { path: '/schedule/bulk', element: <BulkEventPage /> },
           { path: '/schedule/:id', element: <EventFormPage /> },
           { path: '/attendance', element: <PlaceholderPage title="출석" /> },
           { path: '/scores', element: <PlaceholderPage title="악보" /> },

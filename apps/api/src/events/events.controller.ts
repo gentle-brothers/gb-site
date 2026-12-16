@@ -1,5 +1,10 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
-import { eventInputSchema, type EventInput } from '@gentle-brothers/shared';
+import {
+  eventBulkSchema,
+  eventInputSchema,
+  type EventBulkInput,
+  type EventInput,
+} from '@gentle-brothers/shared';
 import { CurrentUser, type AuthUser } from '../common/current-user.decorator.js';
 import { EventsService } from './events.service.js';
 
@@ -29,6 +34,15 @@ export class EventsController {
   @Post()
   create(@CurrentUser() user: AuthUser, @Body({ schema: eventInputSchema }) body: EventInput) {
     return this.events.create(user, body);
+  }
+
+  /** 연습 일괄 등록 */
+  @Post('bulk')
+  async createMany(
+    @CurrentUser() user: AuthUser,
+    @Body({ schema: eventBulkSchema }) body: EventBulkInput,
+  ) {
+    return { items: await this.events.createMany(user, body.events) };
   }
 
   @Put(':id')

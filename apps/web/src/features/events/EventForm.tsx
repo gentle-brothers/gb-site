@@ -18,10 +18,11 @@ import { Button } from '@/components/ui/button'
 import { FormCard } from '@/features/registration/FormCard'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import type { BulkPreset } from './BulkEventForm'
 import { useSaveEvent } from './hooks'
 import { EVENT_TYPE_LABEL, fromKstParts, toKstParts } from './labels'
 import { PiecePicker } from './PiecePicker'
-import { TargetParts } from './TargetParts'
+import { TargetCard } from './TargetCard'
 
 type ErrorKey = 'title' | 'startsAt' | 'endsAt' | 'venueId' | 'partIds' | 'memo' | 'pieceIds'
 type Errors = Partial<Record<ErrorKey, string>>
@@ -33,6 +34,7 @@ export function EventForm({
   options,
   wide,
   onCreated,
+  onBulk,
 }: {
   event: EventDto | null
   template?: EventDto | null
@@ -40,6 +42,8 @@ export function EventForm({
   /** PC에서 정보와 대상을 두 열로 놓는다(운영진 레이아웃). */
   wide: boolean
   onCreated: (event: EventDto) => void
+  /** 새 연습을 만들 때만 넘긴다. */
+  onBulk?: (preset: BulkPreset) => void
 }) {
   const save = useSaveEvent(event?.id)
   const [now] = useState(() => new Date())
@@ -264,49 +268,45 @@ export function EventForm({
   )
 
   const target = (
-    <FormCard title={scope === 'PARTS' ? '대상 파트' : '대상'}>
-      {allowAll && allowParts && (
-        <ToggleGroup
-          variant="outline"
-          spacing={2}
-          aria-label="대상 범위"
-          className="grid w-full grid-cols-2"
-          value={[scope]}
-          onValueChange={(value) => {
-            if (value[0]) setScope(value[0] as EventTargetScope)
-            clear('partIds')
-          }}
-        >
-          <ToggleGroupItem value="ALL">전체</ToggleGroupItem>
-          <ToggleGroupItem value="PARTS">파트</ToggleGroupItem>
-        </ToggleGroup>
-      )}
-      {scope === 'ALL' ? (
-        <div className="flex flex-col gap-0.5 border border-border bg-muted px-4 py-3">
-          <span className="text-label font-bold">전체 단원</span>
-          <span className="text-caption text-muted-foreground">
-            파트 일정은 파트장, 악장, 수석, 부수석이 만들어요.
-          </span>
-        </div>
-      ) : (
-        <TargetParts
-          options={options}
-          value={partIds}
-          onChange={(next) => {
-            setPartIds(next)
-            clear('partIds')
-          }}
-          requiredName={required?.name}
-          error={errors.partIds}
-        />
-      )}
-    </FormCard>
+    <TargetCard
+      options={options}
+      allowAll={allowAll}
+      allowParts={allowParts}
+      scope={scope}
+      partIds={partIds}
+      requiredName={required?.name}
+      error={errors.partIds}
+      onScope={(next) => {
+        setScope(next)
+        clear('partIds')
+      }}
+      onParts={(next) => {
+        setPartIds(next)
+        clear('partIds')
+      }}
+    />
   )
 
   const submitLabel = event ? '저장하기' : '일정 만들기'
 
   return (
     <form id="event-form" noValidate onSubmit={submit} className="flex flex-col gap-4">
+      {onBulk && type === 'REHEARSAL' && (
+        <div className="flex flex-col gap-2.5 border border-highlight bg-card px-4 py-3 md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="text-label font-bold">여러 회차를 한 번에 만들 수 있어요</p>
+            <p className="text-caption text-muted-foreground">지금 적은 시간, 장소, 대상, 연습곡을 가져가요.</p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onBulk({ startTime, endTime, venueId, scope, partIds, music })}
+          >
+            일괄 등록하기
+          </Button>
+        </div>
+      )}
+
       <fieldset
         disabled={canceled}
         className={cn('flex min-w-0 flex-col gap-4', wide && 'md:grid md:grid-cols-[7fr_5fr] md:items-start')}
@@ -317,7 +317,7 @@ export function EventForm({
           {type === 'REHEARSAL' && (
             <PiecePicker
               concert={concert}
-              {...music}
+              value={music}
               onChange={(next) => {
                 setMusic(next)
                 clear('pieceIds')
