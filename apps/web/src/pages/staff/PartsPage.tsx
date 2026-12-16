@@ -37,6 +37,9 @@ const messageOf = (error: unknown) => {
       return '이미 있는 파트 이름이에요.'
     }
     if (error.code === ApiErrorCode.PART_IN_USE) {
+      if (error.message.startsWith('일정')) {
+        return '일정 대상으로 쓰인 파트라 삭제할 수 없어요. 쓰지 않으면 비공개로 바꿔 주세요.'
+      }
       return '이 파트에 속한 단원이 있어 삭제할 수 없어요. 탈단 단원도 포함해서 세요. 단원을 다른 파트로 옮기거나, 쓰지 않으면 비공개로 바꿔 주세요.'
     }
     if (error.code === ApiErrorCode.PART_ORDER_MISMATCH) {

@@ -106,6 +106,17 @@ export class PartsService {
       await this.prisma.$transaction(async (tx) => {
         const memberCount = await tx.member.count({ where: { partId: id } });
         if (memberCount > 0) throw inUse(memberCount);
+        // 일정은 대상 파트를 직접 가리키므로, 일정에 쓰인 파트는 지우지 않는다.
+        const eventCount = await tx.eventTargetPart.count({ where: { partId: id } });
+        if (eventCount > 0) {
+          throw new ConflictException({
+            code: ApiErrorCode.PART_IN_USE,
+            message: '일정 대상으로 쓰인 파트라 삭제할 수 없어요',
+            details: { eventCount },
+          });
+        }
+        // 파트 묶음은 고를 때 쓰는 목록이라 파트를 지우면 묶음에서 빼 준다.
+        await tx.partGroupPart.deleteMany({ where: { partId: id } });
         await tx.part.delete({ where: { id } });
       });
     } catch (e) {

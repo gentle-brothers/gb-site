@@ -16,7 +16,12 @@ export function useParts() {
 
 function useInvalidateParts() {
   const queryClient = useQueryClient()
-  return () => queryClient.invalidateQueries({ queryKey: partsQueryKey })
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: partsQueryKey }),
+      // 파트의 악기군이나 공개 여부가 바뀌면 파트 묶음도 달라진다.
+      queryClient.invalidateQueries({ queryKey: ['part-groups'] }),
+    ])
 }
 
 export function useCreatePart() {

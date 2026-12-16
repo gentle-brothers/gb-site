@@ -88,3 +88,4 @@ export * from './registration.js';
 export * from './members.js';
 export * from './attendance-policy.js';
 export * from './venues.js';
+export * from './part-groups.js';

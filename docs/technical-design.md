@@ -156,6 +156,14 @@ erDiagram
 - 임시 출석은 status=PENDING, 점수 없음. 승인되면 입장 시각 기준으로 다시 계산한다.
 - 운영진이 출석 상태를 수정하면 재계산하고 `AttendanceLog`를 남긴다.
 
+### 6.0.2 파트 묶음 (ST-09)
+
+- `GET /part-groups`: `{ defaults, custom }`. `defaults`는 공개 파트를 `Part.section`별로 묶어 조회할 때 만든다(비어 있는 악기군과 악기군 없는 파트는 제외). `custom`은 운영진이 만든 묶음이며 비공개 파트도 `isActive=false`로 함께 준다.
+- `GET /part-groups/options`: 일정 등록(#38) 선택지. 기본 묶음과 직접 만든 묶음을 합치고 `partIds`에는 공개 파트만 담는다. 파트가 하나도 없는 묶음은 뺀다.
+- `POST /part-groups`, `PATCH /part-groups/:id`, `DELETE /part-groups/:id`, `PUT /part-groups/order`. 모두 `@Roles(STAFF)`.
+- 일정에는 파트를 펼쳐 `EventTargetPart`에 저장하므로 묶음은 지울 수 있다.
+- 파트 삭제(`DELETE /parts/:id`): 단원이 있거나 일정 대상으로 쓰인 파트는 409 `PART_IN_USE`. 묶음에만 든 파트는 묶음에서 빼고 삭제한다.
+
 ### 6.0.1 장소 관리 (ST-03)
 
 - `GET /venues`(비활성 포함, 일정 수 포함), `GET /venues/options`(사용 중인 장소만, 일정 등록 선택지), `POST /venues`, `PATCH /venues/:id`. 모두 `@Roles(STAFF)`이고 파트장과 신입에게는 열지 않는다.
