@@ -154,7 +154,14 @@ erDiagram
 ```
 
 - 임시 출석은 status=PENDING, 점수 없음. 승인되면 입장 시각 기준으로 다시 계산한다.
-- 운영진 수정과 정책 변경 시 재계산하고 `AttendanceLog`를 남긴다.
+- 운영진이 출석 상태를 수정하면 재계산하고 `AttendanceLog`를 남긴다.
+
+### 6.0 출석 규칙 설정 (ST-06)
+
+- `GET /attendance-policy`: 지금 적용 중인 규칙(`effectiveFrom`이 지났고 가장 최근인 행). `PUT /attendance-policy`: 새 규칙 저장. 둘 다 `@Roles(STAFF)`이고 파트장과 신입에게는 열지 않는다.
+- 저장하면 기존 행을 고치지 않고 `effectiveFrom = 저장 시각`인 새 행을 추가한다. 현재 규칙과 값이 모두 같으면 행을 만들지 않는다.
+- 일정은 만들 때 그 시점의 현재 규칙(`AttendancePolicyService.findCurrentRow`)을 `policyId`로 가리킨다. 그래서 **규칙을 바꿔도 이미 만든 일정에는 그 당시 규칙이 그대로 적용된다**(재계산하지 않는다).
+- 입력 검증은 `packages/shared`의 `attendancePolicySchema`: 분 0~180 정수, 점수 0.0~9.9(소수 첫째 자리), 정단원 전환 횟수 1~99 정수. 화면의 적용 예시도 shared의 `buildExample`로 계산한다.
 
 ### 6.1 일정 대상자
 
