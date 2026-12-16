@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { EventTargetScope, EventType } from './index.js';
+import type { PieceDto } from './concerts.js';
 import type { PartSection } from './parts.js';
 import type { PartGroupOption } from './part-groups.js';
 import type { VenueOption } from './venues.js';
@@ -35,6 +36,13 @@ export const eventInputSchema = z
       .trim()
       .max(EVENT_MEMO_MAX_LENGTH, { error: `메모는 ${EVENT_MEMO_MAX_LENGTH}자까지 입력할 수 있어요` })
       .default(''),
+    /** 연습(REHEARSAL)만 쓴다. 공연의 전체 곡을 연습한다. */
+    runThrough: z.boolean().default(true),
+    /** runThrough가 아닐 때의 연습곡 */
+    pieceIds: z
+      .array(z.uuid())
+      .default([])
+      .refine((ids) => new Set(ids).size === ids.length, { error: '같은 곡을 두 번 고를 수 없어요' }),
   })
   .refine((v) => Date.parse(v.endsAt) > Date.parse(v.startsAt), {
     error: '종료 시각은 시작 시각보다 늦어야 해요',
@@ -43,6 +51,10 @@ export const eventInputSchema = z
   .refine((v) => v.targetScope === 'ALL' || v.partIds.length > 0, {
     error: '대상 파트를 하나 이상 골라 주세요',
     path: ['partIds'],
+  })
+  .refine((v) => v.type !== 'REHEARSAL' || v.runThrough || v.pieceIds.length > 0, {
+    error: '연습할 곡을 하나 이상 골라 주세요',
+    path: ['pieceIds'],
   });
 export type EventInput = z.infer<typeof eventInputSchema>;
 
@@ -57,6 +69,10 @@ export interface EventDto {
   parts: { id: string; name: string }[];
   memo: string;
   canceledAt: string | null;
+  /** 연습곡을 고른 공연과 그 공연의 전체 곡. 연습이 아니면 null */
+  concert: { id: string; name: string; pieces: PieceDto[] } | null;
+  runThrough: boolean;
+  pieceIds: string[];
 }
 
 /** 일정 화면에서 쓸 선택지와 내가 할 수 있는 일 */
@@ -70,4 +86,6 @@ export interface EventFormOptions {
   venues: VenueOption[];
   parts: { id: string; name: string; section: PartSection | null; isActive: boolean }[];
   groups: PartGroupOption[];
+  /** 새 연습의 곡을 고를 준비 중인 공연. 없으면 null */
+  concert: { id: string; name: string; pieces: PieceDto[] } | null;
 }

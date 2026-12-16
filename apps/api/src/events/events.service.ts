@@ -16,6 +16,7 @@ import { AttendancePolicyService } from '../attendance/attendance-policy.service
 import type { AuthUser } from '../common/current-user.decorator.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PartGroupsService } from '../members/part-groups.service.js';
+import { ConcertsService, pieceOrderBy, toPieceDto } from '../scores/concerts.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { canCreate, canManage, canSave, isAdmin, isStaff, leadingPartId } from './event-access.js';
 import { VenuesService } from './venues.service.js';
@@ -23,6 +24,8 @@ import { VenuesService } from './venues.service.js';
 const include = {
   venue: { select: { id: true, name: true } },
   targetParts: { include: { part: { select: { id: true, name: true, sortOrder: true } } } },
+  concert: { include: { pieces: { orderBy: pieceOrderBy } } },
+  pieces: { select: { pieceId: true } },
 } as const;
 
 type EventRow = Prisma.EventGetPayload<{ include: typeof include }>;
@@ -41,6 +44,11 @@ const toDto = (row: EventRow): EventDto => ({
     .map(({ id, name }) => ({ id, name })),
   memo: row.memo ?? '',
   canceledAt: row.canceledAt?.toISOString() ?? null,
+  concert: row.concert
+    ? { id: row.concert.id, name: row.concert.name, pieces: row.concert.pieces.map(toPieceDto) }
+    : null,
+  runThrough: row.runThrough,
+  pieceIds: row.pieces.map((p) => p.pieceId),
 });
 
 const targetOf = (row: EventRow) => ({
@@ -59,6 +67,7 @@ export class EventsService {
     private readonly policy: AttendancePolicyService,
     private readonly venues: VenuesService,
     private readonly partGroups: PartGroupsService,
+    private readonly concerts: ConcertsService,
   ) {}
 
   async formOptions(user: AuthUser): Promise<EventFormOptions> {
@@ -67,15 +76,24 @@ export class EventsService {
     const canCreateParts = isAdmin(user) || mine !== null;
     // 아무것도 만들 수 없는 단원에게는 선택지를 주지 않는다.
     if (!canCreateAll && !canCreateParts) {
-      return { canCreateAll, canCreateParts, requiredPart: null, venues: [], parts: [], groups: [] };
+      return {
+        canCreateAll,
+        canCreateParts,
+        requiredPart: null,
+        venues: [],
+        parts: [],
+        groups: [],
+        concert: null,
+      };
     }
-    const [venues, parts, groups] = await Promise.all([
+    const [venues, parts, groups, concert] = await Promise.all([
       this.venues.options(),
       this.prisma.part.findMany({
         orderBy: { sortOrder: 'asc' },
         select: { id: true, name: true, section: true, isActive: true },
       }),
       this.partGroups.options(),
+      this.concerts.current(),
     ]);
     const required = !isAdmin(user) && mine ? parts.find((p) => p.id === mine) : undefined;
     return {
@@ -85,6 +103,7 @@ export class EventsService {
       venues,
       parts: parts.map((p) => ({ ...p, section: p.section as PartSection | null })),
       groups,
+      concert: concert && { id: concert.id, name: concert.name, pieces: concert.pieces },
     };
   }
 
@@ -125,6 +144,7 @@ export class EventsService {
     }
     await this.assertVenue(input.venueId);
     await this.assertParts(partIds);
+    const music = await this.music(input, null);
     // 만드는 시점의 출석 규칙을 연결한다. 나중에 규칙을 바꿔도 이 일정에는 그대로 적용된다.
     const policy = await this.policy.findCurrentRow();
     const row = await this.prisma.event.create({
@@ -135,6 +155,9 @@ export class EventsService {
         policyId: policy.id,
         createdById: user.id,
         targetParts: { create: partIds.map((partId) => ({ partId })) },
+        concertId: music.concertId,
+        runThrough: music.runThrough,
+        pieces: { create: music.pieceIds.map((pieceId) => ({ pieceId })) },
       },
       include,
     });
@@ -153,6 +176,7 @@ export class EventsService {
     if (input.venueId !== current.venueId) await this.assertVenue(input.venueId);
     const kept = new Set(targetOf(current).partIds);
     await this.assertParts(partIds.filter((partId) => !kept.has(partId)));
+    const music = await this.music(input, current.concertId);
     const row = await this.prisma.event.update({
       where: { id },
       data: {
@@ -160,6 +184,9 @@ export class EventsService {
         targetScope: input.targetScope,
         venueId: input.venueId,
         targetParts: { deleteMany: {}, create: partIds.map((partId) => ({ partId })) },
+        concertId: music.concertId,
+        runThrough: music.runThrough,
+        pieces: { deleteMany: {}, create: music.pieceIds.map((pieceId) => ({ pieceId })) },
       },
       include,
     });
@@ -177,6 +204,28 @@ export class EventsService {
       include,
     });
     return toDto(row);
+  }
+
+  /**
+   * 일정에 저장할 연습곡. 이미 공연이 연결된 일정은 그 공연을 그대로 쓰고,
+   * 아니면 준비 중인 공연을 쓴다. 공연이 없으면 곡 없이 저장한다.
+   */
+  private async music(input: EventInput, linkedConcertId: string | null) {
+    const none = { concertId: null, runThrough: false, pieceIds: [] as string[] };
+    if (input.type !== 'REHEARSAL') return none;
+    const concert = linkedConcertId
+      ? await this.concerts.get(linkedConcertId)
+      : await this.concerts.current();
+    if (!concert) {
+      if (!input.runThrough) throw new BadRequestException('준비 중인 공연이 없어 곡을 고를 수 없어요');
+      return none;
+    }
+    if (input.runThrough) return { concertId: concert.id, runThrough: true, pieceIds: [] };
+    const known = new Set(concert.pieces.map((piece) => piece.id));
+    if (!input.pieceIds.every((id) => known.has(id))) {
+      throw new BadRequestException('공연에 없는 곡이 있어요. 새로고침한 뒤 다시 골라 주세요');
+    }
+    return { concertId: concert.id, runThrough: false, pieceIds: input.pieceIds };
   }
 
   private fields(input: EventInput) {

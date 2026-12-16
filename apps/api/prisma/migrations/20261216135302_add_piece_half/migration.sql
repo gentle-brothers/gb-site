@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "piece" ADD COLUMN     "half" INTEGER NOT NULL DEFAULT 1;

@@ -20,9 +20,10 @@ import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useSaveEvent } from './hooks'
 import { EVENT_TYPE_LABEL, fromKstParts, toKstParts } from './labels'
+import { PiecePicker } from './PiecePicker'
 import { TargetParts } from './TargetParts'
 
-type ErrorKey = 'title' | 'startsAt' | 'endsAt' | 'venueId' | 'partIds' | 'memo'
+type ErrorKey = 'title' | 'startsAt' | 'endsAt' | 'venueId' | 'partIds' | 'memo' | 'pieceIds'
 type Errors = Partial<Record<ErrorKey, string>>
 
 /** 일정 만들기와 수정(ST-04). event가 있으면 수정이고, template은 복제해서 만들 때 채울 내용이다. */
@@ -70,6 +71,14 @@ export function EventForm({
     source?.parts.length ? source.parts.map((p) => p.id) : options.requiredPart ? [options.requiredPart.id] : [],
   )
   const [memo, setMemo] = useState(source?.memo ?? '')
+  // 수정할 때는 일정에 연결된 공연을, 새 연습은 준비 중인 공연을 쓴다.
+  const concert = event?.concert ?? options.concert
+  // 복제한 원본의 공연이 지금 준비 중인 공연과 다르면 고른 곡을 가져오지 않는다.
+  const sameConcert = Boolean(source?.concert && source.concert.id === concert?.id)
+  const [music, setMusic] = useState({
+    runThrough: sameConcert ? source!.runThrough : true,
+    pieceIds: sameConcert ? source!.pieceIds : [],
+  })
   const [errors, setErrors] = useState<Errors>({})
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
@@ -98,6 +107,9 @@ export function EventForm({
       targetScope: scope,
       partIds: scope === 'PARTS' ? partIds : [],
       memo,
+      // 공연이 없으면 고를 곡이 없어 기본값(런쓰루)으로 보낸다.
+      runThrough: concert ? music.runThrough : true,
+      pieceIds: concert && !music.runThrough ? music.pieceIds : [],
     })
     const next: Errors = {}
     if (!parsed.success) {
@@ -240,7 +252,7 @@ export function EventForm({
           id="event-memo"
           value={memo}
           maxLength={EVENT_MEMO_MAX_LENGTH}
-          placeholder="준비물, 연습 곡 등"
+          placeholder="준비물, 안내 사항 등"
           onChange={(e) => {
             setMemo(e.target.value)
             clear('memo')
@@ -300,7 +312,20 @@ export function EventForm({
         className={cn('flex min-w-0 flex-col gap-4', wide && 'md:grid md:grid-cols-[7fr_5fr] md:items-start')}
       >
         {info}
-        {target}
+        <div className="flex min-w-0 flex-col gap-4">
+          {target}
+          {type === 'REHEARSAL' && (
+            <PiecePicker
+              concert={concert}
+              {...music}
+              onChange={(next) => {
+                setMusic(next)
+                clear('pieceIds')
+              }}
+              error={errors.pieceIds}
+            />
+          )}
+        </div>
       </fieldset>
 
       {message && (

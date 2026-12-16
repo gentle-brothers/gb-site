@@ -54,6 +54,11 @@ export const manageGroups: ManageGroup[] = [
         to: '/staff/part-groups',
         description: '일부 파트 일정에서 고를 묶음',
       },
+      {
+        label: '공연 곡 관리',
+        to: '/staff/concerts',
+        description: '공연과 연습곡 등록, 곡 순서',
+      },
     ],
   },
 ]

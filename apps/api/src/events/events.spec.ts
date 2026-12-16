@@ -20,7 +20,7 @@ const parts = (...partIds: string[]) => ({ targetScope: 'PARTS' as const, partId
 
 const input = (over: Partial<EventInput> = {}): EventInput => ({
   title: '연습', type: 'REHEARSAL', startsAt: '2026-12-19T14:00:00+09:00', endsAt: '2026-12-19T18:00:00+09:00',
-  venueId: VENUE, targetScope: 'ALL', partIds: [], memo: '', ...over,
+  venueId: VENUE, targetScope: 'ALL', partIds: [], memo: '', runThrough: true, pieceIds: [], ...over,
 });
 
 describe('일정 입력 검증', () => {
@@ -101,14 +101,16 @@ describe('EventsService', () => {
   const policy = { findCurrentRow: vi.fn() };
   const venues = { options: vi.fn() };
   const groups = { options: vi.fn() };
+  const concerts = { current: vi.fn(), get: vi.fn() };
   const service = new EventsService(
-    { event, venue, part } as never, policy as never, venues as never, groups as never,
+    { event, venue, part } as never, policy as never, venues as never, groups as never, concerts as any,
   );
 
   const row = (over: Record<string, unknown> = {}) => ({
     id: 'e1', title: '연습', type: 'REHEARSAL', targetScope: 'ALL',
     startsAt: new Date('2026-12-19T05:00:00Z'), endsAt: new Date('2026-12-19T09:00:00Z'),
-    venueId: VENUE, venue: { id: VENUE, name: '합주실' }, memo: null, canceledAt: null, targetParts: [], ...over,
+    venueId: VENUE, venue: { id: VENUE, name: '합주실' }, memo: null, canceledAt: null, targetParts: [],
+    concertId: null, concert: null, runThrough: false, pieces: [], ...over,
   });
   const partRow = (...ids: string[]) =>
     row({ targetScope: 'PARTS', targetParts: ids.map((id, i) => ({ partId: id, part: { id, name: id, sortOrder: i } })) });
@@ -199,5 +201,39 @@ describe('EventsService', () => {
     await expect(service.formOptions(principal)).resolves.toMatchObject({
       canCreateAll: false, canCreateParts: true, requiredPart: { id: FLUTE, name: '플루트' },
     });
+  });
+
+  const concert = { id: 'c1', name: '제31회', pieces: [{ id: 'p1', title: '교향곡', composer: '', half: 1 }] };
+
+  it('연습 런쓰루는 준비 중인 공연을 연결하고 곡은 복사하지 않는다', async () => {
+    concerts.current.mockResolvedValue(concert);
+    event.create.mockResolvedValue(row());
+    await service.create(staff, input());
+    expect(event.create.mock.calls[0]![0].data).toMatchObject({ concertId: 'c1', runThrough: true, pieces: { create: [] } });
+  });
+
+  it('공연이 없으면 곡 없이 저장하고, 연습이 아니면 곡을 저장하지 않는다', async () => {
+    concerts.current.mockResolvedValue(null);
+    event.create.mockResolvedValue(row());
+    await service.create(staff, input());
+    expect(event.create.mock.calls[0]![0].data).toMatchObject({ concertId: null, runThrough: false });
+    concerts.current.mockResolvedValue(concert);
+    await service.create(staff, input({ type: 'MT', pieceIds: ['p1'], runThrough: false }));
+    expect(event.create.mock.calls[1]![0].data).toMatchObject({ concertId: null, runThrough: false, pieces: { create: [] } });
+  });
+
+  it('고른 곡은 공연의 곡이어야 한다', async () => {
+    concerts.current.mockResolvedValue(concert);
+    await expect(service.create(staff, input({ runThrough: false, pieceIds: ['other'] }))).rejects.toMatchObject({ status: 400 });
+    expect(event.create).not.toHaveBeenCalled();
+  });
+
+  it('수정은 일정에 연결된 공연을 그대로 쓴다', async () => {
+    event.findUnique.mockResolvedValue(row({ concertId: 'c0' }));
+    event.update.mockResolvedValue(row());
+    concerts.get.mockResolvedValue({ ...concert, id: 'c0' });
+    await service.update(staff, 'e1', input({ runThrough: false, pieceIds: ['p1'] }));
+    expect(concerts.current).not.toHaveBeenCalled();
+    expect(event.update.mock.calls[0]![0].data).toMatchObject({ concertId: 'c0', runThrough: false });
   });
 });
