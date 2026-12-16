@@ -51,7 +51,7 @@ describe('MemberActivityService', () => {
       expect(attendance.count.mock.calls[0]![0].where).toEqual({
         memberId: MEMBER,
         status: { in: ['PRESENT', 'LATE', 'EARLY_LEAVE', 'LATE_AND_EARLY_LEAVE'] },
-        event: { type: 'REHEARSAL', canceledAt: null },
+        event: { type: 'REHEARSAL' },
       });
     });
   });

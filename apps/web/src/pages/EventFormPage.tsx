@@ -22,7 +22,6 @@ export function EventFormPage() {
   const wide = isStaffRole(me?.role)
   const loaded = options.data && (!id || event.data)
   const allowed = options.data && (id || options.data.canCreateAll || options.data.canCreateParts)
-  const canceled = Boolean(event.data?.canceledAt)
 
   return (
     <div className={cn('mx-auto w-full', wide ? 'max-w-5xl' : 'max-w-xl')}>
@@ -30,7 +29,7 @@ export function EventFormPage() {
         title={id ? '일정 수정' : '일정 만들기'}
         description={id ? '바꾼 내용은 저장해야 반영돼요.' : '연습, 공연, MT 일정을 올려요.'}
         action={
-          loaded && allowed && !canceled ? (
+          loaded && allowed ? (
             <div className="hidden md:block">
               <Button type="submit" form="event-form">
                 {id ? '저장하기' : '일정 만들기'}
@@ -52,11 +51,6 @@ export function EventFormPage() {
         {loaded && !allowed && (
           <p role="alert" className="text-label text-destructive">일정을 만들 권한이 없어요.</p>
         )}
-        {canceled && (
-          <p role="status" className="border border-destructive bg-card px-4 py-3 text-label text-destructive">
-            취소한 일정이에요. 고칠 수 없고, 복제해서 새로 만들 수 있어요.
-          </p>
-        )}
         {loaded && allowed && (
           <>
             <EventForm
@@ -65,12 +59,13 @@ export function EventFormPage() {
               template={template}
               options={options.data!}
               wide={wide}
-              onCreated={() => navigate('/schedule')}
+              onCreated={() => navigate('/schedule', { state: { notice: '일정을 만들었어요.' } })}
               onBulk={id ? undefined : (preset) => navigate('/schedule/bulk', { state: { preset } })}
             />
             {id && event.data && (
               <ManageEvent
                 event={event.data}
+                onDeleted={() => navigate('/schedule', { state: { notice: '일정을 삭제했어요.' } })}
                 onDuplicate={() => navigate('/schedule/new', { state: { template: event.data } })}
               />
             )}

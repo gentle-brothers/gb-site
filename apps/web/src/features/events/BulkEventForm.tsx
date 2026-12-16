@@ -19,21 +19,26 @@ import { cn } from '@/lib/utils'
 import { BulkSession } from './BulkSession'
 import { DateMultiCalendar } from './DateMultiCalendar'
 import { useCreateEvents } from './hooks'
-import { fromKstParts } from './labels'
-import { PiecePicker, type Music } from './PiecePicker'
+import { RehearsalStructure } from './RehearsalStructure'
+import {
+  emptySchedule,
+  scheduleInput,
+  validateSchedule,
+  type Schedule,
+  type ScheduleErrors,
+} from './schedule'
 import { TargetCard } from './TargetCard'
+import { TimeRange } from './TimeRange'
 
 /** 일정 만들기에서 넘겨받는 값 */
 export interface BulkPreset {
-  startTime: string
-  endTime: string
   venueId: string
   scope: EventTargetScope
   partIds: string[]
-  music: Music
+  schedule: Schedule
 }
 
-type ErrorKey = 'startsAt' | 'endsAt' | 'venueId' | 'partIds' | 'dates' | 'template'
+type ErrorKey = 'venueId' | 'partIds' | 'dates' | 'template'
 
 const DEFAULT_TEMPLATE = `정기연습 ${BULK_TITLE_TOKENS.seq}회차 ${BULK_TITLE_TOKENS.text}`
 
@@ -47,15 +52,14 @@ export function BulkEventForm({
   options: EventFormOptions
   preset?: BulkPreset
   wide: boolean
-  onCreated: () => void
+  onCreated: (count: number) => void
 }) {
   const create = useCreateEvents()
   const templateInput = useRef<HTMLInputElement>(null)
   const allowAll = options.canCreateAll
   const allowParts = options.canCreateParts
 
-  const [startTime, setStartTime] = useState(preset?.startTime ?? '14:00')
-  const [endTime, setEndTime] = useState(preset?.endTime ?? '18:00')
+  const [common, setCommon] = useState<Schedule>(() => preset?.schedule ?? emptySchedule())
   const [venueId, setVenueId] = useState(preset?.venueId ?? '')
   const [scope, setScope] = useState<EventTargetScope>(preset?.scope ?? (allowAll ? 'ALL' : 'PARTS'))
   const [partIds, setPartIds] = useState<string[]>(
@@ -64,9 +68,10 @@ export function BulkEventForm({
   const [dates, setDates] = useState<string[]>([])
   const [template, setTemplate] = useState(DEFAULT_TEMPLATE)
   const [startSeq, setStartSeq] = useState('1')
-  const [music, setMusic] = useState<Music>(preset?.music ?? { runThrough: true, pieceIds: [] })
   const [texts, setTexts] = useState<Record<string, string>>({})
-  const [custom, setCustom] = useState<Record<string, Music>>({})
+  const [custom, setCustom] = useState<Record<string, Schedule>>({})
+  const [commonErrors, setCommonErrors] = useState<ScheduleErrors>({})
+  const [dateErrors, setDateErrors] = useState<Record<string, ScheduleErrors>>({})
   const [errors, setErrors] = useState<Partial<Record<ErrorKey, string>>>({})
   const [sessionErrors, setSessionErrors] = useState<Record<string, string>>({})
   const [message, setMessage] = useState('')
@@ -80,7 +85,7 @@ export function BulkEventForm({
     return {
       date,
       own,
-      music: own ?? music,
+      schedule: own ?? common,
       title: buildBulkTitle(template, { seq: seq + index, date, text: texts[date] ?? '' }),
     }
   })
@@ -88,7 +93,15 @@ export function BulkEventForm({
   const reset = () => {
     setErrors({})
     setSessionErrors({})
+    setCommonErrors({})
+    setDateErrors({})
     setMessage('')
+  }
+  const targetPartIds =
+    scope === 'PARTS' ? partIds : options.parts.filter((p) => p.isActive).map((p) => p.id)
+  const changeCommon = (next: Schedule) => {
+    setCommon(next)
+    reset()
   }
 
   const toggleDate = (date: string) => {
@@ -113,42 +126,49 @@ export function BulkEventForm({
     const events = sessions.map((session) => ({
       title: session.title,
       type: 'REHEARSAL' as const,
-      startsAt: fromKstParts(session.date, startTime),
-      endsAt: fromKstParts(session.date, endTime),
       venueId,
       targetScope: scope,
       partIds: scope === 'PARTS' ? partIds : [],
       memo: '',
-      runThrough: concert ? session.music.runThrough : true,
-      pieceIds: concert && !session.music.runThrough ? session.music.pieceIds : [],
+      ...scheduleInput(session.schedule, session.date, true, Boolean(concert)),
     }))
 
-    const common: Partial<Record<ErrorKey, string>> = {}
-    const each: Record<string, string> = {}
-    if (dates.length === 0) common.dates = '날짜를 하나 이상 골라 주세요'
-    if (dates.length > BULK_EVENT_MAX) common.dates = `한 번에 ${BULK_EVENT_MAX}개까지 만들 수 있어요`
-    if (!template.trim()) common.template = '제목을 입력해 주세요'
-    if (!startTime) common.startsAt = '시작 시각을 입력해 주세요'
-    if (!endTime) common.endsAt = '종료 시각을 입력해 주세요'
-    else if (startTime && endTime <= startTime) common.endsAt = '종료 시각은 시작 시각보다 늦어야 해요'
-    if (!venueId) common.venueId = '장소를 골라 주세요'
+    const form: Partial<Record<ErrorKey, string>> = {}
+    if (dates.length === 0) form.dates = '날짜를 하나 이상 골라 주세요'
+    if (dates.length > BULK_EVENT_MAX) form.dates = `한 번에 ${BULK_EVENT_MAX}개까지 만들 수 있어요`
+    if (!template.trim()) form.template = '제목을 입력해 주세요'
+    if (!venueId) form.venueId = '장소를 골라 주세요'
     if (scope === 'PARTS') {
-      if (partIds.length === 0) common.partIds = '대상 파트를 하나 이상 골라 주세요'
+      if (partIds.length === 0) form.partIds = '대상 파트를 하나 이상 골라 주세요'
       else if (options.requiredPart && !partIds.includes(options.requiredPart.id)) {
-        common.partIds = `내 파트(${options.requiredPart.name})를 하나 이상 골라 주세요`
+        form.partIds = `내 파트(${options.requiredPart.name})를 하나 이상 골라 주세요`
       }
     }
-    // 회차마다 다를 수 있는 것은 제목과 연습곡이다.
+    const check = { rehearsal: true, hasConcert: Boolean(concert), targetPartIds }
+    const shared = validateSchedule(common, check)
+    // 따로 설정한 날짜는 그 회차에 오류를 보여 준다.
+    const own: Record<string, ScheduleErrors> = {}
+    const each: Record<string, string> = {}
     events.forEach((event, index) => {
-      const parsed = eventInputSchema.safeParse(event)
-      const issue = parsed.error?.issues.find((i) => i.path[0] === 'title' || i.path[0] === 'pieceIds')
-      if (issue) each[dates[index]!] = issue.message
+      const date = dates[index]!
+      if (custom[date]) {
+        const found = validateSchedule(custom[date], check)
+        if (Object.keys(found).length) {
+          own[date] = found
+          each[date] = '이 날짜의 설정을 확인해 주세요'
+        }
+      }
+      const title = eventInputSchema.safeParse(event).error?.issues.find((i) => i.path[0] === 'title')
+      if (title) each[date] = title.message
     })
 
-    setErrors(common)
+    setErrors(form)
+    setCommonErrors(shared)
+    setDateErrors(own)
     setSessionErrors(each)
     const parsed = eventBulkSchema.safeParse({ events })
-    if (Object.keys(common).length || Object.keys(each).length || !parsed.success) {
+    const invalid = Object.keys(form).length + Object.keys(shared).length + Object.keys(each).length
+    if (invalid > 0 || !parsed.success) {
       return setMessage(
         Object.keys(each).length
           ? `${Object.keys(each).length}개 회차를 확인해 주세요.`
@@ -156,7 +176,7 @@ export function BulkEventForm({
       )
     }
     create.mutate(parsed.data, {
-      onSuccess: onCreated,
+      onSuccess: (created) => onCreated(created.items.length),
       onError: (error) =>
         setMessage(
           error instanceof ApiError && error.status < 500
@@ -183,18 +203,7 @@ export function BulkEventForm({
       <div className={cn(column, wide && 'md:grid md:grid-cols-[5fr_7fr] md:items-start')}>
         <div className={column}>
           <FormCard title="공통 정보">
-            <div className="grid grid-cols-2 items-start gap-3">
-              <Field data-invalid={errors.startsAt ? true : undefined}>
-                <FieldLabel htmlFor="bulk-start">시작</FieldLabel>
-                <Input id="bulk-start" type="time" className="h-11" value={startTime} onChange={(e) => { setStartTime(e.target.value); reset() }} />
-                {errors.startsAt && <FieldError>{errors.startsAt}</FieldError>}
-              </Field>
-              <Field data-invalid={errors.endsAt ? true : undefined}>
-                <FieldLabel htmlFor="bulk-end">종료</FieldLabel>
-                <Input id="bulk-end" type="time" className="h-11" value={endTime} onChange={(e) => { setEndTime(e.target.value); reset() }} />
-                {errors.endsAt && <FieldError>{errors.endsAt}</FieldError>}
-              </Field>
-            </div>
+            <TimeRange value={common} onChange={changeCommon} errors={commonErrors} />
             <Field data-invalid={errors.venueId ? true : undefined}>
               <FieldLabel>장소</FieldLabel>
               <Select value={venueId || null} items={venues} onValueChange={(value) => { setVenueId(value ?? ''); reset() }}>
@@ -224,6 +233,17 @@ export function BulkEventForm({
             onScope={(next) => { setScope(next); reset() }}
             onParts={(next) => { setPartIds(next); reset() }}
           />
+
+          <FormCard title="공통 연습 구성">
+            <RehearsalStructure
+              value={common}
+              onChange={changeCommon}
+              options={options}
+              concert={concert}
+              targetPartIds={targetPartIds}
+              errors={commonErrors}
+            />
+          </FormCard>
 
           <FormCard title="날짜">
             <DateMultiCalendar value={dates} onToggle={toggleDate} />
@@ -258,13 +278,12 @@ export function BulkEventForm({
             </Field>
           </FormCard>
 
-          <PiecePicker concert={concert} value={music} onChange={(next) => { setMusic(next); reset() }} />
         </div>
 
         <FormCard title="회차 확인" note={`${sessions.length}개`}>
           <p className="text-caption text-muted-foreground">
             {sessions.length
-              ? '날짜순으로 번호가 붙어요. 회차마다 문구와 연습곡을 바꿀 수 있어요.'
+              ? '날짜순으로 번호가 붙고 공통 설정을 따라요. 시간이나 곡이 다른 날짜만 바꿔 주세요.'
               : '날짜를 고르면 여기에서 회차를 확인해요.'}
           </p>
           <ul className="flex flex-col gap-2.5">
@@ -279,10 +298,11 @@ export function BulkEventForm({
                     ? (text) => { setTexts((current) => ({ ...current, [session.date]: text })); reset() }
                     : undefined
                 }
-                concert={concert}
-                music={session.music}
+                options={options}
+                targetPartIds={targetPartIds}
+                schedule={session.schedule}
                 custom={Boolean(session.own)}
-                onMusic={(next) => {
+                onSchedule={(next) => {
                   reset()
                   setCustom((current) => {
                     const rest = { ...current }
@@ -290,6 +310,7 @@ export function BulkEventForm({
                     return next ? { ...rest, [session.date]: next } : rest
                   })
                 }}
+                errors={dateErrors[session.date] ?? {}}
                 onRemove={() => toggleDate(session.date)}
                 error={sessionErrors[session.date]}
               />

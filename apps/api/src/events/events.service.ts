@@ -28,7 +28,8 @@ const include = {
   venue: { select: { id: true, name: true } },
   targetParts: { include: { part: { select: { id: true, name: true, sortOrder: true } } } },
   concert: { include: { pieces: { orderBy: pieceOrderBy } } },
-  pieces: { select: { pieceId: true } },
+  pieces: { select: { pieceId: true, segment: true } },
+  segmentParts: { select: { partId: true, segment: true } },
 } as const;
 
 type EventRow = Prisma.EventGetPayload<{ include: typeof include }>;
@@ -46,13 +47,34 @@ const toDto = (row: EventRow): EventDto => ({
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map(({ id, name }) => ({ id, name })),
   memo: row.memo ?? '',
-  canceledAt: row.canceledAt?.toISOString() ?? null,
   concert: row.concert
     ? { id: row.concert.id, name: row.concert.name, pieces: row.concert.pieces.map(toPieceDto) }
     : null,
   runThrough: row.runThrough,
-  pieceIds: row.pieces.map((p) => p.pieceId),
+  pieceIds: row.secondStartsAt ? [] : row.pieces.map((p) => p.pieceId),
+  split: splitOf(row),
 });
+
+const splitOf = (row: EventRow): EventDto['split'] => {
+  if (!row.secondStartsAt) return null;
+  const segment = (no: number, runThrough: boolean) => ({
+    partIds: row.segmentParts.filter((p) => p.segment === no).map((p) => p.partId),
+    runThrough,
+    pieceIds: row.pieces.filter((p) => p.segment === no).map((p) => p.pieceId),
+  });
+  return {
+    secondStartsAt: row.secondStartsAt.toISOString(),
+    first: segment(1, row.runThrough),
+    second: segment(2, row.secondRunThrough),
+  };
+};
+
+const segmentPartsOf = (input: EventInput) =>
+  input.split
+    ? [input.split.first, input.split.second].flatMap((segment, index) =>
+        segment.partIds.map((partId) => ({ partId, segment: index + 1 })),
+      )
+    : [];
 
 const targetOf = (row: EventRow) => ({
   targetScope: row.targetScope,
@@ -62,7 +84,7 @@ const targetOf = (row: EventRow) => ({
 const forbidden = (message: string) =>
   new ForbiddenException({ code: ApiErrorCode.EVENT_FORBIDDEN, message });
 
-/** 일정 (ST-04). 일정은 지우지 않고 취소(canceledAt)한다. */
+/** 일정 (ST-04). 출석 기록이 없는 일정만 삭제할 수 있다. */
 @Injectable()
 export class EventsService {
   constructor(
@@ -114,16 +136,30 @@ export class EventsService {
    * 아직 끝나지 않은 일정 중 내가 고칠 수 있는 것, 시작이 가까운 순.
    * 수정과 취소로 들어가는 임시 목록이다. 단원용 월별 목록은 #39에서 만든다.
    */
-  async upcoming(user: AuthUser): Promise<EventDto[]> {
+  upcoming(user: AuthUser): Promise<EventDto[]> {
+    return this.manageable(user, { gte: new Date() }, 'asc', 50);
+  }
+
+  /** 끝난 일정 중 내가 고칠 수 있는 것, 최근 순. 지난 날짜로 만든 일정도 찾을 수 있게 한다. */
+  past(user: AuthUser): Promise<EventDto[]> {
+    return this.manageable(user, { lt: new Date() }, 'desc', 30);
+  }
+
+  private async manageable(
+    user: AuthUser,
+    endsAt: Prisma.DateTimeFilter,
+    order: 'asc' | 'desc',
+    take: number,
+  ): Promise<EventDto[]> {
     const mine = leadingPartId(user);
     if (!isStaff(user) && !mine) return [];
     const rows = await this.prisma.event.findMany({
       where: {
-        endsAt: { gte: new Date() },
+        endsAt,
         ...(isStaff(user) ? {} : { targetScope: 'PARTS', targetParts: { some: { partId: mine! } } }),
       },
-      orderBy: [{ startsAt: 'asc' }, { createdAt: 'asc' }],
-      take: 50,
+      orderBy: [{ startsAt: order }, { createdAt: 'asc' }],
+      take,
       include,
     });
     return rows.map(toDto);
@@ -140,14 +176,16 @@ export class EventsService {
     const partIds = this.assertCreate(user, input);
     await this.assertVenue(input.venueId);
     await this.assertParts(partIds);
+    await this.assertSegments(input, partIds, new Set(partIds));
     const concert = input.type === 'REHEARSAL' ? await this.concerts.current() : null;
     const policy = await this.policy.findCurrentRow();
-    const { scalars, pieceIds } = this.createData(user, input, concert, policy.id);
+    const { scalars, pieces, segmentParts } = this.createData(user, input, concert, policy.id);
     const row = await this.prisma.event.create({
       data: {
         ...scalars,
         targetParts: { create: partIds.map((partId) => ({ partId })) },
-        pieces: { create: pieceIds.map((pieceId) => ({ pieceId })) },
+        pieces: { create: pieces },
+        segmentParts: { create: segmentParts },
       },
       include,
     });
@@ -160,6 +198,8 @@ export class EventsService {
     const policy = await this.policy.findCurrentRow();
     const venueIds = new Set<string>();
     const targets = new Set<string>();
+    // 부별 참석 파트 확인에 쓰는 목록. 회차마다 다시 읽지 않는다.
+    const activeParts = inputs.some((input) => input.split) ? await this.activePartIds() : [];
     const data = [];
     for (const [index, input] of inputs.entries()) {
       try {
@@ -170,6 +210,7 @@ export class EventsService {
         const target = partIds.join();
         if (!targets.has(target)) await this.assertParts(partIds);
         targets.add(target);
+        await this.assertSegments(input, partIds, new Set(partIds), activeParts);
         data.push({ id: randomUUIDv7(), partIds, ...this.createData(user, input, concert, policy.id) });
       } catch (error) {
         throw this.atSession(error, index, input);
@@ -182,7 +223,12 @@ export class EventsService {
         data: data.flatMap(({ id, partIds }) => partIds.map((partId) => ({ eventId: id, partId }))),
       }),
       this.prisma.eventPiece.createMany({
-        data: data.flatMap(({ id, pieceIds }) => pieceIds.map((pieceId) => ({ eventId: id, pieceId }))),
+        data: data.flatMap(({ id, pieces }) => pieces.map((piece) => ({ eventId: id, ...piece }))),
+      }),
+      this.prisma.eventSegmentPart.createMany({
+        data: data.flatMap(({ id, segmentParts }) =>
+          segmentParts.map((part) => ({ eventId: id, ...part })),
+        ),
       }),
     ]);
     const rows = await this.prisma.event.findMany({
@@ -196,7 +242,6 @@ export class EventsService {
   async update(user: AuthUser, id: string, input: EventInput): Promise<EventDto> {
     const current = await this.find(id);
     this.assertManage(user, current);
-    this.assertNotCanceled(current);
     const partIds = input.targetScope === 'PARTS' ? input.partIds : [];
     if (!canSave(user, targetOf(current), { targetScope: input.targetScope, partIds })) {
       throw forbidden('이 대상으로는 바꿀 수 없어요');
@@ -212,6 +257,8 @@ export class EventsService {
         : current.concertId
           ? await this.concerts.get(current.concertId)
           : await this.concerts.current();
+    const usedInSegments = current.segmentParts.map((p) => p.partId);
+    await this.assertSegments(input, partIds, new Set([...partIds, ...usedInSegments]));
     const music = this.music(input, concert);
     const row = await this.prisma.event.update({
       where: { id },
@@ -222,24 +269,32 @@ export class EventsService {
         targetParts: { deleteMany: {}, create: partIds.map((partId) => ({ partId })) },
         concertId: music.concertId,
         runThrough: music.runThrough,
-        pieces: { deleteMany: {}, create: music.pieceIds.map((pieceId) => ({ pieceId })) },
+        secondRunThrough: music.secondRunThrough,
+        pieces: { deleteMany: {}, create: music.pieces },
+        segmentParts: { deleteMany: {}, create: segmentPartsOf(input) },
       },
       include,
     });
     return toDto(row);
   }
 
-  /** 취소. 이미 취소한 일정이면 처음 취소한 시각을 그대로 둔다. */
-  async cancel(user: AuthUser, id: string): Promise<EventDto> {
+  /** 삭제. 출석 점수가 사라지지 않도록 출석 기록이 있으면 지우지 않는다. */
+  async remove(user: AuthUser, id: string): Promise<void> {
     const current = await this.find(id);
     this.assertManage(user, current);
-    if (current.canceledAt) return toDto(current);
-    const row = await this.prisma.event.update({
-      where: { id },
-      data: { canceledAt: new Date() },
-      include,
+    await this.prisma.$transaction(async (tx) => {
+      const count = await tx.attendance.count({ where: { eventId: id } });
+      if (count > 0) {
+        throw new ConflictException({
+          code: ApiErrorCode.EVENT_HAS_ATTENDANCE,
+          message: `출석 기록이 ${count}건 있어 삭제할 수 없어요`,
+          details: { attendanceCount: count },
+        });
+      }
+      // 대상 파트, 연습곡, 부별 파트는 일정과 함께 지워진다(cascade). 투표는 직접 지운다.
+      await tx.vote.deleteMany({ where: { eventId: id } });
+      await tx.event.delete({ where: { id } });
     });
-    return toDto(row);
   }
 
   /** 만들 수 있는지 확인하고 저장할 대상 파트를 돌려준다. */
@@ -263,7 +318,7 @@ export class EventsService {
     // 만드는 시점의 출석 규칙을 연결한다. 나중에 규칙을 바꿔도 이 일정에는 그대로 적용된다.
     policyId: string,
   ) {
-    const { concertId, runThrough, pieceIds } = this.music(input, concert);
+    const { concertId, runThrough, secondRunThrough, pieces } = this.music(input, concert);
     const scalars = {
       ...this.fields(input),
       targetScope: input.targetScope,
@@ -272,24 +327,77 @@ export class EventsService {
       createdById: user.id,
       concertId,
       runThrough,
+      secondRunThrough,
     };
-    return { scalars, pieceIds };
+    return { scalars, pieces, segmentParts: segmentPartsOf(input) };
   }
 
-  /** 일정에 저장할 연습곡. 연습이 아니거나 공연이 없으면 곡 없이 저장한다. */
+  /**
+   * 일정에 저장할 연습곡. 연습이 아니거나 공연이 없으면 곡 없이 저장한다.
+   * 1부·2부로 나누면 부마다, 아니면 segment 1 하나로 저장한다.
+   */
   private music(input: EventInput, concert: ConcertDto | null) {
-    const none = { concertId: null, runThrough: false, pieceIds: [] as string[] };
+    const none = {
+      concertId: null,
+      runThrough: false,
+      secondRunThrough: false,
+      pieces: [] as { pieceId: string; segment: number }[],
+    };
     if (input.type !== 'REHEARSAL') return none;
+    const segments = input.split ? [input.split.first, input.split.second] : [input];
     if (!concert) {
-      if (!input.runThrough) throw new BadRequestException('준비 중인 공연이 없어 곡을 고를 수 없어요');
+      if (segments.some((s) => !s.runThrough)) {
+        throw new BadRequestException('준비 중인 공연이 없어 곡을 고를 수 없어요');
+      }
       return none;
     }
-    if (input.runThrough) return { concertId: concert.id, runThrough: true, pieceIds: [] };
     const known = new Set(concert.pieces.map((piece) => piece.id));
-    if (!input.pieceIds.every((id) => known.has(id))) {
-      throw new BadRequestException('공연에 없는 곡이 있어요. 새로고침한 뒤 다시 골라 주세요');
+    const pieces = segments.flatMap((segment, index) => {
+      if (segment.runThrough) return [];
+      if (!segment.pieceIds.every((id) => known.has(id))) {
+        throw new BadRequestException('공연에 없는 곡이 있어요. 새로고침한 뒤 다시 골라 주세요');
+      }
+      return segment.pieceIds.map((pieceId) => ({ pieceId, segment: index + 1 }));
+    });
+    return {
+      concertId: concert.id,
+      runThrough: segments[0]!.runThrough,
+      secondRunThrough: segments[1]?.runThrough ?? false,
+      pieces,
+    };
+  }
+
+  /**
+   * 1부·2부 참석 파트 검사. 부의 파트는 일정 대상 안이어야 하고,
+   * 두 부를 모두 일부 파트로 정했다면 대상 파트가 어느 한 부에는 있어야 한다.
+   * kept는 비공개여도 그대로 둘 수 있는 파트다.
+   */
+  private async assertSegments(
+    input: EventInput,
+    targetPartIds: string[],
+    kept: Set<string>,
+    activeParts?: string[],
+  ) {
+    if (!input.split) return;
+    const { first, second } = input.split;
+    const chosen = [...new Set([...first.partIds, ...second.partIds])];
+    if (chosen.length === 0) return;
+    if (input.targetScope === 'PARTS' && chosen.some((id) => !targetPartIds.includes(id))) {
+      throw new BadRequestException('1부·2부의 참석 파트는 대상 파트 안에서 골라 주세요');
     }
-    return { concertId: concert.id, runThrough: false, pieceIds: input.pieceIds };
+    await this.assertParts(chosen.filter((id) => !kept.has(id)));
+    // 한 부라도 전체가 참석하면 빠지는 파트가 없다.
+    if (first.partIds.length === 0 || second.partIds.length === 0) return;
+    const targets =
+      input.targetScope === 'PARTS' ? targetPartIds : (activeParts ?? (await this.activePartIds()));
+    if (targets.some((id) => !chosen.includes(id))) {
+      throw new BadRequestException('1부에도 2부에도 참석하지 않는 파트가 있어요');
+    }
+  }
+
+  private async activePartIds() {
+    const parts = await this.prisma.part.findMany({ where: { isActive: true }, select: { id: true } });
+    return parts.map((part) => part.id);
   }
 
   /** 일괄 등록에서 어느 회차가 문제인지 알 수 있게 날짜를 붙인다. */
@@ -312,6 +420,7 @@ export class EventsService {
       type: input.type,
       startsAt: new Date(input.startsAt),
       endsAt: new Date(input.endsAt),
+      secondStartsAt: input.split ? new Date(input.split.secondStartsAt) : null,
       memo: input.memo || null,
     };
   }
@@ -324,15 +433,6 @@ export class EventsService {
 
   private assertManage(user: AuthUser, row: EventRow) {
     if (!canManage(user, targetOf(row))) throw forbidden('이 일정을 고칠 수 없어요');
-  }
-
-  private assertNotCanceled(row: EventRow) {
-    if (row.canceledAt) {
-      throw new ConflictException({
-        code: ApiErrorCode.EVENT_CANCELED,
-        message: '취소한 일정은 고칠 수 없어요',
-      });
-    }
   }
 
   private async assertVenue(venueId: string) {

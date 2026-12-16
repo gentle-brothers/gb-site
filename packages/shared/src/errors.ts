@@ -22,8 +22,8 @@ export const ApiErrorCode = {
   PART_GROUP_ORDER_MISMATCH: 'PART_GROUP_ORDER_MISMATCH',
   /** 이 일정을 만들거나 고칠 권한이 없다. */
   EVENT_FORBIDDEN: 'EVENT_FORBIDDEN',
-  /** 취소한 일정은 고칠 수 없다. */
-  EVENT_CANCELED: 'EVENT_CANCELED',
+  /** 출석 기록이 있어 일정을 삭제할 수 없음 */
+  EVENT_HAS_ATTENDANCE: 'EVENT_HAS_ATTENDANCE',
   /** 일정에 쓰인 곡이라 삭제할 수 없음 */
   PIECE_IN_USE: 'PIECE_IN_USE',
   /** 가입 신청은 승인 대기(PENDING) 단원만 낼 수 있다. */

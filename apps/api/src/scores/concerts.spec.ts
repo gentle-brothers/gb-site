@@ -12,8 +12,8 @@ const row = (over: object = {}) => ({
 const mocks = () => {
   const concert = { findMany: vi.fn(), findUnique: vi.fn().mockResolvedValue(row()), findFirst: vi.fn(), create: vi.fn().mockResolvedValue(row()), update: vi.fn().mockResolvedValue(row()), updateMany: vi.fn() };
   const piece = { findUnique: vi.fn().mockResolvedValue({ concertId: 'c1', half: 1 }), aggregate: vi.fn().mockResolvedValue({ _max: { sortOrder: 2 } }), create: vi.fn(), update: vi.fn(), delete: vi.fn() };
-  const eventPiece = { count: vi.fn().mockResolvedValue(0) };
-  const prisma: any = { concert, piece, eventPiece, $transaction: vi.fn((arg) => (typeof arg === 'function' ? arg(prisma) : Promise.all(arg))) };
+  const event = { count: vi.fn().mockResolvedValue(0) };
+  const prisma: any = { concert, piece, event, $transaction: vi.fn((arg) => (typeof arg === 'function' ? arg(prisma) : Promise.all(arg))) };
   return { ...prisma, service: new ConcertsService(prisma) };
 };
 
@@ -61,12 +61,12 @@ describe('공연 곡 관리', () => {
   });
 
   it('일정에 쓰인 곡은 409 PIECE_IN_USE, 안 쓰인 곡은 지운다', async () => {
-    const { service, piece, eventPiece } = mocks();
-    eventPiece.count.mockResolvedValue(2);
+    const { service, piece, event } = mocks();
+    event.count.mockResolvedValue(2);
     const error = await service.removePiece('c1', 'p1').catch((e) => e);
     expect(error.getResponse()).toMatchObject({ code: 'PIECE_IN_USE', details: { eventCount: 2 } });
     expect(piece.delete).not.toHaveBeenCalled();
-    eventPiece.count.mockResolvedValue(0);
+    event.count.mockResolvedValue(0);
     await service.removePiece('c1', 'p1');
     expect(piece.delete).toHaveBeenCalled();
   });

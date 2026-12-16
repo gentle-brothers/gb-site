@@ -123,7 +123,8 @@ export class ConcertsService {
 
   async removePiece(concertId: string, pieceId: string): Promise<ConcertDto> {
     await this.assertPiece(concertId, pieceId);
-    const eventCount = await this.prisma.eventPiece.count({ where: { pieceId } });
+    // 1부와 2부에 모두 고른 곡이 있어 연결 행이 아니라 일정 수를 센다.
+    const eventCount = await this.prisma.event.count({ where: { pieces: { some: { pieceId } } } });
     if (eventCount > 0) {
       throw new ConflictException({
         code: ApiErrorCode.PIECE_IN_USE,
