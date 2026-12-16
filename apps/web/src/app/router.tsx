@@ -4,8 +4,12 @@ import { LoginPage } from '@/pages/LoginPage'
 import { MePage } from '@/pages/MePage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
 import { ApprovalsPage } from '@/pages/staff/ApprovalsPage'
+import { ConcertsPage } from '@/pages/staff/ConcertsPage'
 import { VenuesPage } from '@/pages/staff/VenuesPage'
 import { PartGroupsPage } from '@/pages/staff/PartGroupsPage'
+import { BulkEventPage } from '@/pages/BulkEventPage'
+import { EventFormPage } from '@/pages/EventFormPage'
+import { SchedulePage } from '@/pages/SchedulePage'
 import { RulesPage } from '@/pages/staff/RulesPage'
 import { MembersPage } from '@/pages/staff/MembersPage'
 import { MemberNewPage } from '@/pages/staff/MemberNewPage'
@@ -30,7 +34,10 @@ export const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { path: '/', element: <HomePage /> },
-          { path: '/schedule', element: <PlaceholderPage title="일정" /> },
+          { path: '/schedule', element: <SchedulePage /> },
+          { path: '/schedule/new', element: <EventFormPage /> },
+          { path: '/schedule/bulk', element: <BulkEventPage /> },
+          { path: '/schedule/:id', element: <EventFormPage /> },
           { path: '/attendance', element: <PlaceholderPage title="출석" /> },
           { path: '/scores', element: <PlaceholderPage title="악보" /> },
           { path: '/me', element: <MePage /> },
@@ -47,6 +54,7 @@ export const router = createBrowserRouter([
               { path: '/staff/rules', element: <RulesPage /> },
               { path: '/staff/venues', element: <VenuesPage /> },
               { path: '/staff/part-groups', element: <PartGroupsPage /> },
+              { path: '/staff/concerts', element: <ConcertsPage /> },
             ],
           },
         ],

@@ -21,6 +21,7 @@ export class MembersService {
         memberType: true,
         partId: true,
         isPartLeader: true,
+        position: true,
       },
     });
   }

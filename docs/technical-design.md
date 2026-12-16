@@ -71,7 +71,7 @@ erDiagram
 | AuthAccount | provider, providerUserId, memberId | (provider, providerUserId) 유니크 |
 | Venue | name, address, lat, lng, radiusM (기본 500), isActive | 일정에 쓰인 장소는 삭제하지 않고 isActive=false로 숨긴다. lat, lng는 반경 판정용이라 Float |
 | AttendancePolicy | lateAfterMin(기본 10), earlyLeaveBeforeMin(기본 10), promotionAttendCount(기본 3), scorePresent(1.0), scoreLate(0.5), scoreEarlyLeave(0.5), scoreLateAndEarly(0.5), effectiveFrom | 점수는 Decimal(3,1). 시드로 기본 규칙 1건을 만든다(이미 있으면 건드리지 않음). 일정은 만들 때 적용된 규칙(policyId)을 가리킨다 |
-| Event | title, type(REHEARSAL, CONCERT, MT, ETC), targetScope(ALL, PARTS), startsAt, endsAt, venueId, policyId, memo, canceledAt, createdById | 취소해도 지우지 않고 canceledAt을 채운다. 장소는 필수(모든 일정이 위치 기반 출석을 쓴다) |
+| Event | title, type(REHEARSAL, CONCERT, MT, ETC), targetScope(ALL, PARTS), startsAt, endsAt, venueId, policyId, memo, concertId, runThrough, secondStartsAt, secondRunThrough, createdById | 출석 기록이 없는 일정만 삭제한다. 장소는 필수(모든 일정이 위치 기반 출석을 쓴다) |
 | EventTargetPart | eventId, partId | targetScope=PARTS일 때 대상 파트. 파트 묶음을 고르면 저장할 때 개별 파트로 펼친다 |
 | Vote | eventId, memberId, response, respondedAt | (eventId, memberId) 유니크 |
 | Attendance | eventId, memberId, checkInAt, checkOutAt, checkInDistanceM, checkOutDistanceM, status, score, createdAt | (eventId, memberId) 유니크. 점수는 결석, 대기, 반려이면 비어 있다 |
@@ -79,7 +79,11 @@ erDiagram
 | AttendanceLog | attendanceId, changedBy, fromStatus, toStatus, reason, createdAt | 모든 수정 기록 |
 | PushSubscription | memberId, endpoint, keys, userAgent | |
 | NotificationJob | type, runAt, payload, status, attempts | 예약 알림 큐 |
-| Piece, Concert, Score | M5에서 추가 | |
+| Concert | name, date, isCurrent | 준비 중인 공연(isCurrent)은 부분 유니크 인덱스로 한 건. 삭제 API 없음 |
+| Piece | concertId, title, composer, half, sortOrder | half는 1부(1), 2부(2). 더 나뉘게 되면 구조를 바꾼다. 일정에서 고른 곡은 삭제하지 않는다(409 `PIECE_IN_USE`) |
+| EventPiece | eventId, pieceId, segment | 곡을 골라 연습하는 일정의 연습곡. segment는 1부(1), 2부(2)이고 나누지 않은 연습은 1. 런쓰루(`runThrough`, 2부는 `secondRunThrough`)는 곡을 저장하지 않는다 |
+| EventSegmentPart | eventId, segment, partId | 1부·2부로 나눈 연습에서 그 부의 참석 파트. 행이 없으면 대상 전체 |
+| Score | M5에서 추가 | |
 
 - 시간은 모두 `timestamptz`(UTC)로 저장하고 화면에서 Asia/Seoul로 바꾼다.
 - enum 값은 `@gentle-brothers/shared`와 같게 유지한다.
@@ -148,13 +152,34 @@ erDiagram
   attendance 생성(checkInAt=now, distance 기록), 상태와 점수 계산
 
 점수 계산(attendance, policy) — 순수 함수, 단위 테스트 필수:
-  late  = checkInAt > startsAt + lateAfterMin
-  early = checkOutAt 없음 또는 checkOutAt < endsAt - earlyLeaveBeforeMin
+  window = memberWindow(event, member.partId)   // 1부·2부로 나눈 연습은 단원마다 다르다
+  late  = checkInAt > window.startsAt + lateAfterMin
+  early = checkOutAt 없음 또는 checkOutAt < window.endsAt - earlyLeaveBeforeMin
   status/score = 출석, 지각, 조퇴, 지각+조퇴 중 하나와 정책 점수
 ```
 
+- `memberWindow`는 `@gentle-brothers/shared`의 순수 함수다. 기준 시작은 자기 파트가 참석하는 첫 부의 시작, 기준 종료는 마지막 부의 끝이다. 파트가 없으면 일정 전체, 어느 부에도 없으면 null(대상 아님).
+- 입장 버튼 허용 시간은 단원의 기준 시작 30분 전부터 일정 종료까지로 한다(#42).
 - 임시 출석은 status=PENDING, 점수 없음. 승인되면 입장 시각 기준으로 다시 계산한다.
 - 운영진이 출석 상태를 수정하면 재계산하고 `AttendanceLog`를 남긴다.
+
+### 6.0.3 일정 (ST-04)
+
+- `GET /events/form-options`(할 수 있는 일, 장소, 파트, 묶음), `GET /events/upcoming`(고칠 수 있는 일정 중 끝나지 않은 것, 시작이 가까운 순. #39 전까지의 임시 목록), `GET /events/past`(끝난 일정, 최근 순 30개), `GET /events/:id`, `POST /events`, `PUT /events/:id`, `DELETE /events/:id`.
+- 직책에 따라 권한이 달라 `@Roles`를 쓰지 않고 `events/event-access.ts`에서 검사한다. 거절은 403 `EVENT_FORBIDDEN`, 출석 기록이 있는 일정 삭제는 409 `EVENT_HAS_ATTENDANCE`(`details.attendanceCount`). 신입은 가드에서 막힌다.
+- 시각은 시간대를 붙인 ISO 문자열로 받아 UTC로 저장한다. 화면은 Asia/Seoul로 입력하고 표시한다.
+- 만들 때 현재 출석 규칙을 `policyId`로 연결하고 수정해도 바꾸지 않는다.
+- 장소는 사용 중이어야 하고 대상 파트는 공개 중이어야 한다. 이미 쓰던 장소와 파트는 수정할 때 그대로 둘 수 있다.
+- 연습(REHEARSAL)은 `runThrough`(기본 true)와 `pieceIds`를 받는다. 일정에 연결된 공연(`concertId`)이 있으면 그 공연의 곡만, 없으면 준비 중인 공연의 곡만 받는다. 공연이 없으면 곡 없이 저장하고, 연습이 아니면 곡을 비운다.
+- 연습은 `split`(`{ secondStartsAt, first, second }`, 없으면 null)을 받는다. 부마다 `partIds`(비면 대상 전체), `runThrough`, `pieceIds`를 둔다. 2부 시작은 시작과 종료 사이여야 하고, 부의 파트는 일정 대상 안이어야 하며, 대상 파트는 어느 한 부에는 있어야 한다. `split`이 있으면 일정의 `runThrough`, `pieceIds`는 무시한다.
+- `POST /events/bulk`는 `{ events: 일정 입력[] }`(연습만, 1~60개)를 받는다. 모두 검사한 뒤 한 트랜잭션으로 만들고, 실패하면 한 건도 만들지 않으며 `details.index`와 날짜가 붙은 메시지를 돌려준다. 제목은 화면이 `buildBulkTitle`(shared)로 만든다.
+- 알림 작업(`NotificationJob`)은 M3에서 붙인다.
+
+### 6.0.4 공연 곡 (ST-13)
+
+- `GET/POST /concerts`, `PUT /concerts/:id`, `POST /concerts/:id/pieces`, `PUT /concerts/:id/pieces/order`, `PUT/DELETE /concerts/:id/pieces/:pieceId`. 모두 운영진 이상.
+- `pieces/order`는 `{ pieces: [{ id, half }] }`로 그 공연의 곡을 모두 보낸다. 곡의 부를 바꿔 수정하면 그 부의 맨 뒤로 간다.
+- 코드는 `scores` 모듈에 두고 M5 악보가 `Piece`를 가리킨다. 일정 화면은 `/events/form-options`의 `concert`로 곡을 받는다.
 
 ### 6.0.2 파트 묶음 (ST-09)
 
@@ -192,7 +217,7 @@ isTarget(event, member) =
 
 ### 6.2 정단원 전환 제안
 
-- 횟수는 `MemberActivityService.countPromotionAttendance`가 센다: 취소되지 않은 연습 일정의 출석, 지각, 조퇴(`PENDING`, `REJECTED`, 결석 제외) + 과거 출석(`LegacyAttendance`).
+- 횟수는 `MemberActivityService.countPromotionAttendance`가 센다: 연습 일정의 출석, 지각, 조퇴(`PENDING`, `REJECTED`, 결석 제외) + 과거 출석(`LegacyAttendance`).
 - 출석이 확정될 때(입장 처리, 임시 출석 승인, 운영진 수정) 신입이면 연습(REHEARSAL) 일정의 출석·지각·조퇴 횟수를 센다.
 - `promotionAttendCount` 이상이고 `promotionSuggestedAt`이 비어 있으면 값을 기록하고 운영진 전원에게 알림 작업을 만든다. 한 번만 제안한다.
 - 운영진이 승인하면 memberType=REGULAR, 보류하면 `promotionDeferredAt`을 기록하고 ST-08 목록에 남긴다.

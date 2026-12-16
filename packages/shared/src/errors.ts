@@ -20,6 +20,12 @@ export const ApiErrorCode = {
   PART_GROUP_NAME_TAKEN: 'PART_GROUP_NAME_TAKEN',
   /** 순서 변경 요청이 현재 묶음 목록과 맞지 않는다. */
   PART_GROUP_ORDER_MISMATCH: 'PART_GROUP_ORDER_MISMATCH',
+  /** 이 일정을 만들거나 고칠 권한이 없다. */
+  EVENT_FORBIDDEN: 'EVENT_FORBIDDEN',
+  /** 출석 기록이 있어 일정을 삭제할 수 없음 */
+  EVENT_HAS_ATTENDANCE: 'EVENT_HAS_ATTENDANCE',
+  /** 일정에 쓰인 곡이라 삭제할 수 없음 */
+  PIECE_IN_USE: 'PIECE_IN_USE',
   /** 가입 신청은 승인 대기(PENDING) 단원만 낼 수 있다. */
   SIGNUP_NOT_PENDING: 'SIGNUP_NOT_PENDING',
   /** 고른 파트가 없거나 공개되지 않은 파트다. */

@@ -1,0 +1,32 @@
+import type { EventDto, EventType } from '@gentle-brothers/shared'
+
+export const EVENT_TYPE_LABEL: Record<EventType, string> = {
+  REHEARSAL: '연습',
+  CONCERT: '공연',
+  MT: 'MT',
+  ETC: '기타',
+}
+
+const KST = 'Asia/Seoul'
+
+/** ISO 시각을 한국 시간의 날짜(YYYY-MM-DD)와 시각(HH:mm)으로 */
+export function toKstParts(iso: string) {
+  const at = new Date(iso)
+  return {
+    date: new Intl.DateTimeFormat('en-CA', { timeZone: KST }).format(at),
+    time: new Intl.DateTimeFormat('en-GB', { timeZone: KST, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at),
+  }
+}
+
+/** 한국 시간으로 입력한 날짜와 시각을 시간대를 붙인 ISO 문자열로. 비어 있으면 '' */
+export const fromKstParts = (date: string, time: string) =>
+  date && time ? `${date}T${time}:00+09:00` : ''
+
+export function formatEventTime({ startsAt, endsAt }: Pick<EventDto, 'startsAt' | 'endsAt'>) {
+  const day = new Intl.DateTimeFormat('ko-KR', { timeZone: KST, month: 'long', day: 'numeric', weekday: 'short' }).format(new Date(startsAt))
+  const start = toKstParts(startsAt)
+  const end = toKstParts(endsAt)
+  // 자정을 넘기는 일정(MT 등)은 끝나는 날짜도 보여 준다.
+  const endDay = start.date === end.date ? '' : `${Number(end.date.slice(5, 7))}월 ${Number(end.date.slice(8))}일 `
+  return `${day} ${start.time} ~ ${endDay}${end.time}`
+}

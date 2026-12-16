@@ -1,0 +1,336 @@
+import { useState, type FormEvent } from 'react'
+import {
+  EVENT_MEMO_MAX_LENGTH,
+  eventInputSchema,
+  type EventDto,
+  type EventFormOptions,
+  type EventTargetScope,
+  type EventType,
+} from '@gentle-brothers/shared'
+import { DatePicker } from '@/components/DatePicker'
+import { dayKey } from '@/components/PickerCalendar'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Button } from '@/components/ui/button'
+import { FormCard } from '@/features/registration/FormCard'
+import { ApiError } from '@/lib/api'
+import { cn } from '@/lib/utils'
+import type { BulkPreset } from './BulkEventForm'
+import { useSaveEvent } from './hooks'
+import { EVENT_TYPE_LABEL, toKstParts } from './labels'
+import { AttendancePreview } from './AttendancePreview'
+import { RehearsalStructure } from './RehearsalStructure'
+import {
+  emptySchedule,
+  scheduleFrom,
+  scheduleInput,
+  validateSchedule,
+  type Schedule,
+  type ScheduleErrors,
+} from './schedule'
+import { TargetCard } from './TargetCard'
+import { TimeRange } from './TimeRange'
+
+type ErrorKey = 'title' | 'venueId' | 'partIds' | 'memo'
+type Errors = Partial<Record<ErrorKey, string>>
+
+/** 일정 만들기와 수정(ST-04). event가 있으면 수정이고, template은 복제해서 만들 때 채울 내용이다. */
+export function EventForm({
+  event,
+  template,
+  options,
+  wide,
+  onCreated,
+  onBulk,
+}: {
+  event: EventDto | null
+  template?: EventDto | null
+  options: EventFormOptions
+  /** PC에서 정보와 대상을 두 열로 놓는다(운영진 레이아웃). */
+  wide: boolean
+  onCreated: (event: EventDto) => void
+  /** 새 연습을 만들 때만 넘긴다. */
+  onBulk?: (preset: BulkPreset) => void
+}) {
+  const save = useSaveEvent(event?.id)
+  const [now] = useState(() => new Date())
+  const source = event ?? template ?? null
+  const start = source ? toKstParts(source.startsAt) : null
+
+  // 수정할 때는 이미 파트 일정이면 운영진도 파트를 바꿀 수 있다.
+  const allowAll = options.canCreateAll
+  const allowParts = options.canCreateParts || (options.canCreateAll && event?.targetScope === 'PARTS')
+  // 파트 담당은 내 파트가 꼭 들어가야 한다. 운영진이 있는 일정을 고칠 때는 제한이 없다.
+  const required = options.requiredPart && (!options.canCreateAll || !event) ? options.requiredPart : null
+
+  const initialScope: EventTargetScope = source?.targetScope ?? (allowAll ? 'ALL' : 'PARTS')
+  const [title, setTitle] = useState(source?.title ?? '')
+  const [type, setType] = useState<EventType>(source?.type ?? 'REHEARSAL')
+  const [date, setDate] = useState(start?.date ?? dayKey(now))
+  const [venueId, setVenueId] = useState(
+    source?.venue.id && (event || options.venues.some((v) => v.id === source.venue.id)) ? source.venue.id : '',
+  )
+  const [scope, setScope] = useState<EventTargetScope>(
+    (initialScope === 'ALL' && !allowAll) || (initialScope === 'PARTS' && !allowParts)
+      ? allowAll ? 'ALL' : 'PARTS'
+      : initialScope,
+  )
+  const [partIds, setPartIds] = useState<string[]>(
+    source?.parts.length ? source.parts.map((p) => p.id) : options.requiredPart ? [options.requiredPart.id] : [],
+  )
+  const [memo, setMemo] = useState(source?.memo ?? '')
+  // 수정할 때는 일정에 연결된 공연을, 새 연습은 준비 중인 공연을 쓴다.
+  const concert = event?.concert ?? options.concert
+  // 복제한 원본의 공연이 지금 준비 중인 공연과 다르면 고른 곡을 가져오지 않는다.
+  const sameConcert = Boolean(source?.concert && source.concert.id === concert?.id)
+  const [schedule, setSchedule] = useState<Schedule>(() =>
+    source ? scheduleFrom(source, sameConcert) : emptySchedule(),
+  )
+  const [timeErrors, setTimeErrors] = useState<ScheduleErrors>({})
+  const [errors, setErrors] = useState<Errors>({})
+  const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+
+  // 지금 일정이 쓰는 장소는 그 뒤에 사용을 멈췄어도 선택지에 남긴다.
+  const venues = [
+    ...options.venues.map((v) => ({ value: v.id, label: v.name })),
+    ...(event && !options.venues.some((v) => v.id === event.venue.id)
+      ? [{ value: event.venue.id, label: `${event.venue.name} (사용 중지)` }]
+      : []),
+  ]
+
+  const clear = (key: ErrorKey) => {
+    setErrors((current) => ({ ...current, [key]: undefined }))
+    setMessage(null)
+  }
+
+  const changeSchedule = (next: Schedule) => {
+    setSchedule(next)
+    setTimeErrors({})
+    setMessage(null)
+  }
+  const rehearsal = type === 'REHEARSAL'
+  // 1부·2부의 참석 파트를 고를 수 있는 범위: 이 일정의 대상
+  const targetPartIds =
+    scope === 'PARTS' ? partIds : options.parts.filter((p) => p.isActive).map((p) => p.id)
+
+  const submit = (formEvent: FormEvent) => {
+    formEvent.preventDefault()
+    const parsed = eventInputSchema.safeParse({
+      title,
+      type,
+      venueId,
+      targetScope: scope,
+      partIds: scope === 'PARTS' ? partIds : [],
+      memo,
+      ...scheduleInput(schedule, date, rehearsal, Boolean(concert)),
+    })
+    const nextTime = validateSchedule(schedule, {
+      rehearsal,
+      hasConcert: Boolean(concert),
+      targetPartIds,
+    })
+    const next: Errors = {}
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) next[issue.path[0] as ErrorKey] ??= issue.message
+    }
+    if (scope === 'PARTS' && required && !partIds.includes(required.id)) {
+      next.partIds = `내 파트(${required.name})를 하나 이상 골라 주세요`
+    }
+    setErrors(next)
+    setTimeErrors(nextTime)
+    if (!parsed.success || next.partIds || Object.keys(nextTime).length > 0) {
+      return setMessage({ kind: 'error', text: '입력을 확인해 주세요.' })
+    }
+    save.mutate(parsed.data, {
+      onSuccess: (saved) => {
+        if (!event) return onCreated(saved)
+        setMessage({ kind: 'ok', text: '저장했어요.' })
+      },
+      onError: (error) =>
+        setMessage({
+          kind: 'error',
+          // 서버가 거절한 이유(권한, 장소, 파트, 취소)는 문구를 그대로 보여 준다.
+          text:
+            error instanceof ApiError && error.status < 500
+              ? error.message
+              : '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+        }),
+    })
+  }
+
+  const info = (
+    <FormCard title="일정 정보">
+      <Field data-invalid={errors.title ? true : undefined}>
+        <FieldLabel htmlFor="event-title">제목</FieldLabel>
+        <Input
+          id="event-title"
+          className="h-11"
+          value={title}
+          placeholder="예: 정기 연습"
+          aria-invalid={errors.title ? true : undefined}
+          onChange={(e) => {
+            setTitle(e.target.value)
+            clear('title')
+          }}
+        />
+        {errors.title && <FieldError>{errors.title}</FieldError>}
+      </Field>
+      <Field>
+        <FieldLabel>종류</FieldLabel>
+        <ToggleGroup
+          variant="outline"
+          spacing={2}
+          aria-label="종류"
+          className="grid w-full grid-cols-4"
+          value={[type]}
+          onValueChange={(value) => value[0] && setType(value[0] as EventType)}
+        >
+          {(Object.keys(EVENT_TYPE_LABEL) as EventType[]).map((key) => (
+            <ToggleGroupItem key={key} value={key}>
+              {EVENT_TYPE_LABEL[key]}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </Field>
+      <Field>
+        <FieldLabel>날짜</FieldLabel>
+        <DatePicker
+          aria-label="날짜"
+          className="h-11"
+          value={date}
+          max={`${now.getFullYear() + 2}-12-31`}
+          onChange={(value) => {
+            setDate(value)
+            setMessage(null)
+          }}
+        />
+      </Field>
+      <TimeRange value={schedule} onChange={changeSchedule} errors={timeErrors} />
+      <Field data-invalid={errors.venueId ? true : undefined}>
+        <FieldLabel>장소</FieldLabel>
+        <Select
+          value={venueId || null}
+          items={venues}
+          onValueChange={(value) => {
+            setVenueId(value ?? '')
+            clear('venueId')
+          }}
+        >
+          <SelectTrigger aria-label="장소" aria-invalid={errors.venueId ? true : undefined} className="w-full data-[size=default]:h-11">
+            <SelectValue placeholder="장소를 골라 주세요" />
+          </SelectTrigger>
+          <SelectContent>
+            {venues.map((venue) => (
+              <SelectItem key={venue.value} value={venue.value}>
+                {venue.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <FieldDescription>사용 중인 장소만 나와요.</FieldDescription>
+        {errors.venueId && <FieldError>{errors.venueId}</FieldError>}
+      </Field>
+      <Field data-invalid={errors.memo ? true : undefined}>
+        <FieldLabel htmlFor="event-memo">
+          메모<span className="font-normal text-muted-foreground">(선택)</span>
+        </FieldLabel>
+        <Textarea
+          id="event-memo"
+          value={memo}
+          maxLength={EVENT_MEMO_MAX_LENGTH}
+          placeholder="준비물, 안내 사항 등"
+          onChange={(e) => {
+            setMemo(e.target.value)
+            clear('memo')
+          }}
+        />
+        {errors.memo && <FieldError>{errors.memo}</FieldError>}
+      </Field>
+    </FormCard>
+  )
+
+  const target = (
+    <TargetCard
+      options={options}
+      allowAll={allowAll}
+      allowParts={allowParts}
+      scope={scope}
+      partIds={partIds}
+      requiredName={required?.name}
+      error={errors.partIds}
+      onScope={(next) => {
+        setScope(next)
+        clear('partIds')
+      }}
+      onParts={(next) => {
+        setPartIds(next)
+        clear('partIds')
+      }}
+    />
+  )
+
+  const submitLabel = event ? '저장하기' : '일정 만들기'
+
+  return (
+    <form id="event-form" noValidate onSubmit={submit} className="flex flex-col gap-4">
+      {onBulk && type === 'REHEARSAL' && (
+        <div className="flex flex-col gap-2.5 border border-highlight bg-card px-4 py-3 md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="text-label font-bold">여러 회차를 한 번에 만들 수 있어요</p>
+            <p className="text-caption text-muted-foreground">지금 적은 시간, 장소, 대상, 연습 구성을 가져가요.</p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onBulk({ venueId, scope, partIds, schedule })}
+          >
+            일괄 등록하기
+          </Button>
+        </div>
+      )}
+
+      <div
+        className={cn('flex min-w-0 flex-col gap-4', wide && 'md:grid md:grid-cols-[7fr_5fr] md:items-start')}
+      >
+        {info}
+        <div className="flex min-w-0 flex-col gap-4">
+          {target}
+          {rehearsal && (
+            <FormCard title="연습 구성">
+              <RehearsalStructure
+                value={schedule}
+                onChange={changeSchedule}
+                options={options}
+                concert={concert}
+                targetPartIds={targetPartIds}
+                errors={timeErrors}
+              />
+            </FormCard>
+          )}
+          {rehearsal && schedule.split && (
+            <AttendancePreview options={options} schedule={schedule} targetPartIds={targetPartIds} />
+          )}
+        </div>
+      </div>
+
+      {message && (
+        <p
+          role={message.kind === 'error' ? 'alert' : 'status'}
+          className={cn('text-label', message.kind === 'error' ? 'text-destructive' : 'text-highlight-text')}
+        >
+          {message.text}
+        </p>
+      )}
+
+      {/* 모바일은 하단 탭 바로 위에 고정해 한 손으로 누를 수 있게 한다. PC는 제목 오른쪽 버튼을 쓴다. */}
+      <div className="sticky bottom-[calc(4rem+1px+env(safe-area-inset-bottom))] -mx-5 border-t border-border bg-background px-5 py-3 md:hidden">
+        <Button type="submit" size="lg" className="w-full" disabled={save.isPending}>
+          {submitLabel}
+        </Button>
+      </div>
+    </form>
+  )
+}

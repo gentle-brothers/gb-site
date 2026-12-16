@@ -42,7 +42,7 @@ export class MemberActivityService {
         where: {
           memberId,
           status: { in: COUNTED_STATUSES },
-          event: { type: EventType.REHEARSAL, canceledAt: null },
+          event: { type: EventType.REHEARSAL },
         },
       }),
       this.prisma.legacyAttendance.count({ where: { memberId } }),

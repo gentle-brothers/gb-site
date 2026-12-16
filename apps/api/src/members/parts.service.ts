@@ -107,7 +107,15 @@ export class PartsService {
         const memberCount = await tx.member.count({ where: { partId: id } });
         if (memberCount > 0) throw inUse(memberCount);
         // 일정은 대상 파트를 직접 가리키므로, 일정에 쓰인 파트는 지우지 않는다.
-        const eventCount = await tx.eventTargetPart.count({ where: { partId: id } });
+        // 대상으로든 1부·2부 참석 파트로든 일정에 쓰였으면 센다.
+        const eventCount = await tx.event.count({
+          where: {
+            OR: [
+              { targetParts: { some: { partId: id } } },
+              { segmentParts: { some: { partId: id } } },
+            ],
+          },
+        });
         if (eventCount > 0) {
           throw new ConflictException({
             code: ApiErrorCode.PART_IN_USE,
