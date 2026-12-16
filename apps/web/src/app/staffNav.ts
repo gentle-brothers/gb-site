@@ -44,6 +44,11 @@ export const manageGroups: ManageGroup[] = [
         to: '/staff/rules',
         description: '지각 기준, 점수, 정단원 조건 횟수',
       },
+      {
+        label: '장소 관리',
+        to: '/staff/venues',
+        description: '연습 장소, 지도 위치, 입장 반경',
+      },
     ],
   },
 ]

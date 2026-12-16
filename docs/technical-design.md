@@ -156,6 +156,13 @@ erDiagram
 - 임시 출석은 status=PENDING, 점수 없음. 승인되면 입장 시각 기준으로 다시 계산한다.
 - 운영진이 출석 상태를 수정하면 재계산하고 `AttendanceLog`를 남긴다.
 
+### 6.0.1 장소 관리 (ST-03)
+
+- `GET /venues`(비활성 포함, 일정 수 포함), `GET /venues/options`(사용 중인 장소만, 일정 등록 선택지), `POST /venues`, `PATCH /venues/:id`. 모두 `@Roles(STAFF)`이고 파트장과 신입에게는 열지 않는다.
+- **삭제 API는 없다.** 일정이 장소를 가리키므로 `PATCH`로 `isActive=false`를 보내 끈다. 꺼진 장소는 `options`에서 빠지고, 이미 만든 일정은 그대로 유지된다.
+- 반경(`radiusM`)은 기본 500, 100~2000 정수. 위도와 경도는 함께 보낸다. 검증은 `packages/shared`의 `createVenueSchema`, `updateVenueSchema`.
+- 지도 SDK 선택은 `docs/adr/0002-map-sdk-kakao.md`. 좌표는 지도에서 고른 값을 저장하고, 반경 판정은 서버 계산이다.
+
 ### 6.0 출석 규칙 설정 (ST-06)
 
 - `GET /attendance-policy`: 지금 적용 중인 규칙(`effectiveFrom`이 지났고 가장 최근인 행). `PUT /attendance-policy`: 새 규칙 저장. 둘 다 `@Roles(STAFF)`이고 파트장과 신입에게는 열지 않는다.

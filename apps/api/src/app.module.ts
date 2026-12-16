@@ -6,6 +6,7 @@ import { AppService } from './app.service.js';
 import { createSchemaPipe } from './common/validation.js';
 import { AttendanceModule } from './attendance/attendance.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { EventsModule } from './events/events.module.js';
 import { HealthModule } from './health/health.module.js';
 import { MembersModule } from './members/members.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -16,6 +17,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     PrismaModule,
     MembersModule,
     AttendanceModule,
+    EventsModule,
     AuthModule,
     HealthModule,
   ],
