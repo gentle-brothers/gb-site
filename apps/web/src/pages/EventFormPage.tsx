@@ -66,6 +66,7 @@ export function EventFormPage() {
               options={options.data!}
               wide={wide}
               onCreated={() => navigate('/schedule')}
+              onBulk={id ? undefined : (preset) => navigate('/schedule/bulk', { state: { preset } })}
             />
             {id && event.data && (
               <ManageEvent

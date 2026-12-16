@@ -1,12 +1,15 @@
+import { randomUUIDv7 } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import {
   ApiErrorCode,
+  type ConcertDto,
   type EventDto,
   type EventFormOptions,
   type EventInput,
@@ -134,34 +137,60 @@ export class EventsService {
   }
 
   async create(user: AuthUser, input: EventInput): Promise<EventDto> {
-    const partIds = input.targetScope === 'PARTS' ? input.partIds : [];
-    if (!canCreate(user, { targetScope: input.targetScope, partIds })) {
-      throw forbidden(
-        input.targetScope === 'ALL'
-          ? '전체 일정은 운영진만 만들 수 있어요'
-          : '파트 일정은 내 파트를 포함해서 파트장, 악장, 수석, 부수석이 만들 수 있어요',
-      );
-    }
+    const partIds = this.assertCreate(user, input);
     await this.assertVenue(input.venueId);
     await this.assertParts(partIds);
-    const music = await this.music(input, null);
-    // 만드는 시점의 출석 규칙을 연결한다. 나중에 규칙을 바꿔도 이 일정에는 그대로 적용된다.
+    const concert = input.type === 'REHEARSAL' ? await this.concerts.current() : null;
     const policy = await this.policy.findCurrentRow();
+    const { scalars, pieceIds } = this.createData(user, input, concert, policy.id);
     const row = await this.prisma.event.create({
       data: {
-        ...this.fields(input),
-        targetScope: input.targetScope,
-        venueId: input.venueId,
-        policyId: policy.id,
-        createdById: user.id,
+        ...scalars,
         targetParts: { create: partIds.map((partId) => ({ partId })) },
-        concertId: music.concertId,
-        runThrough: music.runThrough,
-        pieces: { create: music.pieceIds.map((pieceId) => ({ pieceId })) },
+        pieces: { create: pieceIds.map((pieceId) => ({ pieceId })) },
       },
       include,
     });
     return toDto(row);
+  }
+
+  /** 연습 일괄 등록. 모두 검사한 뒤 한 트랜잭션으로 만든다. */
+  async createMany(user: AuthUser, inputs: EventInput[]): Promise<EventDto[]> {
+    const concert = await this.concerts.current();
+    const policy = await this.policy.findCurrentRow();
+    const venueIds = new Set<string>();
+    const targets = new Set<string>();
+    const data = [];
+    for (const [index, input] of inputs.entries()) {
+      try {
+        const partIds = this.assertCreate(user, input);
+        // 장소와 대상은 회차가 같이 쓰는 일이 많아 한 번씩만 확인한다.
+        if (!venueIds.has(input.venueId)) await this.assertVenue(input.venueId);
+        venueIds.add(input.venueId);
+        const target = partIds.join();
+        if (!targets.has(target)) await this.assertParts(partIds);
+        targets.add(target);
+        data.push({ id: randomUUIDv7(), partIds, ...this.createData(user, input, concert, policy.id) });
+      } catch (error) {
+        throw this.atSession(error, index, input);
+      }
+    }
+    // 하나씩 만들면 DB 왕복이 많아 트랜잭션 제한 시간(5초)을 넘긴다. 표마다 한 번에 넣는다.
+    await this.prisma.$transaction([
+      this.prisma.event.createMany({ data: data.map(({ id, scalars }) => ({ id, ...scalars })) }),
+      this.prisma.eventTargetPart.createMany({
+        data: data.flatMap(({ id, partIds }) => partIds.map((partId) => ({ eventId: id, partId }))),
+      }),
+      this.prisma.eventPiece.createMany({
+        data: data.flatMap(({ id, pieceIds }) => pieceIds.map((pieceId) => ({ eventId: id, pieceId }))),
+      }),
+    ]);
+    const rows = await this.prisma.event.findMany({
+      where: { id: { in: data.map(({ id }) => id) } },
+      orderBy: { startsAt: 'asc' },
+      include,
+    });
+    return rows.map(toDto);
   }
 
   async update(user: AuthUser, id: string, input: EventInput): Promise<EventDto> {
@@ -176,7 +205,14 @@ export class EventsService {
     if (input.venueId !== current.venueId) await this.assertVenue(input.venueId);
     const kept = new Set(targetOf(current).partIds);
     await this.assertParts(partIds.filter((partId) => !kept.has(partId)));
-    const music = await this.music(input, current.concertId);
+    // 이미 공연이 연결된 일정은 그 공연을 그대로 쓰고, 아니면 준비 중인 공연을 쓴다.
+    const concert =
+      input.type !== 'REHEARSAL'
+        ? null
+        : current.concertId
+          ? await this.concerts.get(current.concertId)
+          : await this.concerts.current();
+    const music = this.music(input, concert);
     const row = await this.prisma.event.update({
       where: { id },
       data: {
@@ -206,16 +242,44 @@ export class EventsService {
     return toDto(row);
   }
 
-  /**
-   * 일정에 저장할 연습곡. 이미 공연이 연결된 일정은 그 공연을 그대로 쓰고,
-   * 아니면 준비 중인 공연을 쓴다. 공연이 없으면 곡 없이 저장한다.
-   */
-  private async music(input: EventInput, linkedConcertId: string | null) {
+  /** 만들 수 있는지 확인하고 저장할 대상 파트를 돌려준다. */
+  private assertCreate(user: AuthUser, input: EventInput): string[] {
+    const partIds = input.targetScope === 'PARTS' ? input.partIds : [];
+    if (!canCreate(user, { targetScope: input.targetScope, partIds })) {
+      throw forbidden(
+        input.targetScope === 'ALL'
+          ? '전체 일정은 운영진만 만들 수 있어요'
+          : '파트 일정은 내 파트를 포함해서 파트장, 악장, 수석, 부수석이 만들 수 있어요',
+      );
+    }
+    return partIds;
+  }
+
+  /** 일정 행에 넣을 값과 연습곡. 대상 파트와 연습곡은 연결 표라 따로 넣는다. */
+  private createData(
+    user: AuthUser,
+    input: EventInput,
+    concert: ConcertDto | null,
+    // 만드는 시점의 출석 규칙을 연결한다. 나중에 규칙을 바꿔도 이 일정에는 그대로 적용된다.
+    policyId: string,
+  ) {
+    const { concertId, runThrough, pieceIds } = this.music(input, concert);
+    const scalars = {
+      ...this.fields(input),
+      targetScope: input.targetScope,
+      venueId: input.venueId,
+      policyId,
+      createdById: user.id,
+      concertId,
+      runThrough,
+    };
+    return { scalars, pieceIds };
+  }
+
+  /** 일정에 저장할 연습곡. 연습이 아니거나 공연이 없으면 곡 없이 저장한다. */
+  private music(input: EventInput, concert: ConcertDto | null) {
     const none = { concertId: null, runThrough: false, pieceIds: [] as string[] };
     if (input.type !== 'REHEARSAL') return none;
-    const concert = linkedConcertId
-      ? await this.concerts.get(linkedConcertId)
-      : await this.concerts.current();
     if (!concert) {
       if (!input.runThrough) throw new BadRequestException('준비 중인 공연이 없어 곡을 고를 수 없어요');
       return none;
@@ -226,6 +290,20 @@ export class EventsService {
       throw new BadRequestException('공연에 없는 곡이 있어요. 새로고침한 뒤 다시 골라 주세요');
     }
     return { concertId: concert.id, runThrough: false, pieceIds: input.pieceIds };
+  }
+
+  /** 일괄 등록에서 어느 회차가 문제인지 알 수 있게 날짜를 붙인다. */
+  private atSession(error: unknown, index: number, input: EventInput) {
+    if (!(error instanceof HttpException)) return error;
+    const body = error.getResponse();
+    const { code, message } =
+      typeof body === 'string' ? { code: undefined, message: body } : (body as { code?: string; message: string });
+    // 화면은 +09:00으로 보내므로 앞 10자가 한국 날짜다.
+    const day = `${Number(input.startsAt.slice(5, 7))}월 ${Number(input.startsAt.slice(8, 10))}일`;
+    return new HttpException(
+      { code, message: `${day} 연습: ${message}`, details: { index } },
+      error.getStatus(),
+    );
   }
 
   private fields(input: EventInput) {
