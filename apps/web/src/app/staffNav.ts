@@ -49,6 +49,11 @@ export const manageGroups: ManageGroup[] = [
         to: '/staff/venues',
         description: '연습 장소, 지도 위치, 입장 반경',
       },
+      {
+        label: '파트 묶음',
+        to: '/staff/part-groups',
+        description: '일부 파트 일정에서 고를 묶음',
+      },
     ],
   },
 ]

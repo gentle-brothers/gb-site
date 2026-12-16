@@ -5,6 +5,7 @@ import { MePage } from '@/pages/MePage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
 import { ApprovalsPage } from '@/pages/staff/ApprovalsPage'
 import { VenuesPage } from '@/pages/staff/VenuesPage'
+import { PartGroupsPage } from '@/pages/staff/PartGroupsPage'
 import { RulesPage } from '@/pages/staff/RulesPage'
 import { MembersPage } from '@/pages/staff/MembersPage'
 import { MemberNewPage } from '@/pages/staff/MemberNewPage'
@@ -45,6 +46,7 @@ export const router = createBrowserRouter([
               { path: '/staff/parts', element: <PartsPage /> },
               { path: '/staff/rules', element: <RulesPage /> },
               { path: '/staff/venues', element: <VenuesPage /> },
+              { path: '/staff/part-groups', element: <PartGroupsPage /> },
             ],
           },
         ],
