@@ -10,7 +10,9 @@ describe('PartsService', () => {
     aggregate: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    delete: vi.fn(),
   };
+  const member = { count: vi.fn() };
   const prisma = {
     part,
     $transaction: vi.fn(),
@@ -22,7 +24,7 @@ describe('PartsService', () => {
     // 콜백 형태와 배열 형태 트랜잭션 모두 흉내 낸다.
     prisma.$transaction.mockImplementation((arg: unknown) =>
       typeof arg === 'function'
-        ? (arg as (tx: unknown) => unknown)({ part })
+        ? (arg as (tx: unknown) => unknown)({ part, member })
         : Promise.all(arg as unknown[]),
     );
   });
@@ -93,6 +95,35 @@ describe('PartsService', () => {
     expect(part.update).toHaveBeenCalledWith({
       where: { id: 'a' },
       data: { name: undefined, isActive: false, section: undefined },
+    });
+  });
+
+  describe('삭제', () => {
+    it('단원이 없으면 삭제한다', async () => {
+      member.count.mockResolvedValue(0);
+      part.delete.mockResolvedValue({});
+      await service.remove('a');
+      expect(part.delete).toHaveBeenCalledWith({ where: { id: 'a' } });
+    });
+
+    it('탈단, 승인 대기를 포함해 단원이 한 명이라도 있으면 409 PART_IN_USE', async () => {
+      member.count.mockResolvedValue(3);
+      const error = await service.remove('a').catch((e) => e);
+      expect(error.getResponse()).toMatchObject({ code: 'PART_IN_USE', details: { memberCount: 3 } });
+      expect(member.count).toHaveBeenCalledWith({ where: { partId: 'a' } });
+      expect(part.delete).not.toHaveBeenCalled();
+    });
+
+    it('없는 파트면 404', async () => {
+      member.count.mockResolvedValue(0);
+      part.delete.mockRejectedValue(knownError('P2025'));
+      await expect(service.remove('x')).rejects.toMatchObject({ status: 404 });
+    });
+
+    it('확인 직후 단원이 생겨 외래 키에 걸려도 409', async () => {
+      member.count.mockResolvedValue(0);
+      part.delete.mockRejectedValue(knownError('P2003'));
+      await expect(service.remove('a')).rejects.toMatchObject({ status: 409 });
     });
   });
 

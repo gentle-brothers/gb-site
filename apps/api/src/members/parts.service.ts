@@ -91,6 +91,33 @@ export class PartsService {
     }
   }
 
+  /**
+   * 파트를 삭제한다. 단원이 한 명이라도 속해 있으면(탈단, 승인 대기 포함) 단원 기록을 지킬 수 없으므로 거절한다.
+   * 그 경우에는 비공개로 바꾸고, 단원을 다른 파트로 옮긴 뒤에 삭제한다.
+   */
+  async remove(id: string) {
+    const inUse = (memberCount: number) =>
+      new ConflictException({
+        code: ApiErrorCode.PART_IN_USE,
+        message: '이 파트에 속한 단원이 있어 삭제할 수 없어요',
+        details: { memberCount },
+      });
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const memberCount = await tx.member.count({ where: { partId: id } });
+        if (memberCount > 0) throw inUse(memberCount);
+        await tx.part.delete({ where: { id } });
+      });
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError) {
+        if (e.code === 'P2025') throw new NotFoundException('파트를 찾을 수 없어요');
+        // 확인 직후 다른 요청이 단원을 넣은 경우(외래 키)
+        if (e.code === 'P2003') throw inUse(1);
+      }
+      throw e;
+    }
+  }
+
   /** 모든 파트의 id를 새 순서대로 받아 순서를 다시 매긴다. 목록이 어긋나면 거절한다. */
   async reorder(ids: string[]) {
     const current = await this.prisma.part.findMany({ select: { id: true } });

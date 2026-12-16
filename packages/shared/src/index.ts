@@ -69,3 +69,4 @@ export * from './signup.js';
 export * from './parts.js';
 export * from './hangul-search.js';
 export * from './registration.js';
+export * from './members.js';

@@ -58,11 +58,11 @@ enum MemberApprovalAction {
 }
 
 model Part {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  name      String   @unique
-  sortOrder Int      @map("sort_order")
-  /// false이면 가입 신청의 파트 선택지에 나오지 않는다. 파트는 삭제하지 않고 비공개로 바꾼다.
-  isActive  Boolean  @default(true) @map("is_active")
+  id        String       @id @default(uuid(7)) @db.Uuid
+  name      String       @unique
+  sortOrder Int          @map("sort_order")
+  /// false이면 가입 신청의 파트 선택지에 나오지 않는다. 단원이 한 명도 없는 파트만 삭제할 수 있고, 쓰지 않으면 비공개로 바꾼다.
+  isActive  Boolean      @default(true) @map("is_active")
   /// 악기군. 아직 지정하지 않은 파트는 비어 있고, 목록에서 "기타"로 묶는다.
   section   PartSection?
   members   Member[]
@@ -109,12 +109,14 @@ model Member {
   authAccounts  AuthAccount[]
   refreshTokens RefreshToken[]
 
-  legacyAttendances    LegacyAttendance[]  @relation("LegacyAttendanceMember")
-  legacyAttendanceMade LegacyAttendance[]  @relation("LegacyAttendanceCreator")
+  legacyAttendances    LegacyAttendance[]     @relation("LegacyAttendanceMember")
+  legacyAttendanceMade LegacyAttendance[]     @relation("LegacyAttendanceCreator")
   legacyYearScores     LegacyYearScore[]
-  approvalLogs         MemberApprovalLog[] @relation("ApprovalLogMember")
-  approvalLogsActed    MemberApprovalLog[] @relation("ApprovalLogActor")
-  approvalLogsMerged   MemberApprovalLog[] @relation("ApprovalLogMergedInto")
+  approvalLogs         MemberApprovalLog[]    @relation("ApprovalLogMember")
+  approvalLogsActed    MemberApprovalLog[]    @relation("ApprovalLogActor")
+  approvalLogsMerged   MemberApprovalLog[]    @relation("ApprovalLogMergedInto")
+  unlinkLogs           AuthAccountUnlinkLog[] @relation("UnlinkLogMember")
+  unlinkLogsActed      AuthAccountUnlinkLog[] @relation("UnlinkLogActor")
 
   @@index([partId])
   @@index([status])
@@ -183,6 +185,20 @@ model AuthAccount {
   @@unique([memberId, provider])
   @@index([memberId])
   @@map("auth_account")
+}
+
+/// 운영진이 단원의 로그인 수단을 해제한 이력(계정 정지, 분실 대응). 해제한 계정의 식별자는 남기지 않는다.
+model AuthAccountUnlinkLog {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  memberId  String       @map("member_id") @db.Uuid
+  member    Member       @relation("UnlinkLogMember", fields: [memberId], references: [id])
+  actorId   String       @map("actor_id") @db.Uuid
+  actor     Member       @relation("UnlinkLogActor", fields: [actorId], references: [id])
+  provider  AuthProvider
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([memberId, createdAt])
+  @@map("auth_account_unlink_log")
 }
 
 /// 로그인 유지용 리프레시 토큰. 원문은 저장하지 않고 SHA-256 해시만 저장한다.

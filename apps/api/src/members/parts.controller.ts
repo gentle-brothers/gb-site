@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -61,5 +62,12 @@ export class PartsController {
     @Body({ schema: updatePartSchema }) body: UpdatePartRequest,
   ) {
     return this.parts.update(id, body);
+  }
+
+  @Delete(':id')
+  @Roles(Role.STAFF)
+  @HttpCode(204)
+  async remove(@Param('id', ParseUUIDPipe) id: string) {
+    await this.parts.remove(id);
   }
 }

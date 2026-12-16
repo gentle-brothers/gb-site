@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import {
   useCreatePart,
+  useDeletePart,
   useParts,
   useReorderParts,
   useUpdatePart,
@@ -35,6 +36,9 @@ const messageOf = (error: unknown) => {
     if (error.code === ApiErrorCode.PART_NAME_TAKEN) {
       return '이미 있는 파트 이름이에요.'
     }
+    if (error.code === ApiErrorCode.PART_IN_USE) {
+      return '이 파트에 속한 단원이 있어 삭제할 수 없어요. 탈단 단원도 포함해서 세요. 단원을 다른 파트로 옮기거나, 쓰지 않으면 비공개로 바꿔 주세요.'
+    }
     if (error.code === ApiErrorCode.PART_ORDER_MISMATCH) {
       return '파트 목록이 바뀌었어요. 최신 목록으로 새로 불러왔어요.'
     }
@@ -45,7 +49,7 @@ const messageOf = (error: unknown) => {
 
 type DialogState = { part: PartSummary | null } | null
 
-/** 파트 관리 (ST-10). 파트는 삭제하지 않고 비공개로 바꾼다. */
+/** 파트 관리 (ST-10). 단원이 없는 파트만 삭제할 수 있고, 쓰지 않으면 비공개로 바꾼다. */
 export function PartsPage() {
   const { data: parts, isPending, isError, refetch } = useParts()
   const update = useUpdatePart()
@@ -73,7 +77,7 @@ export function PartsPage() {
     <div className="mx-auto max-w-4xl">
       <PageHeader
         title="파트 관리"
-        description="공개한 파트만 가입 신청의 선택창에 나와요. 파트는 삭제하지 않고 비공개로 바꿔요."
+        description="공개한 파트만 가입 신청의 선택창에 나와요. 단원이 없는 파트만 삭제할 수 있고, 쓰지 않으면 비공개로 바꿔요."
         action={
           <Button
             variant="outline"
@@ -336,11 +340,24 @@ function PartDialog({
 }) {
   const create = useCreatePart()
   const update = useUpdatePart()
+  const remove = useDeletePart()
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [name, setName] = useState(part?.name ?? '')
   const [isActive, setIsActive] = useState(part?.isActive ?? true)
   const [section, setSection] = useState<PartSection | null>(part?.section ?? null)
   const [error, setError] = useState<string | null>(null)
-  const pending = create.isPending || update.isPending
+  const pending = create.isPending || update.isPending || remove.isPending
+
+  const confirmDelete = () => {
+    if (!part) return
+    remove.mutate(part.id, {
+      onSuccess: onClose,
+      onError: (e) => {
+        setConfirmingDelete(false)
+        setError(messageOf(e))
+      },
+    })
+  }
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -425,20 +442,40 @@ function PartDialog({
               {error}
             </p>
           )}
-          {part && (
-            <p className="text-caption text-muted-foreground">
-              파트는 삭제할 수 없어요. 쓰지 않으면 비공개로 바꿔 주세요.
-            </p>
+          {part && !confirmingDelete && (
+            <div className="flex flex-col items-start gap-2 border-t border-border pt-4">
+              <p className="text-caption text-muted-foreground">
+                단원이 한 명도 없는 파트만 삭제할 수 있어요. 쓰지 않으면 비공개로 바꿔 주세요.
+              </p>
+              <Button type="button" variant="destructive" size="sm" onClick={() => setConfirmingDelete(true)}>
+                파트 삭제하기
+              </Button>
+            </div>
           )}
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              취소
-            </Button>
-            <Button type="submit" disabled={pending}>
-              {part ? '저장하기' : '추가하기'}
-            </Button>
-          </DialogFooter>
+          {part && confirmingDelete ? (
+            <div role="alertdialog" aria-label="파트 삭제 확인" className="flex flex-col gap-3 border border-destructive p-3">
+              <p className="text-label">{part.name} 파트를 삭제할까요?</p>
+              <p className="text-caption text-muted-foreground">삭제하면 되돌릴 수 없어요.</p>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setConfirmingDelete(false)}>
+                  취소하기
+                </Button>
+                <Button type="button" variant="destructive" disabled={pending} onClick={confirmDelete}>
+                  삭제하기
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={onClose}>
+                취소
+              </Button>
+              <Button type="submit" disabled={pending}>
+                {part ? '저장하기' : '추가하기'}
+              </Button>
+            </DialogFooter>
+          )}
         </form>
       </DialogContent>
     </Dialog>

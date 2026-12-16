@@ -37,25 +37,25 @@ export function isRealDate(value: string): boolean {
 
 const currentYear = () => Number(todayKst().slice(0, 4));
 
-const nameSchema = z
+export const nameSchema = z
   .string()
   .trim()
   .min(1, { error: '이름을 입력해 주세요' })
   .max(NAME_MAX_LENGTH, { error: `이름은 ${NAME_MAX_LENGTH}자까지 입력할 수 있어요` });
 
-const joinedYearSchema = z
+export const joinedYearSchema = z
   .number({ error: '입단년월을 골라 주세요' })
   .int({ error: '입단년월을 골라 주세요' })
   .min(MIN_RECORD_YEAR, { error: `${MIN_RECORD_YEAR}년 이후로 입력해 주세요` });
 
-const joinedMonthSchema = z
+export const joinedMonthSchema = z
   .number({ error: '입단년월을 골라 주세요' })
   .int({ error: '입단년월을 골라 주세요' })
   .min(1, { error: '월은 1~12로 입력해 주세요' })
   .max(12, { error: '월은 1~12로 입력해 주세요' });
 
 /** 입단년월이 이번 달 이후(미래)인지 */
-const isFutureMonth = (year: number, month: number) => {
+export const isFutureMonth = (year: number, month: number) => {
   const today = todayKst();
   return year * 12 + month > Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7));
 };
@@ -92,7 +92,7 @@ export const legacyDateSchema = z
     error: `${MIN_RECORD_YEAR}년 이후 날짜만 입력할 수 있어요`,
   });
 
-const legacyDatesSchema = z
+export const legacyDatesSchema = z
   .array(legacyDateSchema)
   .max(MAX_LEGACY_DATES, { error: `출석 날짜는 ${MAX_LEGACY_DATES}개까지 입력할 수 있어요` })
   .transform((dates) => [...new Set(dates)].sort());

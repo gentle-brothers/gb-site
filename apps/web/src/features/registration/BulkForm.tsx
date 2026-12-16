@@ -19,6 +19,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
+import { FormCard } from './FormCard'
 import { useBulkRegister } from './hooks'
 import { downloadCsv, readCsvFile } from './readFile'
 
@@ -122,11 +123,8 @@ export function BulkForm() {
   const shown = done ?? (rows.length > 0 && !tooMany ? preview : null)
 
   return (
-    <div className="flex flex-col gap-6 px-5 pb-10">
-      <section aria-label="붙여넣기 또는 파일" className="flex flex-col gap-3">
-        <h2 className="text-caption font-semibold text-muted-foreground">
-          1. 붙여넣기 또는 파일
-        </h2>
+    <div className="flex flex-col gap-4 px-5 pb-10">
+      <FormCard title="붙여넣기 또는 파일">
         <Textarea
           aria-label="붙여넣기"
           className="hidden whitespace-pre font-mono md:block"
@@ -180,15 +178,12 @@ export function BulkForm() {
             {rows.length}행을 읽었어요. 한 번에 {BULK_MAX_ROWS}행까지 등록할 수 있으니 나눠서 올려 주세요.
           </p>
         )}
-      </section>
+      </FormCard>
 
       {error && <p role="alert" className="text-label text-destructive">{error}</p>}
 
       {shown && (
-        <section aria-label="미리보기" className="flex flex-col gap-4">
-          <h2 className="text-caption font-semibold text-muted-foreground">
-            {done ? '등록 결과' : '2. 미리보기'}
-          </h2>
+        <FormCard title={done ? '등록 결과' : '미리보기'}>
           {done && (
             <p role="status" className="text-label text-highlight-text">
               {done.summary.ok}명을 등록했어요.
@@ -264,7 +259,6 @@ export function BulkForm() {
             {!done && (
               <Button
                 type="button"
-                size="lg"
                 className="md:min-w-48"
                 disabled={bulk.isPending || shown.summary.ok === 0}
                 onClick={submit}
@@ -273,7 +267,7 @@ export function BulkForm() {
               </Button>
             )}
           </div>
-        </section>
+        </FormCard>
       )}
     </div>
   )
