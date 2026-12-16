@@ -156,6 +156,15 @@ erDiagram
 - 임시 출석은 status=PENDING, 점수 없음. 승인되면 입장 시각 기준으로 다시 계산한다.
 - 운영진이 출석 상태를 수정하면 재계산하고 `AttendanceLog`를 남긴다.
 
+### 6.0.3 일정 (ST-04)
+
+- `GET /events/form-options`(할 수 있는 일, 장소, 파트, 묶음), `GET /events/upcoming`(고칠 수 있는 일정 중 끝나지 않은 것, 시작이 가까운 순. #39 전까지의 임시 목록), `GET /events/:id`, `POST /events`, `PUT /events/:id`, `POST /events/:id/cancel`.
+- 직책에 따라 권한이 달라 `@Roles`를 쓰지 않고 `events/event-access.ts`에서 검사한다. 거절은 403 `EVENT_FORBIDDEN`, 취소한 일정 수정은 409 `EVENT_CANCELED`. 신입은 가드에서 막힌다.
+- 시각은 시간대를 붙인 ISO 문자열로 받아 UTC로 저장한다. 화면은 Asia/Seoul로 입력하고 표시한다.
+- 만들 때 현재 출석 규칙을 `policyId`로 연결하고 수정해도 바꾸지 않는다.
+- 장소는 사용 중이어야 하고 대상 파트는 공개 중이어야 한다. 이미 쓰던 장소와 파트는 수정할 때 그대로 둘 수 있다.
+- 알림 작업(`NotificationJob`)은 M3에서 붙인다. 투표(#40)와 입장(#42)은 `canceledAt`이 있는 일정을 거절해야 한다.
+
 ### 6.0.2 파트 묶음 (ST-09)
 
 - `GET /part-groups`: `{ defaults, custom }`. `defaults`는 공개 파트를 `Part.section`별로 묶어 조회할 때 만든다(비어 있는 악기군과 악기군 없는 파트는 제외). `custom`은 운영진이 만든 묶음이며 비공개 파트도 `isActive=false`로 함께 준다.

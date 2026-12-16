@@ -1,0 +1,73 @@
+import { z } from 'zod';
+import type { EventTargetScope, EventType } from './index.js';
+import type { PartSection } from './parts.js';
+import type { PartGroupOption } from './part-groups.js';
+import type { VenueOption } from './venues.js';
+
+export const EVENT_TITLE_MAX_LENGTH = 50;
+export const EVENT_MEMO_MAX_LENGTH = 500;
+
+const dateTime = (message: string) => z.iso.datetime({ offset: true, error: message });
+
+/**
+ * 일정 입력 (ST-04). 만들기와 수정이 같은 모양이다(수정은 전체를 다시 보낸다).
+ * 시각은 시간대를 붙인 ISO 문자열로 주고받는다. 화면은 Asia/Seoul(+09:00)로 입력한다.
+ */
+export const eventInputSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(1, { error: '제목을 입력해 주세요' })
+      .max(EVENT_TITLE_MAX_LENGTH, { error: `제목은 ${EVENT_TITLE_MAX_LENGTH}자까지 입력할 수 있어요` }),
+    type: z.enum(['REHEARSAL', 'CONCERT', 'MT', 'ETC'], { error: '종류를 골라 주세요' }),
+    startsAt: dateTime('날짜와 시작 시각을 입력해 주세요'),
+    endsAt: dateTime('종료 시각을 입력해 주세요'),
+    venueId: z.uuid({ error: '장소를 골라 주세요' }),
+    targetScope: z.enum(['ALL', 'PARTS']),
+    /** 파트 일정의 대상 파트. 묶음은 화면에서 파트로 펼쳐 보낸다. */
+    partIds: z
+      .array(z.uuid())
+      .default([])
+      .refine((ids) => new Set(ids).size === ids.length, { error: '같은 파트를 두 번 고를 수 없어요' }),
+    memo: z
+      .string()
+      .trim()
+      .max(EVENT_MEMO_MAX_LENGTH, { error: `메모는 ${EVENT_MEMO_MAX_LENGTH}자까지 입력할 수 있어요` })
+      .default(''),
+  })
+  .refine((v) => Date.parse(v.endsAt) > Date.parse(v.startsAt), {
+    error: '종료 시각은 시작 시각보다 늦어야 해요',
+    path: ['endsAt'],
+  })
+  .refine((v) => v.targetScope === 'ALL' || v.partIds.length > 0, {
+    error: '대상 파트를 하나 이상 골라 주세요',
+    path: ['partIds'],
+  });
+export type EventInput = z.infer<typeof eventInputSchema>;
+
+export interface EventDto {
+  id: string;
+  title: string;
+  type: EventType;
+  targetScope: EventTargetScope;
+  startsAt: string;
+  endsAt: string;
+  venue: { id: string; name: string };
+  parts: { id: string; name: string }[];
+  memo: string;
+  canceledAt: string | null;
+}
+
+/** 일정 화면에서 쓸 선택지와 내가 할 수 있는 일 */
+export interface EventFormOptions {
+  /** 전체 대상 일정을 만들 수 있다(운영진, 관리자) */
+  canCreateAll: boolean;
+  /** 파트 일정을 만들 수 있다(파트장, 악장, 수석, 부수석, 관리자) */
+  canCreateParts: boolean;
+  /** 파트 일정에 반드시 들어가야 하는 내 파트. 관리자는 제한이 없어 null */
+  requiredPart: { id: string; name: string } | null;
+  venues: VenueOption[];
+  parts: { id: string; name: string; section: PartSection | null; isActive: boolean }[];
+  groups: PartGroupOption[];
+}

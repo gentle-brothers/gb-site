@@ -6,6 +6,8 @@ import { PlaceholderPage } from '@/pages/PlaceholderPage'
 import { ApprovalsPage } from '@/pages/staff/ApprovalsPage'
 import { VenuesPage } from '@/pages/staff/VenuesPage'
 import { PartGroupsPage } from '@/pages/staff/PartGroupsPage'
+import { EventFormPage } from '@/pages/EventFormPage'
+import { SchedulePage } from '@/pages/SchedulePage'
 import { RulesPage } from '@/pages/staff/RulesPage'
 import { MembersPage } from '@/pages/staff/MembersPage'
 import { MemberNewPage } from '@/pages/staff/MemberNewPage'
@@ -30,7 +32,9 @@ export const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { path: '/', element: <HomePage /> },
-          { path: '/schedule', element: <PlaceholderPage title="일정" /> },
+          { path: '/schedule', element: <SchedulePage /> },
+          { path: '/schedule/new', element: <EventFormPage /> },
+          { path: '/schedule/:id', element: <EventFormPage /> },
           { path: '/attendance', element: <PlaceholderPage title="출석" /> },
           { path: '/scores', element: <PlaceholderPage title="악보" /> },
           { path: '/me', element: <MePage /> },

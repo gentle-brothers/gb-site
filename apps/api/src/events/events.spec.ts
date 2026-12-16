@@ -1,0 +1,203 @@
+import { eventInputSchema, type EventInput } from '@gentle-brothers/shared';
+import type { AuthUser } from '../common/current-user.decorator.js';
+import { canCreate, canManage, canSave, leadingPartId } from './event-access.js';
+import { EventsService } from './events.service.js';
+
+const U = (n: number) => `0198f3a2-7b1c-7000-8000-0000000000${String(n).padStart(2, '0')}`;
+const FLUTE = U(1);
+const CELLO = U(2);
+const VENUE = U(9);
+
+const user = (over: Partial<AuthUser> = {}): AuthUser => ({
+  id: U(50), role: 'MEMBER', status: 'ACTIVE', memberType: 'REGULAR', partId: FLUTE,
+  isPartLeader: false, position: 'TUTTI', ...over,
+});
+const staff = user({ role: 'STAFF', partId: null });
+const admin = user({ role: 'ADMIN', partId: null });
+const principal = user({ position: 'PRINCIPAL' });
+const all = { targetScope: 'ALL' as const, partIds: [] };
+const parts = (...partIds: string[]) => ({ targetScope: 'PARTS' as const, partIds });
+
+const input = (over: Partial<EventInput> = {}): EventInput => ({
+  title: '연습', type: 'REHEARSAL', startsAt: '2026-12-19T14:00:00+09:00', endsAt: '2026-12-19T18:00:00+09:00',
+  venueId: VENUE, targetScope: 'ALL', partIds: [], memo: '', ...over,
+});
+
+describe('일정 입력 검증', () => {
+  const ok = (over: object) => eventInputSchema.safeParse({ ...input(), ...over }).success;
+
+  it('종료가 시작보다 빠르거나 같으면 거절한다', () => {
+    expect(ok({ endsAt: '2026-12-19T13:00:00+09:00' })).toBe(false);
+    expect(ok({ endsAt: '2026-12-19T14:00:00+09:00' })).toBe(false);
+    expect(ok({})).toBe(true);
+  });
+
+  it('시간대가 없는 시각은 거절한다', () => {
+    expect(ok({ startsAt: '2026-12-19T14:00:00' })).toBe(false);
+  });
+
+  it('파트 일정은 파트가 하나 이상 있어야 한다', () => {
+    expect(ok({ targetScope: 'PARTS' })).toBe(false);
+    expect(ok({ targetScope: 'PARTS', partIds: [FLUTE] })).toBe(true);
+    expect(ok({ targetScope: 'PARTS', partIds: [FLUTE, FLUTE] })).toBe(false);
+  });
+
+  it('제목, 종류, 장소는 필수', () => {
+    expect(ok({ title: ' ' })).toBe(false);
+    expect(ok({ type: 'PARTY' })).toBe(false);
+    expect(ok({ venueId: '' })).toBe(false);
+  });
+});
+
+describe('일정 권한', () => {
+  it('파트 담당: 파트장, 악장, 수석, 부수석 (정단원, 활동 중, 파트 있음)', () => {
+    for (const position of ['CONCERTMASTER', 'PRINCIPAL', 'ASSISTANT_PRINCIPAL'] as const) {
+      expect(leadingPartId(user({ position }))).toBe(FLUTE);
+    }
+    expect(leadingPartId(user({ isPartLeader: true }))).toBe(FLUTE);
+    expect(leadingPartId(user())).toBeNull();
+    expect(leadingPartId(user({ position: 'PRINCIPAL', status: 'ON_LEAVE' }))).toBeNull();
+    expect(leadingPartId(user({ position: 'PRINCIPAL', memberType: 'NEW' }))).toBeNull();
+    expect(leadingPartId(user({ position: 'PRINCIPAL', partId: null }))).toBeNull();
+  });
+
+  it('전체 일정은 운영진과 관리자만 만든다', () => {
+    expect(canCreate(staff, all)).toBe(true);
+    expect(canCreate(admin, all)).toBe(true);
+    expect(canCreate(principal, all)).toBe(false);
+  });
+
+  it('파트 일정은 내 파트가 하나라도 들어가면 만든다. 운영진은 못 만들고 관리자는 만든다', () => {
+    expect(canCreate(principal, parts(FLUTE, CELLO))).toBe(true);
+    expect(canCreate(principal, parts(CELLO))).toBe(false);
+    expect(canCreate(staff, parts(FLUTE))).toBe(false);
+    expect(canCreate(admin, parts(CELLO))).toBe(true);
+    expect(canCreate(user(), parts(FLUTE))).toBe(false);
+    // 운영진이면서 수석이면 만들 수 있다.
+    expect(canCreate(user({ role: 'STAFF', position: 'PRINCIPAL' }), parts(FLUTE))).toBe(true);
+  });
+
+  it('수정, 취소는 운영진 전부, 파트 담당은 자기 파트가 든 파트 일정', () => {
+    expect(canManage(staff, all)).toBe(true);
+    expect(canManage(staff, parts(CELLO))).toBe(true);
+    expect(canManage(principal, parts(FLUTE, CELLO))).toBe(true);
+    expect(canManage(principal, parts(CELLO))).toBe(false);
+    expect(canManage(principal, all)).toBe(false);
+  });
+
+  it('저장할 대상: 담당은 자기 파트를 빼거나 전체로 바꿀 수 없고, 운영진은 전체 일정을 파트 일정으로 바꿀 수 없다', () => {
+    expect(canSave(principal, parts(FLUTE), parts(CELLO))).toBe(false);
+    expect(canSave(principal, parts(FLUTE), all)).toBe(false);
+    expect(canSave(principal, parts(FLUTE), parts(FLUTE, CELLO))).toBe(true);
+    expect(canSave(staff, parts(FLUTE), parts(CELLO))).toBe(true);
+    expect(canSave(staff, all, parts(CELLO))).toBe(false);
+  });
+});
+
+describe('EventsService', () => {
+  const event = { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() };
+  const venue = { findUnique: vi.fn() };
+  const part = { count: vi.fn(), findMany: vi.fn() };
+  const policy = { findCurrentRow: vi.fn() };
+  const venues = { options: vi.fn() };
+  const groups = { options: vi.fn() };
+  const service = new EventsService(
+    { event, venue, part } as never, policy as never, venues as never, groups as never,
+  );
+
+  const row = (over: Record<string, unknown> = {}) => ({
+    id: 'e1', title: '연습', type: 'REHEARSAL', targetScope: 'ALL',
+    startsAt: new Date('2026-12-19T05:00:00Z'), endsAt: new Date('2026-12-19T09:00:00Z'),
+    venueId: VENUE, venue: { id: VENUE, name: '합주실' }, memo: null, canceledAt: null, targetParts: [], ...over,
+  });
+  const partRow = (...ids: string[]) =>
+    row({ targetScope: 'PARTS', targetParts: ids.map((id, i) => ({ partId: id, part: { id, name: id, sortOrder: i } })) });
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    venue.findUnique.mockResolvedValue({ isActive: true });
+    part.count.mockImplementation(({ where }: { where: { id: { in: string[] } } }) => Promise.resolve(where.id.in.length));
+    policy.findCurrentRow.mockResolvedValue({ id: 'policy-now' });
+  });
+
+  it('만들 때 현재 규칙을 연결하고 UTC로 저장하며 파트를 펼쳐 저장한다', async () => {
+    event.create.mockResolvedValue(partRow(FLUTE, CELLO));
+    await service.create(principal, input({ targetScope: 'PARTS', partIds: [FLUTE, CELLO] }));
+    const data = event.create.mock.calls[0]![0].data;
+    expect(data.policyId).toBe('policy-now');
+    expect(data.startsAt.toISOString()).toBe('2026-12-19T05:00:00.000Z');
+    expect(data.targetParts).toEqual({ create: [{ partId: FLUTE }, { partId: CELLO }] });
+    expect(data.createdById).toBe(principal.id);
+  });
+
+  it('전체 일정은 보낸 partIds를 무시한다', async () => {
+    event.create.mockResolvedValue(row());
+    await service.create(staff, input({ partIds: [FLUTE] }));
+    expect(event.create.mock.calls[0]![0].data.targetParts).toEqual({ create: [] });
+  });
+
+  it('권한이 없으면 403 EVENT_FORBIDDEN이고 저장하지 않는다', async () => {
+    const error = await service.create(staff, input({ targetScope: 'PARTS', partIds: [FLUTE] })).catch((e) => e);
+    expect(error.getResponse()).toMatchObject({ code: 'EVENT_FORBIDDEN' });
+    expect(event.create).not.toHaveBeenCalled();
+  });
+
+  it('비활성 장소, 비공개 파트는 400', async () => {
+    venue.findUnique.mockResolvedValue({ isActive: false });
+    await expect(service.create(staff, input())).rejects.toMatchObject({ status: 400 });
+    venue.findUnique.mockResolvedValue({ isActive: true });
+    part.count.mockResolvedValue(0);
+    await expect(service.create(principal, input({ targetScope: 'PARTS', partIds: [FLUTE] }))).rejects.toMatchObject({ status: 400 });
+    expect(event.create).not.toHaveBeenCalled();
+  });
+
+  it('수정은 규칙을 바꾸지 않고, 그대로 둔 장소와 파트는 다시 검사하지 않는다', async () => {
+    event.findUnique.mockResolvedValue(partRow(FLUTE));
+    event.update.mockResolvedValue(partRow(FLUTE, CELLO));
+    venue.findUnique.mockResolvedValue({ isActive: false });
+    await service.update(principal, 'e1', input({ targetScope: 'PARTS', partIds: [FLUTE, CELLO] }));
+    expect(venue.findUnique).not.toHaveBeenCalled();
+    expect(part.count.mock.calls[0]![0].where.id.in).toEqual([CELLO]);
+    expect(event.update.mock.calls[0]![0].data).not.toHaveProperty('policyId');
+    expect(policy.findCurrentRow).not.toHaveBeenCalled();
+  });
+
+  it('취소한 일정은 409 EVENT_CANCELED, 다시 취소해도 처음 시각을 유지한다', async () => {
+    event.findUnique.mockResolvedValue(row({ canceledAt: new Date('2026-12-16T00:00:00Z') }));
+    const error = await service.update(staff, 'e1', input()).catch((e) => e);
+    expect(error.getResponse()).toMatchObject({ code: 'EVENT_CANCELED' });
+    const dto = await service.cancel(staff, 'e1');
+    expect(dto.canceledAt).toBe('2026-12-16T00:00:00.000Z');
+    expect(event.update).not.toHaveBeenCalled();
+  });
+
+  it('취소는 지우지 않고 canceledAt을 채우며 담당이 아니면 403', async () => {
+    event.findUnique.mockResolvedValue(row());
+    await expect(service.cancel(principal, 'e1')).rejects.toMatchObject({ status: 403 });
+    event.update.mockResolvedValue(row({ canceledAt: new Date() }));
+    await service.cancel(staff, 'e1');
+    expect(event.update.mock.calls[0]![0].data.canceledAt).toBeInstanceOf(Date);
+  });
+
+  it('임시 목록: 끝나지 않은 일정을 시작이 가까운 순, 담당은 자기 파트 일정만, 일반 단원은 빈 목록', async () => {
+    event.findMany.mockResolvedValue([row()]);
+    await service.upcoming(staff);
+    expect(event.findMany.mock.calls[0]![0].orderBy[0]).toEqual({ startsAt: 'asc' });
+    expect(event.findMany.mock.calls[0]![0].where.targetScope).toBeUndefined();
+    await service.upcoming(principal);
+    expect(event.findMany.mock.calls[1]![0].where).toMatchObject({ targetScope: 'PARTS', targetParts: { some: { partId: FLUTE } } });
+    await expect(service.upcoming(user())).resolves.toEqual([]);
+    expect(event.findMany).toHaveBeenCalledTimes(2);
+  });
+
+  it('선택지: 권한이 없으면 비어 있고, 담당에게는 내 파트를 알려 준다', async () => {
+    await expect(service.formOptions(user())).resolves.toMatchObject({ canCreateAll: false, canCreateParts: false, venues: [] });
+    expect(venues.options).not.toHaveBeenCalled();
+    venues.options.mockResolvedValue([]);
+    groups.options.mockResolvedValue([]);
+    part.findMany.mockResolvedValue([{ id: FLUTE, name: '플루트', section: 'WOODWIND', isActive: true }]);
+    await expect(service.formOptions(principal)).resolves.toMatchObject({
+      canCreateAll: false, canCreateParts: true, requiredPart: { id: FLUTE, name: '플루트' },
+    });
+  });
+});

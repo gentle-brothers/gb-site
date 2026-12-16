@@ -89,3 +89,4 @@ export * from './members.js';
 export * from './attendance-policy.js';
 export * from './venues.js';
 export * from './part-groups.js';
+export * from './events.js';

@@ -35,6 +35,6 @@ import { SignupService } from './signup.service.js';
     MemberActivityService,
     PhoneCipher,
   ],
-  exports: [MembersService],
+  exports: [MembersService, PartGroupsService],
 })
 export class MembersModule {}

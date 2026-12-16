@@ -20,6 +20,10 @@ export const ApiErrorCode = {
   PART_GROUP_NAME_TAKEN: 'PART_GROUP_NAME_TAKEN',
   /** 순서 변경 요청이 현재 묶음 목록과 맞지 않는다. */
   PART_GROUP_ORDER_MISMATCH: 'PART_GROUP_ORDER_MISMATCH',
+  /** 이 일정을 만들거나 고칠 권한이 없다. */
+  EVENT_FORBIDDEN: 'EVENT_FORBIDDEN',
+  /** 취소한 일정은 고칠 수 없다. */
+  EVENT_CANCELED: 'EVENT_CANCELED',
   /** 가입 신청은 승인 대기(PENDING) 단원만 낼 수 있다. */
   SIGNUP_NOT_PENDING: 'SIGNUP_NOT_PENDING',
   /** 고른 파트가 없거나 공개되지 않은 파트다. */
