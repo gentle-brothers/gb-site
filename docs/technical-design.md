@@ -48,6 +48,7 @@ erDiagram
   Member ||--o{ Vote : casts
   Member ||--o{ Attendance : has
   Venue ||--o{ Event : hosts
+  Member ||--o{ Event : creates
   PartGroup }o--o{ Part : contains
   Event ||--o{ EventTargetPart : targets
   Part ||--o{ EventTargetPart : targeted_by
@@ -62,18 +63,18 @@ erDiagram
 | 모델 | 주요 필드 | 비고 |
 | --- | --- | --- |
 | Part | name, sortOrder, isActive | 시드로 생성하고 운영진이 파트 관리(ST-10)에서 추가, 수정, 공개/비공개. 비공개(isActive=false) 파트는 가입 신청 선택지에 나오지 않는다. 소속 단원이 탈단, 승인 대기까지 한 명도 없을 때만 `DELETE /parts/:id`로 삭제하고, 있으면 409 `PART_IN_USE`(`details.memberCount`) |
-| PartGroup | name, sortOrder, parts(다대다) | 현악, 목관, 금관, 타악. 운영진이 관리 |
+| PartGroup | name, sortOrder, parts(다대다, 연결 테이블 `part_group_part`) | 운영진이 만드는 사용자 정의 묶음만 저장한다. 기본 묶음(현악, 목관, 금관, 퍼커션·피아노, 지휘)은 `Part.section`으로 보여 주므로 시드하지 않는다 |
 | Member | name, partId, joinedYear, memberType, position, isPartLeader, role, status, kakaoTalkId, phoneEncrypted, promotionSuggestedAt, promotionDeferredAt, appliedAt, privacyConsentedAt, mergedIntoId, rejectReason, rejectedAt | status: PENDING, ACTIVE, ON_LEAVE, LEFT. 삭제하지 않음. joinedYear는 입단년도(기수 필드는 쓰지 않음). mergedIntoId는 병합으로 LEFT가 된 신청용 단원이 가리키는 기존 단원 |
 | LegacyAttendance | memberId, date, createdBy | 앱 도입 전 과거 출석 날짜. (memberId, date) 유니크. 점수 없음, 통계 제외. 신입의 정단원 조건 횟수에는 더한다 |
 | LegacyYearScore | memberId, year, score | 앱 도입 전 연도별 점수(선택 입력, 참고용). (memberId, year) 유니크, Decimal(4,1). 통계와 순위 계산에는 쓰지 않는다 |
 | MemberApprovalLog | memberId, action(APPROVE, MERGE, REJECT, UNDO), actorId, mergedIntoId, replacedAuthAccount, reason, createdAt | 가입 처리와 되돌림 이력. 되돌릴 때 필요한 값(옮긴 로그인 수단, 교체된 연결)을 함께 둔다 |
 | AuthAccount | provider, providerUserId, memberId | (provider, providerUserId) 유니크 |
-| Venue | name, address, lat, lng, radiusM (기본 500) | |
-| AttendancePolicy | lateAfterMin, earlyLeaveBeforeMin(기본 10), promotionAttendCount(기본 3), scorePresent(1.0), scoreLate(0.5), scoreEarlyLeave(0.5), scoreLateAndEarly(0.5), effectiveFrom | 점수는 Decimal(3,1) |
-| Event | title, type(REHEARSAL, CONCERT, MT, ETC), targetScope(ALL, PARTS), startsAt, endsAt, venueId, policyId, canceledAt | |
+| Venue | name, address, lat, lng, radiusM (기본 500), isActive | 일정에 쓰인 장소는 삭제하지 않고 isActive=false로 숨긴다. lat, lng는 반경 판정용이라 Float |
+| AttendancePolicy | lateAfterMin(기본 10), earlyLeaveBeforeMin(기본 10), promotionAttendCount(기본 3), scorePresent(1.0), scoreLate(0.5), scoreEarlyLeave(0.5), scoreLateAndEarly(0.5), effectiveFrom | 점수는 Decimal(3,1). 시드로 기본 규칙 1건을 만든다(이미 있으면 건드리지 않음). 일정은 만들 때 적용된 규칙(policyId)을 가리킨다 |
+| Event | title, type(REHEARSAL, CONCERT, MT, ETC), targetScope(ALL, PARTS), startsAt, endsAt, venueId, policyId, memo, canceledAt, createdById | 취소해도 지우지 않고 canceledAt을 채운다. 장소는 필수(모든 일정이 위치 기반 출석을 쓴다) |
 | EventTargetPart | eventId, partId | targetScope=PARTS일 때 대상 파트. 파트 묶음을 고르면 저장할 때 개별 파트로 펼친다 |
 | Vote | eventId, memberId, response, respondedAt | (eventId, memberId) 유니크 |
-| Attendance | eventId, memberId, checkInAt, checkOutAt, checkInDistanceM, checkOutDistanceM, status, score | (eventId, memberId) 유니크 |
+| Attendance | eventId, memberId, checkInAt, checkOutAt, checkInDistanceM, checkOutDistanceM, status, score, createdAt | (eventId, memberId) 유니크. 점수는 결석, 대기, 반려이면 비어 있다 |
 | AttendanceRequest | attendanceId, reason, memo, decidedBy, decidedAt, decision | |
 | AttendanceLog | attendanceId, changedBy, fromStatus, toStatus, reason, createdAt | 모든 수정 기록 |
 | PushSubscription | memberId, endpoint, keys, userAgent | |
@@ -133,7 +134,7 @@ erDiagram
 - 병합하면 신청자의 리프레시 토큰을 모두 폐기한다(다시 로그인하면 기존 단원으로 들어간다). 병합을 되돌리면 기존 단원의 리프레시 토큰도 폐기한다(잘못 병합한 경우 남의 계정 세션이 남지 않도록).
 - 연락처는 기존 단원에게 없을 때만 신청서 값으로 채우고, 채웠는지는 `movedAuthAccount`에 남겨 되돌릴 때 비운다. 기존 값을 신청서 값으로 덮어쓰는 선택은 두지 않았다(단원 상세에서 고친다).
 - 처리 완료 목록은 단원별 가장 최근 이력이 승인, 병합, 반려이고 지금 상태와 맞는 건이다. 가장 최근 이력이 UNDO면 되돌릴 것이 없다.
-- 되돌리기 가능 여부(`APPROVAL_NOT_REVERTIBLE`)는 `MemberActivityService.hasRecordsSince`가 판단한다. 출석, 투표 모델이 생기기 전에는 항상 false이므로, 그 모델을 추가하는 작업에서 반드시 이 함수를 채운다.
+- 되돌리기 가능 여부(`APPROVAL_NOT_REVERTIBLE`)는 `MemberActivityService.hasRecordsSince`가 판단한다. 승인 시각 이후의 투표(`respondedAt`)나 출석(`createdAt`, 결석 행 제외)이 있으면 true다.
 - 반려: 상태는 PENDING으로 두고 반려 사유와 시각을 기록한다. 신청자가 내용을 고쳐 다시 신청하면 사유를 지우고 대기로 돌아간다.
 
 ## 6. 출석 판정
@@ -169,6 +170,7 @@ isTarget(event, member) =
 
 ### 6.2 정단원 전환 제안
 
+- 횟수는 `MemberActivityService.countPromotionAttendance`가 센다: 취소되지 않은 연습 일정의 출석, 지각, 조퇴(`PENDING`, `REJECTED`, 결석 제외) + 과거 출석(`LegacyAttendance`).
 - 출석이 확정될 때(입장 처리, 임시 출석 승인, 운영진 수정) 신입이면 연습(REHEARSAL) 일정의 출석·지각·조퇴 횟수를 센다.
 - `promotionAttendCount` 이상이고 `promotionSuggestedAt`이 비어 있으면 값을 기록하고 운영진 전원에게 알림 작업을 만든다. 한 번만 제안한다.
 - 운영진이 승인하면 memberType=REGULAR, 보류하면 `promotionDeferredAt`을 기록하고 ST-08 목록에 남긴다.
