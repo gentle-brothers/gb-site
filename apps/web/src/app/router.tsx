@@ -3,17 +3,26 @@ import { HomePage } from '@/pages/HomePage'
 import { LoginPage } from '@/pages/LoginPage'
 import { MePage } from '@/pages/MePage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
+import { ApprovalsPage } from '@/pages/staff/ApprovalsPage'
+import { MembersPage } from '@/pages/staff/MembersPage'
+import { MemberNewPage } from '@/pages/staff/MemberNewPage'
+import { PartsPage } from '@/pages/staff/PartsPage'
+import { StaffMenuPage } from '@/pages/staff/StaffMenuPage'
+import { PrivacyPage } from '@/pages/PrivacyPage'
 import { SignupPage } from '@/pages/SignupPage'
+import { SignupStatusPage } from '@/pages/SignupStatusPage'
 import { AppShell } from './AppShell'
 import { RequireAuth } from './RequireAuth'
 import { RequireStaff } from './RequireStaff'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  { path: '/privacy', element: <PrivacyPage /> },
   {
     element: <RequireAuth />,
     children: [
       { path: '/signup', element: <SignupPage /> },
+      { path: '/signup/status', element: <SignupStatusPage /> },
       {
         element: <AppShell />,
         children: [
@@ -25,7 +34,14 @@ export const router = createBrowserRouter([
           {
             element: <RequireStaff />,
             children: [
-              { path: '/staff', element: <PlaceholderPage title="관리" /> },
+              { path: '/staff', element: <StaffMenuPage /> },
+              { path: '/staff/approvals', element: <ApprovalsPage /> },
+              { path: '/staff/approvals/:id', element: <ApprovalsPage /> },
+              { path: '/staff/members', element: <MembersPage /> },
+              { path: '/staff/members/new', element: <MemberNewPage /> },
+              { path: '/staff/members/:id', element: <MembersPage /> },
+              { path: '/staff/parts', element: <PartsPage /> },
+              { path: '/staff/rules', element: <PlaceholderPage title="출석 규칙" /> },
             ],
           },
         ],

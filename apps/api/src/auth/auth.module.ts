@@ -9,6 +9,8 @@ import { AccountsController } from './accounts.controller.js';
 import { AuthController } from './auth.controller.js';
 import { AuthGuard } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
+import { MemberAccessGuard } from './member-access.guard.js';
+import { RolesGuard } from './roles.guard.js';
 import { GoogleService } from './google.service.js';
 import { KakaoService } from './kakao.service.js';
 import { TokenService } from './token.service.js';
@@ -32,8 +34,10 @@ import { TokenService } from './token.service.js';
     KakaoService,
     GoogleService,
     AuthCookieService,
-    // 기본은 로그인 필수. 공개 엔드포인트만 @Public()으로 연다.
+    // 가드 순서: 로그인 → 승인 상태와 신분 → 권한(@Roles). 기본은 로그인 필수이고 공개 엔드포인트만 @Public()으로 연다.
     { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: MemberAccessGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
   ],
 })
 export class AuthModule {}
