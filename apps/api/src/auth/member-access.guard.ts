@@ -58,6 +58,8 @@ export class MemberAccessGuard implements CanActivate {
       role: member.role,
       status: member.status,
       memberType: member.memberType,
+      partId: member.partId,
+      isPartLeader: member.isPartLeader,
     };
 
     if (member.status === MemberStatus.LEFT) {

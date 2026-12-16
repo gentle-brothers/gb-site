@@ -14,7 +14,14 @@ export class MembersService {
   findAccessState(id: string) {
     return this.prisma.member.findUnique({
       where: { id },
-      select: { id: true, role: true, status: true, memberType: true },
+      select: {
+        id: true,
+        role: true,
+        status: true,
+        memberType: true,
+        partId: true,
+        isPartLeader: true,
+      },
     });
   }
 

@@ -30,6 +30,8 @@ export const ApiErrorCode = {
   MEMBER_DUPLICATE: 'MEMBER_DUPLICATE',
   /** 일괄 등록이 한 번에 받을 수 있는 행 수를 넘었다. */
   BULK_TOO_MANY_ROWS: 'BULK_TOO_MANY_ROWS',
+  /** 파트장이 자기 파트가 아닌 다른 파트의 데이터에 접근했다. */
+  PART_SCOPE_FORBIDDEN: 'PART_SCOPE_FORBIDDEN',
   /** 같은 파트에 이미 파트장이 있다. details.leaderName에 이름이 있다. */
   PART_LEADER_TAKEN: 'PART_LEADER_TAKEN',
   /** 지금 상태에서는 할 수 없는 단원 상태 변경이다(승인 대기 단원 등). */
