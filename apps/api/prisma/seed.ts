@@ -40,6 +40,11 @@ async function main() {
     }
     const count = await prisma.part.count();
     console.log(`파트 시드 완료: ${count}개`);
+
+    // 기본 출석 규칙은 한 건만 둔다. 이미 있으면(운영진이 고쳤을 수 있으므로) 건드리지 않는다.
+    // 값은 스키마 기본값(지각 10분, 조퇴 종료 10분 전, 정단원 전환 3회, 점수 1.0/0.5/0.5/0.5)을 따른다.
+    if ((await prisma.attendancePolicy.count()) === 0) await prisma.attendancePolicy.create({ data: {} });
+    console.log(`기본 출석 규칙: ${await prisma.attendancePolicy.count()}건`);
   } finally {
     await prisma.$disconnect();
   }

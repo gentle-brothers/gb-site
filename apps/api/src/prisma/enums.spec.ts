@@ -9,6 +9,10 @@ describe('Prisma enum과 shared 상수 일치', () => {
     ['Role', prisma.Role, shared.Role],
     ['MemberStatus', prisma.MemberStatus, shared.MemberStatus],
     ['AuthProvider', prisma.AuthProvider, shared.AuthProvider],
+    ['EventType', prisma.EventType, shared.EventType],
+    ['EventTargetScope', prisma.EventTargetScope, shared.EventTargetScope],
+    ['VoteResponse', prisma.VoteResponse, shared.VoteResponse],
+    ['AttendanceStatus', prisma.AttendanceStatus, shared.AttendanceStatus],
   ] as const;
 
   it.each(pairs)('%s', (_name, fromPrisma, fromShared) => {

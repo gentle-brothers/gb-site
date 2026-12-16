@@ -43,6 +43,22 @@ export const AuthProvider = {
 } as const;
 export type AuthProvider = (typeof AuthProvider)[keyof typeof AuthProvider];
 
+/** 모임 종류. 신입은 연습(REHEARSAL)만 볼 수 있다. */
+export const EventType = {
+  REHEARSAL: 'REHEARSAL',
+  CONCERT: 'CONCERT',
+  MT: 'MT',
+  ETC: 'ETC',
+} as const;
+export type EventType = (typeof EventType)[keyof typeof EventType];
+
+/** 일정 대상. PARTS이면 지정한 파트의 단원만 대상이다. */
+export const EventTargetScope = {
+  ALL: 'ALL',
+  PARTS: 'PARTS',
+} as const;
+export type EventTargetScope = (typeof EventTargetScope)[keyof typeof EventTargetScope];
+
 /** 참석 투표 응답 */
 export const VoteResponse = {
   ATTEND: 'ATTEND',
