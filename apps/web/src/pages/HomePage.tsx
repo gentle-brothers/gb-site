@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ApprovalCard } from '@/features/attendance/ApprovalCard'
+import { PromotionCard } from '@/features/promotions/PromotionCard'
 import { AttendanceDock } from '@/features/attendance/AttendanceDock'
 import { showsDock } from '@/features/attendance/state'
 import { useNow } from '@/features/attendance/hooks'
@@ -44,6 +45,7 @@ export function HomePage() {
       <div className={cn('flex flex-1 flex-col', staff && 'md:grid md:grid-cols-2 md:content-start md:items-start md:gap-3 md:py-4')}>
         <div className={cn('mx-auto flex w-full max-w-xl flex-col gap-3 px-5 pt-4 pb-5', staff && 'md:order-2 md:p-0')}>
           {me?.isPartLeader && <ApprovalCard />}
+          {staff && <PromotionCard />}
           <NotificationPrompt title="알림을 켜 주세요" description="투표를 잊지 않게, 연습 시작 전에 알려 드려요." dismissible />
           {events.isPending && <p className="text-label text-muted-foreground">불러오는 중이에요</p>}
           {(events.isError || detail.isError) && (

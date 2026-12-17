@@ -30,6 +30,11 @@ export const manageGroups: ManageGroup[] = [
         description: '한 명씩, CSV로 여러 명',
       },
       {
+        label: '정단원 전환',
+        to: '/staff/promotions',
+        description: '제안 확인, 변경, 보류',
+      },
+      {
         label: '파트 관리',
         to: '/staff/parts',
         description: '파트 추가, 공개 여부, 순서',

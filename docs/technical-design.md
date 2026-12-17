@@ -232,6 +232,8 @@ isTarget(event, member) =
 - `promotionAttendCount` 이상이고 `promotionSuggestedAt`이 비어 있으면 값을 기록하고 운영진 전원에게 알림 작업을 만든다. 한 번만 제안한다.
 - 운영진이 승인하면 memberType=REGULAR, 보류하면 `promotionDeferredAt`을 기록하고 ST-08 목록에 남긴다.
 
+- 구현(`PromotionsService`): 입장, 임시 출석 승인, 운영진 수정 뒤에 `check(memberId)`를 부른다. `promotionSuggestedAt`이 비어 있을 때만 채우고 `PROMOTION_SUGGESTED`를 예약한다(운영진 전원). `GET /promotions`, `POST /promotions/:memberId/approve|defer`(운영진). 승인은 신분을 REGULAR로 바꾸고 상태 이력을 남긴다.
+
 ### 6.2 단원 등록과 과거 출석, 연도별 점수
 
 - 단원 상태를 LEFT로 바꾸면 그 단원의 리프레시 토큰을 모두 폐기하고, 인증 가드가 LEFT 단원을 거절한다. 로그인 수단 해제는 `AuthAccount` 행 삭제이며 해제 사실을 이력에 남긴다.

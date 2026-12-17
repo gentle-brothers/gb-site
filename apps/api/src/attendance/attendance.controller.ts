@@ -7,6 +7,7 @@ import {
 } from '@gentle-brothers/shared';
 import { CurrentUser, type AuthUser } from '../common/current-user.decorator.js';
 import { AllowNewMember } from '../common/member-access.decorator.js';
+import { PromotionsService } from '../members/promotions.service.js';
 import { AttendanceRequestNoticeService } from './attendance-request-notice.service.js';
 import { AttendanceService } from './attendance.service.js';
 
@@ -16,6 +17,7 @@ export class AttendanceController {
   constructor(
     private readonly attendance: AttendanceService,
     private readonly notices: AttendanceRequestNoticeService,
+    private readonly promotions: PromotionsService,
   ) {}
 
   /** 임시 출석 신청. 응답은 알림을 받을 파트장이 있는지 */
@@ -33,12 +35,14 @@ export class AttendanceController {
   @Post('check-in')
   @HttpCode(200)
   @AllowNewMember()
-  checkIn(
+  async checkIn(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body({ schema: checkLocationSchema }) body: CheckLocationInput,
   ) {
-    return this.attendance.checkIn(user, id, body);
+    const result = await this.attendance.checkIn(user, id, body);
+    await this.promotions.check(user.id);
+    return result;
   }
 
   @Post('check-out')

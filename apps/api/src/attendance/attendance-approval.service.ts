@@ -101,7 +101,7 @@ export class AttendanceApprovalService {
     return { allParts: staff, partName: part?.name ?? null, pending: pending.map(item), decided: decided.map(item) };
   }
 
-  async decide(user: AuthUser, id: string, decision: 'APPROVED' | 'REJECTED'): Promise<void> {
+  async decide(user: AuthUser, id: string, decision: 'APPROVED' | 'REJECTED'): Promise<string> {
     const row = await this.prisma.attendanceRequest.findUnique({ where: { id }, include });
     if (!row) throw new NotFoundException('신청을 찾을 수 없어요');
     const { attendance } = row;
@@ -137,5 +137,6 @@ export class AttendanceApprovalService {
         },
       });
     });
+    return attendance.member.id;
   }
 }

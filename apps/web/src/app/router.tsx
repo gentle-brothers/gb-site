@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router'
 import { AttendanceRequestsPage } from '@/pages/AttendanceRequestsPage'
+import { PromotionsPage } from '@/pages/PromotionsPage'
 import { AttendancePage } from '@/pages/AttendancePage'
 import { HomePage } from '@/pages/HomePage'
 import { LoginPage } from '@/pages/LoginPage'
@@ -57,6 +58,7 @@ export const router = createBrowserRouter([
             element: <RequireStaff />,
             children: [
               { path: '/staff', element: <StaffMenuPage /> },
+              { path: '/staff/promotions', element: <PromotionsPage /> },
               { path: '/staff/approvals', element: <ApprovalsPage /> },
               { path: '/staff/approvals/:id', element: <ApprovalsPage /> },
               { path: '/staff/members', element: <MembersPage /> },
