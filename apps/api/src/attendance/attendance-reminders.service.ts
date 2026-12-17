@@ -142,7 +142,7 @@ export class AttendanceRemindersService implements OnModuleInit {
       memberIds: rows.map((r) => r.memberId),
       message: {
         title: '퇴장 버튼을 눌러 주세요',
-        body: `${event.title}이(가) 끝났어요. ${CHECK_OUT_CLOSE_AFTER_MIN}분 안에 누르지 않으면 조퇴로 남아요.`,
+        body: `${event.title} 모임이 끝났어요. ${CHECK_OUT_CLOSE_AFTER_MIN}분 안에 누르지 않으면 조퇴로 남아요.`,
         url: `/schedule/${event.id}`,
       },
     };
