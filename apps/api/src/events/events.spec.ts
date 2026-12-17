@@ -156,6 +156,11 @@ describe('EventsService', () => {
     expect(event.create).not.toHaveBeenCalled();
   });
 
+  it('파트 일정은 연습과 기타만 만들 수 있다', async () => {
+    const input = { type: 'CONCERT', targetScope: 'PARTS', partIds: [FLUTE] } as never;
+    await expect(service.create(principal as never, input)).rejects.toMatchObject({ status: 400 });
+  });
+
   it('비활성 장소, 비공개 파트는 400', async () => {
     venue.findUnique.mockResolvedValue({ isActive: false });
     await expect(service.create(staff, input())).rejects.toMatchObject({ status: 400 });

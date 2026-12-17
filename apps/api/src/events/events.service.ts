@@ -8,6 +8,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  PART_EVENT_TYPES,
   ApiErrorCode,
   type ConcertDto,
   type EventDetailDto,
@@ -288,6 +289,7 @@ export class EventsService {
 
   async create(user: AuthUser, input: EventInput): Promise<EventDto> {
     const partIds = this.assertCreate(user, input);
+    this.assertPartType(input);
     await this.assertVenue(input.venueId);
     await this.assertParts(partIds);
     await this.assertSegments(input, partIds, new Set(partIds));
@@ -364,6 +366,8 @@ export class EventsService {
     if (!canSave(user, targetOf(current), { targetScope: input.targetScope, partIds })) {
       throw forbidden('이 대상으로는 바꿀 수 없어요');
     }
+    // 제한을 두기 전에 만든 파트 공연, MT는 그대로 저장할 수 있다.
+    if (input.type !== current.type || input.targetScope !== current.targetScope) this.assertPartType(input);
     // 이미 쓰던 장소와 파트는 그 뒤에 비활성화, 비공개가 되었어도 그대로 둘 수 있다.
     if (input.venueId !== current.venueId) await this.assertVenue(input.venueId);
     const kept = new Set(targetOf(current).partIds);
@@ -555,6 +559,12 @@ export class EventsService {
 
   private assertManage(user: AuthUser, row: EventRow) {
     if (!canManage(user, targetOf(row))) throw forbidden('이 일정을 고칠 수 없어요');
+  }
+
+  private assertPartType({ type, targetScope }: EventInput) {
+    if (targetScope === 'PARTS' && !PART_EVENT_TYPES.includes(type)) {
+      throw new BadRequestException('파트 일정은 연습과 기타만 만들 수 있어요');
+    }
   }
 
   private async assertVenue(venueId: string) {

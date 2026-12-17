@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import {
+  PART_EVENT_TYPES,
   EVENT_MEMO_MAX_LENGTH,
   eventInputSchema,
   type EventDto,
@@ -71,7 +72,7 @@ export function EventForm({
 
   const initialScope: EventTargetScope = source?.targetScope ?? (allowAll ? 'ALL' : 'PARTS')
   const [title, setTitle] = useState(source?.title ?? '')
-  const [type, setType] = useState<EventType>(source?.type ?? 'REHEARSAL')
+  const [chosenType, setType] = useState<EventType>(source?.type ?? 'REHEARSAL')
   const [date, setDate] = useState(start?.date ?? dayKey(now))
   const [venueId, setVenueId] = useState(
     source?.venue.id && (event || options.venues.some((v) => v.id === source.venue.id)) ? source.venue.id : '',
@@ -81,6 +82,11 @@ export function EventForm({
       ? allowAll ? 'ALL' : 'PARTS'
       : initialScope,
   )
+  // 파트 일정은 연습과 기타만. 예전에 만든 파트 공연, MT를 고칠 때는 그 종류를 남긴다.
+  const typeAllowed = (value: EventType) =>
+    scope !== 'PARTS' || PART_EVENT_TYPES.includes(value) || (event?.targetScope === 'PARTS' && value === event.type)
+  const type = typeAllowed(chosenType) ? chosenType : 'REHEARSAL'
+  const types = (Object.keys(EVENT_TYPE_LABEL) as EventType[]).filter(typeAllowed)
   const [partIds, setPartIds] = useState<string[]>(
     source?.parts.length ? source.parts.map((p) => p.id) : options.requiredPart ? [options.requiredPart.id] : [],
   )
@@ -192,11 +198,11 @@ export function EventForm({
           variant="outline"
           spacing={2}
           aria-label="종류"
-          className="grid w-full grid-cols-4"
+          className={cn('grid w-full', types.length === 2 ? 'grid-cols-2' : types.length === 3 ? 'grid-cols-3' : 'grid-cols-4')}
           value={[type]}
           onValueChange={(value) => value[0] && setType(value[0] as EventType)}
         >
-          {(Object.keys(EVENT_TYPE_LABEL) as EventType[]).map((key) => (
+          {types.map((key) => (
             <ToggleGroupItem key={key} value={key}>
               {EVENT_TYPE_LABEL[key]}
             </ToggleGroupItem>
