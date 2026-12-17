@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useMe } from '@/features/auth/hooks'
 import { EventBadge } from '@/features/events/EventBadge'
 import { useEvent } from '@/features/events/hooks'
-import { ATTENDANCE_LABEL, EVENT_TYPE_LABEL, formatEventTime, toKstParts } from '@/features/events/labels'
+import { attendanceLabel, EVENT_TYPE_LABEL, formatEventTime, toKstParts } from '@/features/events/labels'
 import { MusicSection } from '@/features/events/MusicSection'
 import { VenueActions } from '@/features/events/VenueActions'
 import { VoteCard } from '@/features/events/VoteCard'
@@ -76,7 +76,7 @@ export function EventDetailPage() {
               <span className="flex gap-1.5">
                 <EventBadge tone="highlight">{EVENT_TYPE_LABEL[event.type]}</EventBadge>
                 {!event.isTarget && <EventBadge>대상 아님</EventBadge>}
-                {event.myAttendance && <EventBadge tone="highlight">{ATTENDANCE_LABEL[event.myAttendance]}</EventBadge>}
+                {event.myAttendance && <EventBadge tone="highlight">{attendanceLabel(event.myAttendance, event.endsAt)}</EventBadge>}
               </span>
               <h1 className="text-title">{event.title}</h1>
             </div>

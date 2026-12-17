@@ -198,7 +198,7 @@ export class EventsService {
     const target = { type: row.type, ...targetOf(row) };
     const isTarget = isEventTarget(target, user);
     const members = targetMembersWhere(target);
-    const [venue, myVote, myAttendance, total, responses, segmentInfo] = await Promise.all([
+    const [venue, myVote, myAttendance, total, responses, segmentInfo, rules] = await Promise.all([
       this.prisma.venue.findUniqueOrThrow({
         where: { id: row.venueId },
         select: { id: true, name: true, address: true, lat: true, lng: true, radiusM: true },
@@ -209,7 +209,7 @@ export class EventsService {
       }),
       this.prisma.attendance.findUnique({
         where: { eventId_memberId: { eventId: id, memberId: user.id } },
-        select: { status: true },
+        select: { status: true, checkInAt: true, checkOutAt: true },
       }),
       this.prisma.member.count({ where: members }),
       this.prisma.vote.groupBy({
@@ -218,6 +218,10 @@ export class EventsService {
         _count: { _all: true },
       }),
       this.segmentInfo(user, dto, isTarget),
+      this.prisma.attendancePolicy.findUniqueOrThrow({
+        where: { id: row.policyId },
+        select: { lateAfterMin: true, earlyLeaveBeforeMin: true },
+      }),
     ]);
     const count = (response: string) => responses.find((r) => r.response === response)?._count._all ?? 0;
     const attend = count('ATTEND');
@@ -229,6 +233,13 @@ export class EventsService {
       isTarget,
       myVote: myVote?.response ?? null,
       myAttendance: myAttendance?.status ?? null,
+      myRecord: myAttendance
+        ? {
+            checkInAt: myAttendance.checkInAt?.toISOString() ?? null,
+            checkOutAt: myAttendance.checkOutAt?.toISOString() ?? null,
+          }
+        : null,
+      rules,
       canManage: canManage(user, targetOf(row)),
       ...segmentInfo,
       votes: { attend, absent, undecided, none: Math.max(total - attend - absent - undecided, 0) },

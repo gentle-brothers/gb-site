@@ -2,7 +2,7 @@ import type { EventListItem } from '@gentle-brothers/shared'
 import { Link } from 'react-router'
 import { cn } from '@/lib/utils'
 import { EventBadge } from './EventBadge'
-import { ATTENDANCE_LABEL, EVENT_TYPE_LABEL, VOTE_LABEL, formatDay, formatTimeRange, toKstParts } from './labels'
+import { attendanceLabel, EVENT_TYPE_LABEL, VOTE_LABEL, formatDay, formatTimeRange, toKstParts } from './labels'
 
 export function EventCard({ event, past }: { event: EventListItem; past: boolean }) {
   const { date } = toKstParts(event.startsAt)
@@ -25,7 +25,7 @@ export function EventCard({ event, past }: { event: EventListItem; past: boolean
         <span className="mt-1 flex flex-wrap gap-1.5 empty:hidden">
           {!event.isTarget && <EventBadge>대상 아님</EventBadge>}
           {event.isTarget && event.myAttendance && (
-            <EventBadge tone="highlight">{ATTENDANCE_LABEL[event.myAttendance]}</EventBadge>
+            <EventBadge tone="highlight">{attendanceLabel(event.myAttendance, event.endsAt)}</EventBadge>
           )}
           {event.isTarget && !past && (
             <EventBadge tone={event.myVote === 'ATTEND' ? 'highlight' : 'muted'}>

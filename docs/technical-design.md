@@ -162,6 +162,7 @@ erDiagram
 - 판정과 점수는 api의 `calculateAttendance`, 거리는 `@gentle-brothers/shared`의 `distanceMeters`(web은 버튼 상태 표시에만 쓴다)가 계산한다. 퇴장 전에는 조퇴로 계산되므로, 모임이 끝나기 전 화면에서는 조퇴로 보여 주지 않는다.
 - `memberWindow`는 `@gentle-brothers/shared`의 순수 함수다. 기준 시작은 자기 파트가 참석하는 첫 부의 시작, 기준 종료는 마지막 부의 끝이다. 파트가 없으면 일정 전체, 어느 부에도 없으면 null(대상 아님).
 - 입장 버튼 허용 시간은 단원의 기준 시작 30분 전부터 일정 종료까지로 하고, 퇴장은 일정 종료 30분 뒤까지 허용한다.
+- 일정 상세(`GET /events/:id`)는 홈의 입장 버튼이 쓰도록 내 입장·퇴장 시각(`myRecord`)과 적용되는 지각·조퇴 기준(`rules`)을 함께 준다. web은 입장할 수 있는 시간이 되면 위치를 확인해 버튼 상태를 정하고, 최종 판정은 서버가 한다.
 - API는 `POST /events/:id/check-in`, `/check-out`(`lat`, `lng`, `accuracy`). 검증 순서는 대상 → 시간창 → 반경 → 중복이고, 퇴장도 같은 반경을 보고, 시간창은 종료 30분 뒤까지다(`CHECK_OUT_CLOSE_AFTER_MIN`). 입장 없이 퇴장하면 422 `NOT_CHECKED_IN`, 다시 퇴장하면 409 `ALREADY_CHECKED_OUT`. 좌표는 저장하지 않고 잰 거리(m, 반올림)만 남기며, 반경 판정도 이 값으로 한다. `accuracy`는 아직 쓰지 않는다.
 - 임시 출석은 status=PENDING, 점수 없음. 승인되면 입장 시각 기준으로 다시 계산한다.
 - 운영진이 출석 상태를 수정하면 재계산하고 `AttendanceLog`를 남긴다.

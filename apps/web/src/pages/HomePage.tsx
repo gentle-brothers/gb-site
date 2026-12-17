@@ -1,106 +1,73 @@
-import type { EventListItem } from '@gentle-brothers/shared'
-import { Link } from 'react-router'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { AttendanceDock } from '@/features/attendance/AttendanceDock'
+import { useNow } from '@/features/attendance/hooks'
 import { useMe } from '@/features/auth/hooks'
 import { useEvent, useEvents } from '@/features/events/hooks'
-import { formatDay, formatTimeRange, toKstParts, VOTE_LABEL } from '@/features/events/labels'
 import { monthRange, shiftMonth, todayKst } from '@/features/events/month'
-import { VoteSegment } from '@/features/events/VoteSegment'
-import { FormCard } from '@/features/registration/FormCard'
+import { EventGroup } from '@/features/home/EventGroup'
+import { HomeHero } from '@/features/home/HomeHero'
+import { pickHome } from '@/features/home/pick'
+import { isStaffRole } from '@/app/navItems'
+import { cn } from '@/lib/utils'
 
-/** 홈에 바로 보여 주는 투표할 일정 수 */
-const TODO_LIMIT = 3
-
-function NextEvent({ event }: { event: EventListItem }) {
-  const { data: detail } = useEvent(event.id)
-  const open = Date.parse(event.startsAt) > Date.now()
-  const from = detail?.mine?.window
-  return (
-    <FormCard title="다음 모임">
-      <div className="flex flex-col gap-0.5">
-        <span className="text-caption font-semibold text-highlight-text">
-          {formatDay(toKstParts(event.startsAt).date)} {formatTimeRange(event)}
-        </span>
-        <span className="text-heading">{event.title}</span>
-        <span className="text-caption text-muted-foreground">
-          {event.venue.name}
-          {from && ` · 내 출석 ${toKstParts(from.startsAt).time}부터`}
-        </span>
-      </div>
-      {open ? (
-        <VoteSegment eventId={event.id} value={event.myVote} />
-      ) : (
-        <p className="text-label font-normal">
-          투표가 마감됐어요. 내 응답: {event.myVote ? VOTE_LABEL[event.myVote] : '미투표'}
-        </p>
-      )}
-      <Link to={`/schedule/${event.id}`} className="flex min-h-11 items-center text-label font-bold text-highlight-text">
-        자세히 보기 →
-      </Link>
-    </FormCard>
-  )
-}
-
-/** 홈 (HOME-01). 다음 모임과 투표할 일정을 먼저 보여 준다. 입장 버튼은 #43에서 붙인다. */
+/** 홈 (HOME-01, ATT-01). 오늘 또는 다음 모임의 투표와 입장 버튼을 먼저 보여 주고, 나머지는 접어 둔다. */
 export function HomePage() {
   const { data: me } = useMe()
   // 오늘부터 여섯 달. 시각을 넣지 않아 조회 키가 하루 동안 같다.
   const today = todayKst()
   const events = useEvents(`${today}T00:00:00+09:00`, monthRange(shiftMonth(today.slice(0, 7), 6)).to)
-
-  const now = Date.now()
-  const mine = (events.data ?? []).filter((e) => e.isTarget && Date.parse(e.endsAt) > now)
-  const next = mine[0]
-  const todo = mine.filter((e) => e !== next && !e.myVote && Date.parse(e.startsAt) > now)
+  const now = useNow()
+  const { hero, isToday, rehearsals, others } = pickHome(events.data ?? [], now)
+  const detail = useEvent(hero?.id)
+  const [openId, setOpenId] = useState<string | null>(null)
+  // 운영진 PC 화면은 두 단이고 입장 버튼을 아래에 고정하지 않는다.
+  const staff = isStaffRole(me?.role)
 
   return (
-    <>
-      <section className="bg-hero px-5 pb-8 text-hero-foreground">
+    <div className="flex min-h-[calc(100dvh-4rem-1px-env(safe-area-inset-bottom))] flex-col">
+      <section className="bg-hero px-5 pb-5 text-hero-foreground">
         <div className="flex h-14 items-center justify-between text-caption text-hero-muted">
           <span className="font-semibold tracking-widest">GENTLE BROTHERS</span>
+          <span>{me?.name}님</span>
         </div>
-        <p className="mt-5 text-label text-hero-accent">환영해요</p>
-        <h1 className="mt-2 text-title">{me?.name}님, 안녕하세요</h1>
+        {hero ? (
+          <HomeHero event={hero} detail={detail.data} isToday={isToday} />
+        ) : (
+          <h1 className="mt-4 text-title">{me?.name}님, 안녕하세요</h1>
+        )}
       </section>
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-3 px-5 pt-4 pb-10">
-        {events.isPending && <p className="text-label text-muted-foreground">불러오는 중이에요</p>}
-        {events.isError && (
-          <div className="flex flex-col items-start gap-2">
-            <p role="alert" className="text-label text-destructive">일정을 불러오지 못했어요.</p>
-            <Button variant="outline" onClick={() => events.refetch()}>
-              다시 불러오기
-            </Button>
-          </div>
-        )}
-        {events.data && !next && (
-          <p className="border border-border bg-card px-4 py-7 text-center text-label font-normal text-muted-foreground">
-            다가오는 모임이 없어요
-          </p>
-        )}
-        {next && <NextEvent event={next} />}
-        {todo.length > 0 && (
-          <FormCard title="투표할 일정" note={`${todo.length}건`}>
-            <ul className="flex flex-col gap-4">
-              {todo.slice(0, TODO_LIMIT).map((event) => (
-                <li key={event.id} className="flex flex-col gap-2 border-t border-border pt-3">
-                  <Link to={`/schedule/${event.id}`} className="flex min-h-11 flex-col justify-center">
-                    <span className="text-caption text-muted-foreground">
-                      {formatDay(toKstParts(event.startsAt).date)} {toKstParts(event.startsAt).time}
-                    </span>
-                    <span className="text-body font-bold">{event.title}</span>
-                  </Link>
-                  <VoteSegment eventId={event.id} value={event.myVote} />
-                </li>
-              ))}
-            </ul>
-            {todo.length > TODO_LIMIT && (
-              <Button variant="outline" nativeButton={false} render={<Link to="/schedule" />}>
-                일정에서 더 보기
+
+      <div className={cn('flex flex-1 flex-col', staff && 'md:grid md:grid-cols-2 md:content-start md:items-start md:gap-3 md:py-4')}>
+        <div className={cn('mx-auto flex w-full max-w-xl flex-col gap-3 px-5 pt-4 pb-5', staff && 'md:order-2 md:p-0')}>
+          {events.isPending && <p className="text-label text-muted-foreground">불러오는 중이에요</p>}
+          {(events.isError || detail.isError) && (
+            <div className="flex flex-col items-start gap-2">
+              <p role="alert" className="text-label text-destructive">일정을 불러오지 못했어요.</p>
+              <Button variant="outline" onClick={() => (events.isError ? events.refetch() : detail.refetch())}>
+                다시 불러오기
               </Button>
+            </div>
+          )}
+          {events.data && !hero && (
+            <p className="border border-border bg-card px-4 py-7 text-center text-label font-normal text-muted-foreground">
+              다가오는 모임이 없어요
+            </p>
+          )}
+          <EventGroup title="다른 연습" events={rehearsals} openId={openId} onOpen={setOpenId} />
+          <EventGroup title="연주회 · MT" events={others} showType openId={openId} onOpen={setOpenId} />
+        </div>
+        {isToday && detail.data && (
+          <AttendanceDock
+            key={detail.data.id}
+            event={detail.data}
+            className={cn(
+              'sticky bottom-[calc(4rem+1px+env(safe-area-inset-bottom))] z-10',
+              staff && 'md:static md:order-1 md:border md:p-4',
             )}
-          </FormCard>
+          />
         )}
       </div>
-    </>
+    </div>
   )
 }
