@@ -40,6 +40,31 @@ export const attendanceRequestSchema = z.object({
 });
 export type AttendanceRequestInput = z.infer<typeof attendanceRequestSchema>;
 
+export interface AttendanceRequestItem {
+  id: string;
+  member: { name: string; partId: string | null; partName: string; leaderName: string | null };
+  event: { id: string; title: string; startsAt: string };
+  reason: AttendanceRequestInput['reason'];
+  memo: string | null;
+  requestedAt: string;
+  /** 대기 중이면 승인할 때의 상태, 처리했으면 지금 상태 */
+  status: AttendanceStatus;
+  /** 본인 신청은 처리할 수 없다. */
+  canDecide: boolean;
+  decision: 'APPROVED' | 'REJECTED' | null;
+  decidedByName: string | null;
+  decidedAt: string | null;
+}
+
+/** 임시 출석 승인 목록. allParts면 운영진이라 전체 파트다. */
+export interface AttendanceRequestListDto {
+  allParts: boolean;
+  /** 파트장이면 자기 파트 이름, 전체 파트면 null */
+  partName: string | null;
+  pending: AttendanceRequestItem[];
+  decided: AttendanceRequestItem[];
+}
+
 /** 입장, 퇴장 결과 */
 export interface AttendanceDto {
   eventId: string;

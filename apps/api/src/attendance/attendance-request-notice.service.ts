@@ -66,7 +66,7 @@ export class AttendanceRequestNoticeService implements OnModuleInit {
       message: {
         title: '임시 출석 신청이 왔어요',
         body: `${member.part?.name} ${member.name} · ${event.title} · ${ATTENDANCE_REQUEST_REASON_LABEL[request.reason]}`,
-        url: `/schedule/${event.id}`,
+        url: '/attendance-requests',
       },
     };
   }
