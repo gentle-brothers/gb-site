@@ -119,12 +119,12 @@ export class NotificationRunner {
 
   /**
    * 보내는 시점에 받을 수 있는 단원만 남긴다. 휴단, 탈단은 빼고, 일정 알림은 대상이 아닌 단원도 뺀다.
-   * 가입 처리 알림만 승인 전 신청자에게 간다.
+   * 가입 처리 알림만 승인 전 신청자(와 병합된 휴단 단원)에게도 간다.
    */
   private async recipients(job: Target, memberIds: string[]) {
     const statuses =
       job.type === NotificationJobType.SIGNUP_DECIDED
-        ? [MemberStatus.PENDING, MemberStatus.ACTIVE]
+        ? [MemberStatus.PENDING, MemberStatus.ACTIVE, MemberStatus.ON_LEAVE]
         : [MemberStatus.ACTIVE];
     const members = await this.prisma.member.findMany({
       where: { id: { in: memberIds }, mergedIntoId: null, status: { in: statuses } },

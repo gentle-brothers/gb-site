@@ -22,7 +22,12 @@ import type { AuthUser } from '../common/current-user.decorator.js';
 import { rehearsalOnly } from '../events/event-access.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { calculateAttendance } from './calculate-attendance.js';
+import {
+  calculateApprovedRequest,
+  calculateAttendance,
+  type AttendanceWindow,
+  type ScoringPolicy,
+} from './calculate-attendance.js';
 
 /** 점수가 승인 결과에 따라 정해지는 상태. 퇴장해도 다시 계산하지 않는다. */
 const UNDECIDED_STATUSES: string[] = [AttendanceStatus.PENDING, AttendanceStatus.REJECTED];
@@ -44,6 +49,24 @@ const alreadyCheckedIn = () =>
 const alreadyCheckedOut = () =>
   new ConflictException({ code: ApiErrorCode.ALREADY_CHECKED_OUT, message: '이미 퇴장했어요' });
 
+const markedAbsent = () =>
+  new UnprocessableEntityException({
+    code: ApiErrorCode.ATTENDANCE_MARKED_ABSENT,
+    message: '운영진이 결석으로 처리했어요. 바꾸려면 운영진에게 알려 주세요',
+  });
+
+/** 퇴장 전 상태가 입장 시각으로 계산한 값(임시 출석 승인 값 포함)과 다르면 운영진이 고친 것이다. */
+function decidedByStaff(
+  window: AttendanceWindow,
+  policy: ScoringPolicy,
+  { status, checkInAt }: { status: string; checkInAt: Date | null },
+) {
+  return ![
+    calculateAttendance(window, policy, checkInAt!, null).status,
+    calculateApprovedRequest(window, policy, checkInAt!, null).status,
+  ].includes(status as never);
+}
+
 /** 위치 기반 입장, 퇴장 (설계서 6장). 좌표는 거리를 재는 데만 쓰고 저장하거나 로그에 남기지 않는다. */
 @Injectable()
 export class AttendanceService {
@@ -55,6 +78,7 @@ export class AttendanceService {
     const key = { eventId_memberId: { eventId, memberId: user.id } };
     const current = await this.prisma.attendance.findUnique({ where: key });
     if (current?.checkInAt) throw alreadyCheckedIn();
+    if (current?.status === AttendanceStatus.ABSENT) throw markedAbsent();
 
     const data = {
       checkInAt: now,
@@ -62,7 +86,7 @@ export class AttendanceService {
       ...calculateAttendance(window, event.policy, now, null),
     };
 
-    // 결석처럼 입장 시각 없이 먼저 만들어진 행은 채운다. 동시에 두 번 눌러도 한 번만 입장한다.
+    // 입장 시각 없이 먼저 만들어진 행은 채운다. 동시에 두 번 눌러도 한 번만 입장한다.
     if (current) {
       const { count } = await this.prisma.attendance.updateMany({
         where: { id: current.id, checkInAt: null },
@@ -107,7 +131,8 @@ export class AttendanceService {
     const data = {
       checkOutAt: now,
       checkOutDistanceM: distanceM,
-      ...(UNDECIDED_STATUSES.includes(current.status)
+      // 운영진이 정한 상태는 퇴장을 눌러도 바꾸지 않는다.
+      ...(UNDECIDED_STATUSES.includes(current.status) || decidedByStaff(window, event.policy, current)
         ? {}
         : calculateAttendance(window, event.policy, current.checkInAt, now)),
     };
@@ -130,6 +155,7 @@ export class AttendanceService {
       where: { eventId_memberId: { eventId, memberId: user.id } },
     });
     if (current?.checkInAt) throw alreadyCheckedIn();
+    if (current?.status === AttendanceStatus.ABSENT) throw markedAbsent();
 
     const data = { checkInAt: now, status: AttendanceStatus.PENDING, score: null };
     const request = { reason, memo: memo || null };

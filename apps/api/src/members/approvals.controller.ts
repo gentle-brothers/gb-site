@@ -14,12 +14,16 @@ import type { z } from 'zod';
 import { CurrentUser, type AuthUser } from '../common/current-user.decorator.js';
 import { Roles } from '../common/roles.decorator.js';
 import { ApprovalsService } from './approvals.service.js';
+import { SignupNoticeService } from './signup-notice.service.js';
 
 /** 가입 승인 (ST-01). 운영진 이상만 쓴다. 파트장 권한은 여기서 쓰지 않는다. */
 @Roles(Role.STAFF)
 @Controller('approvals')
 export class ApprovalsController {
-  constructor(private readonly approvals: ApprovalsService) {}
+  constructor(
+    private readonly approvals: ApprovalsService,
+    private readonly notices: SignupNoticeService,
+  ) {}
 
   @Get()
   list(@Query({ schema: approvalListQuerySchema }) query: z.infer<typeof approvalListQuerySchema>) {
@@ -46,7 +50,7 @@ export class ApprovalsController {
     @CurrentUser() user: AuthUser,
     @Body({ schema: approveMemberSchema }) body: ApproveMemberRequest,
   ) {
-    await this.approvals.approve(id, user.id, body.joinedYear);
+    await this.notices.decided(await this.approvals.approve(id, user.id, body.joinedYear));
   }
 
   @Post(':id/merge')
@@ -56,7 +60,7 @@ export class ApprovalsController {
     @CurrentUser() user: AuthUser,
     @Body({ schema: mergeMemberSchema }) body: MergeMemberRequest,
   ) {
-    await this.approvals.merge(id, user.id, body.targetMemberId, body.replaceExisting);
+    await this.notices.decided(await this.approvals.merge(id, user.id, body.targetMemberId, body.replaceExisting));
   }
 
   @Post(':id/reject')
@@ -66,12 +70,12 @@ export class ApprovalsController {
     @CurrentUser() user: AuthUser,
     @Body({ schema: rejectMemberSchema }) body: RejectMemberRequest,
   ) {
-    await this.approvals.reject(id, user.id, body.reason);
+    await this.notices.decided(await this.approvals.reject(id, user.id, body.reason));
   }
 
   @Post(':id/undo')
   @HttpCode(204)
   async undo(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
-    await this.approvals.undo(id, user.id);
+    await this.notices.decided(await this.approvals.undo(id, user.id));
   }
 }

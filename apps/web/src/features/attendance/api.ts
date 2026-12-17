@@ -1,4 +1,4 @@
-import type { AttendanceDto, CheckLocationInput, MyAttendanceDto, EventAttendanceDto, AttendanceRequestInput, AttendanceRequestListDto } from '@gentle-brothers/shared'
+import type { AttendanceDto, CheckLocationInput, MyAttendanceDto, EventAttendanceDto, AttendanceRequestInput, AttendanceRequestListDto, AttendanceRecordDto, AttendanceOverrideInput } from '@gentle-brothers/shared'
 import { api } from '@/lib/api'
 
 export type CheckKind = 'check-in' | 'check-out'
@@ -25,3 +25,13 @@ export const getAttendanceRequests = () => api<AttendanceRequestListDto>('/atten
 
 export const postAttendanceDecision = ({ id, decision }: { id: string; decision: 'approve' | 'reject' }) =>
   api<void>(`/attendance-requests/${id}/${decision}`, { method: 'POST' })
+
+export const getAttendanceRecord = (eventId: string, memberId: string) =>
+  api<AttendanceRecordDto>(`/events/${eventId}/attendance/${memberId}`)
+
+export const putAttendance = ({ eventId, memberId, ...input }: AttendanceOverrideInput & { eventId: string; memberId: string }) =>
+  api<void>(`/events/${eventId}/attendance/${memberId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  })

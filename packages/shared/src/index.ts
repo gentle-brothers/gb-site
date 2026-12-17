@@ -52,6 +52,9 @@ export const EventType = {
 } as const;
 export type EventType = (typeof EventType)[keyof typeof EventType];
 
+/** 파트 일정으로 만들 수 있는 종류. 공연과 MT는 전체 일정으로만 올린다. */
+export const PART_EVENT_TYPES: readonly EventType[] = [EventType.REHEARSAL, EventType.ETC];
+
 /** 일정 대상. PARTS이면 지정한 파트의 단원만 대상이다. */
 export const EventTargetScope = {
   ALL: 'ALL',
@@ -102,6 +105,7 @@ export const NotificationJobType = {
   VOTE_NUDGE: 'VOTE_NUDGE',
   ATTENDANCE_START: 'ATTENDANCE_START',
   ATTENDANCE_MISSING: 'ATTENDANCE_MISSING',
+  CHECK_OUT_MISSING: 'CHECK_OUT_MISSING',
   ATTENDANCE_REQUESTED: 'ATTENDANCE_REQUESTED',
   PROMOTION_SUGGESTED: 'PROMOTION_SUGGESTED',
   SIGNUP_DECIDED: 'SIGNUP_DECIDED',
@@ -133,3 +137,4 @@ export * from './events.js';
 export * from './votes.js';
 export { distanceMeters, type Coordinates } from './geo.js';
 export * from './push.js';
+export * from './promotion.js';

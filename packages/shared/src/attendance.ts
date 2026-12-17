@@ -65,6 +65,74 @@ export interface AttendanceRequestListDto {
   decided: AttendanceRequestItem[];
 }
 
+/**
+ * 입장, 퇴장 시각으로 정해지는 상태 (기획서 4.3). 지각 기준 정각까지는 출석이고,
+ * 퇴장 기록이 없거나 종료 - 조퇴 기준보다 먼저 나가면 조퇴다.
+ */
+export function attendanceStatusOf(
+  window: { startsAt: string | Date; endsAt: string | Date },
+  rules: { lateAfterMin: number; earlyLeaveBeforeMin: number },
+  checkInAt: string | Date,
+  checkOutAt: string | Date | null,
+): 'PRESENT' | 'LATE' | 'EARLY_LEAVE' | 'LATE_AND_EARLY_LEAVE' {
+  const at = (value: string | Date) => new Date(value).getTime();
+  const late = at(checkInAt) > at(window.startsAt) + rules.lateAfterMin * 60_000;
+  const early = checkOutAt === null || at(checkOutAt) < at(window.endsAt) - rules.earlyLeaveBeforeMin * 60_000;
+  if (late && early) return 'LATE_AND_EARLY_LEAVE';
+  if (late) return 'LATE';
+  return early ? 'EARLY_LEAVE' : 'PRESENT';
+}
+
+export const ATTENDANCE_OVERRIDE_REASON_MAX_LENGTH = 200;
+
+const instant = z.iso.datetime({ offset: true, error: '시각을 다시 입력해 주세요' }).nullable();
+
+/** 운영진의 출석 수정. 결석이면 시각을 남기지 않는다. */
+export const attendanceOverrideSchema = z
+  .object({
+    status: z.enum(['PRESENT', 'LATE', 'EARLY_LEAVE', 'LATE_AND_EARLY_LEAVE', 'ABSENT'], { error: '상태를 골라 주세요' }),
+    checkInAt: instant,
+    checkOutAt: instant,
+    reason: z
+      .string()
+      .trim()
+      .min(1, { error: '사유를 적어 주세요' })
+      .max(ATTENDANCE_OVERRIDE_REASON_MAX_LENGTH, { error: `사유는 ${ATTENDANCE_OVERRIDE_REASON_MAX_LENGTH}자까지 쓸 수 있어요` }),
+  })
+  .refine((v) => v.status === 'ABSENT' || v.checkInAt !== null, { error: '입장 시각을 입력해 주세요', path: ['checkInAt'] })
+  .refine((v) => !v.checkInAt || !v.checkOutAt || Date.parse(v.checkOutAt) > Date.parse(v.checkInAt), {
+    error: '퇴장 시각은 입장 시각보다 늦어야 해요',
+    path: ['checkOutAt'],
+  });
+export type AttendanceOverrideInput = z.infer<typeof attendanceOverrideSchema>;
+
+/** 운영진이 한 단원의 출석을 고칠 때 보는 것 */
+export interface AttendanceRecordDto {
+  /** 그 단원의 출석 기준 시각 */
+  window: { startsAt: string; endsAt: string };
+  rules: { lateAfterMin: number; earlyLeaveBeforeMin: number };
+  record: { status: AttendanceStatus; checkInAt: string | null; checkOutAt: string | null } | null;
+  /** 승인 대기 중인 임시 출석. status는 승인할 때의 상태 */
+  request: {
+    id: string;
+    reason: AttendanceRequestInput['reason'];
+    memo: string | null;
+    requestedAt: string;
+    status: AttendanceStatus;
+  } | null;
+  logs: {
+    fromStatus: AttendanceStatus | null;
+    toStatus: AttendanceStatus;
+    fromCheckInAt: string | null;
+    toCheckInAt: string | null;
+    fromCheckOutAt: string | null;
+    toCheckOutAt: string | null;
+    reason: string | null;
+    changedByName: string;
+    createdAt: string;
+  }[];
+}
+
 /** 입장, 퇴장 결과 */
 export interface AttendanceDto {
   eventId: string;

@@ -19,6 +19,7 @@ import {
 import { z } from 'zod';
 import { PhoneCipher } from '../common/phone-cipher.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { movePushSubscriptions } from '../notifications/push-subscriptions.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { MemberActivityService } from './member-activity.service.js';
 import { recordMemberState } from './member-state-log.js';
@@ -33,6 +34,8 @@ const movedSchema = z.object({
   accounts: z.array(accountRef),
   filledKakaoTalkId: z.boolean(),
   filledPhone: z.boolean(),
+  /** 기존 단원에게 옮긴 알림 구독 */
+  pushSubscriptionIds: z.array(z.string()).optional(),
 });
 const replacedSchema = z.array(accountRef);
 
@@ -278,7 +281,7 @@ export class ApprovalsService {
     const year =
       joinedYear ??
       Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric' }).format(new Date()));
-    await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
       await this.markWaiting(tx, id, {
         status: MemberStatus.ACTIVE,
         memberType: MemberType.NEW,
@@ -291,18 +294,14 @@ export class ApprovalsService {
         { status: MemberStatus.ACTIVE },
         actorId,
       );
-      await tx.memberApprovalLog.create({
-        data: { memberId: id, action: MemberApprovalAction.APPROVE, actorId },
-      });
+      return this.log(tx, { memberId: id, action: MemberApprovalAction.APPROVE, actorId });
     });
   }
 
   async reject(id: string, actorId: string, reason: string) {
-    await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
       await this.markWaiting(tx, id, { rejectReason: reason, rejectedAt: new Date() });
-      await tx.memberApprovalLog.create({
-        data: { memberId: id, action: MemberApprovalAction.REJECT, actorId, reason },
-      });
+      return this.log(tx, { memberId: id, action: MemberApprovalAction.REJECT, actorId, reason });
     });
   }
 
@@ -311,7 +310,7 @@ export class ApprovalsService {
    * 같은 종류의 로그인 수단이 이미 있으면 replaceExisting일 때만 기존 연결을 해제하고 진행한다.
    */
   async merge(id: string, actorId: string, targetId: string, replaceExisting: boolean) {
-    await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
       const applicant = await tx.member.findUnique({
         where: { id },
         include: { authAccounts: true },
@@ -368,30 +367,32 @@ export class ApprovalsService {
         data: { revokedAt: new Date() },
       });
 
+      // 알림을 켠 기기는 기존 단원의 것이 돼야 승인 결과와 이후 알림을 받는다.
+      const pushSubscriptionIds = await movePushSubscriptions(tx, applicant.id, target.id);
+
       const ref = (a: { provider: string; providerUserId: string }) => ({
         provider: a.provider,
         providerUserId: a.providerUserId,
       });
-      await tx.memberApprovalLog.create({
-        data: {
-          memberId: id,
-          action: MemberApprovalAction.MERGE,
-          actorId,
-          mergedIntoId: target.id,
-          movedAuthAccount: {
-            accounts: applicant.authAccounts.map(ref),
-            filledKakaoTalkId: fillKakao,
-            filledPhone: fillPhone,
-          },
-          ...(replaced.length > 0 && { replacedAuthAccount: replaced.map(ref) }),
+      return this.log(tx, {
+        memberId: id,
+        action: MemberApprovalAction.MERGE,
+        actorId,
+        mergedIntoId: target.id,
+        movedAuthAccount: {
+          accounts: applicant.authAccounts.map(ref),
+          filledKakaoTalkId: fillKakao,
+          filledPhone: fillPhone,
+          pushSubscriptionIds,
         },
+        ...(replaced.length > 0 && { replacedAuthAccount: replaced.map(ref) }),
       });
     });
   }
 
   /** 가장 최근 처리를 되돌린다. 되돌린 기록(UNDO)도 이력에 남는다. */
   async undo(id: string, actorId: string) {
-    await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
       const last = await tx.memberApprovalLog.findFirst({
         where: { memberId: id },
         orderBy: { createdAt: 'desc' },
@@ -424,14 +425,12 @@ export class ApprovalsService {
         });
       }
 
-      await tx.memberApprovalLog.create({
-        data: {
-          memberId: id,
-          action: MemberApprovalAction.UNDO,
-          actorId,
-          mergedIntoId: last.action === MemberApprovalAction.MERGE ? last.mergedIntoId : null,
-          reason: last.action,
-        },
+      return this.log(tx, {
+        memberId: id,
+        action: MemberApprovalAction.UNDO,
+        actorId,
+        mergedIntoId: last.action === MemberApprovalAction.MERGE ? last.mergedIntoId : null,
+        reason: last.action,
       });
     });
   }
@@ -474,6 +473,8 @@ export class ApprovalsService {
       });
     }
 
+    await movePushSubscriptions(tx, targetId, applicant.id, moved.data.pushSubscriptionIds ?? []);
+
     // 병합 때 신청서 값으로 채웠던 연락처는 다시 비운다.
     if (moved.data.filledKakaoTalkId || moved.data.filledPhone) {
       await tx.member.update({
@@ -498,6 +499,12 @@ export class ApprovalsService {
   }
 
   // ── 내부 ──
+
+  /** 처리 이력을 남기고 그 id를 돌려준다. 알림은 부른 쪽이 이 id로 예약한다. */
+  private async log(tx: Prisma.TransactionClient, data: Prisma.MemberApprovalLogUncheckedCreateInput) {
+    const row = await tx.memberApprovalLog.create({ data });
+    return row.id;
+  }
 
   private assertWaiting(
     member: { status: string; appliedAt: Date | null; rejectedAt: Date | null } | null,

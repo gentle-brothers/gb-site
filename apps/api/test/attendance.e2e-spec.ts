@@ -44,7 +44,7 @@ const setEvent = (over: object = {}) => {
 };
 
 const prisma = {
-  member: { findUnique: async () => member },
+  member: { findUnique: async () => member, findFirst: async () => null },
   event: { findUnique: async () => event },
   attendance: {
     findUnique: async () => rows[0] ?? null,

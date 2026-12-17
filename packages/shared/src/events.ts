@@ -261,7 +261,7 @@ export interface EventListPage {
 
 /** 일정 상세. 수정 화면도 같은 응답을 쓴다. */
 export interface EventDetailDto extends EventDto, MyEventState {
-  venue: { id: string; name: string; address: string; lat: number; lng: number; radiusM: number };
+  venue: { id: string; name: string; address: string; lat: number; lng: number; radiusM: number; isOneOff: boolean };
   /** 수정, 삭제할 수 있는지 */
   canManage: boolean;
   /** 출석 현황을 볼 수 있다. 입장을 받지 않는 일정은 false */

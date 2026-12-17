@@ -10,6 +10,8 @@ const COUNTED_STATUSES = [
   AttendanceStatus.LATE_AND_EARLY_LEAVE,
 ];
 
+const KST_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' });
+
 @Injectable()
 export class MemberActivityService {
   constructor(private readonly prisma: PrismaService) {}
@@ -48,5 +50,24 @@ export class MemberActivityService {
       this.prisma.legacyAttendance.count({ where: { memberId } }),
     ]);
     return app + legacy;
+  }
+
+  /** 조건에 세는 출석일. `countPromotionAttendance`와 같은 기준이다. */
+  async promotionDates(memberId: string): Promise<{ date: string; legacy: boolean }[]> {
+    const [app, legacy] = await Promise.all([
+      this.prisma.attendance.findMany({
+        where: {
+          memberId,
+          status: { in: COUNTED_STATUSES },
+          event: { type: EventType.REHEARSAL, targetScope: 'ALL' },
+        },
+        select: { event: { select: { startsAt: true } } },
+      }),
+      this.prisma.legacyAttendance.findMany({ where: { memberId }, select: { date: true } }),
+    ]);
+    return [
+      ...legacy.map((l) => ({ date: l.date.toISOString().slice(0, 10), legacy: true })),
+      ...app.map((a) => ({ date: KST_DATE.format(a.event.startsAt), legacy: false })),
+    ].sort((a, b) => a.date.localeCompare(b.date));
   }
 }

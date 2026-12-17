@@ -88,7 +88,7 @@
 :root {
     --background: #ffffff;
     --foreground: #0e1a33;
-    /* 운영진 화면의 바탕. 라이트는 연한 회색 바탕 위에 흰 카드, 다크는 바탕보다 밝은 카드 */
+    /* 모든 화면의 바탕. 라이트는 연한 회색 바탕 위에 흰 카드, 다크는 바탕보다 밝은 카드 */
     --canvas: #f5f7fa;
     --card: #ffffff;
     --card-foreground: #0e1a33;
@@ -134,11 +134,11 @@
     --chart-4: #8fb4e8;
     --chart-5: #c3d6f2;
     --radius: 0rem;
-    --sidebar: #f5f7fa;
+    --sidebar: #ffffff;
     --sidebar-foreground: #0e1a33;
     --sidebar-primary: #14284b;
     --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #e5eaf3;
+    --sidebar-accent: #eaeff7;
     --sidebar-accent-foreground: #0e1a33;
     --sidebar-border: #e2e6ee;
     --sidebar-ring: #2f5fa3;
@@ -198,7 +198,7 @@
     @apply border-border outline-ring/50;
     }
   body {
-    @apply bg-background text-foreground text-body;
+    @apply bg-canvas text-foreground text-body;
     letter-spacing: -0.01em;
     }
   html {

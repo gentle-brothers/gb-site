@@ -95,11 +95,11 @@ export function dockState(event: EventDetailDto, location: LocationState, now: n
   const closesAt = Date.parse(event.endsAt) + (checkedIn ? CHECK_OUT_CLOSE_AFTER_MIN * MIN : 0)
   const earlyAt = Date.parse(window.endsAt) - event.rules.earlyLeaveBeforeMin * MIN
 
-  // 퇴장 없이 승인된 임시 출석은 조퇴가 아니다. 위치로 입장하고 퇴장하지 않은 기록은 조퇴로 저장돼 있다.
+  // 퇴장 없이 승인됐거나 운영진이 확정한 출석은 조퇴가 아니다. 위치로 입장하고 퇴장하지 않은 기록은 조퇴로 저장돼 있다.
   if (checkedIn && now > closesAt && (status === 'PRESENT' || status === 'LATE')) {
     return {
       label: ATTENDANCE_LABEL[status],
-      note: `${clock(checkedIn)} 신청한 임시 출석이 승인됐어요`,
+      note: `${clock(checkedIn)} 입장 · 출석이 확정됐어요`,
       tone: status === 'PRESENT' ? 'good' : 'bad',
       button: '출석 완료',
     }

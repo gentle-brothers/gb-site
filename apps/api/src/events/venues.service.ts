@@ -8,7 +8,7 @@ import type {
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-type VenueRow = Prisma.VenueGetPayload<{ include: { _count: { select: { events: true } } } }>;
+type VenueRow = Prisma.VenueGetPayload<{ include: typeof withCount }>;
 
 const toSummary = (row: VenueRow): VenueSummary => ({
   id: row.id,
@@ -18,10 +18,15 @@ const toSummary = (row: VenueRow): VenueSummary => ({
   lng: row.lng,
   radiusM: row.radiusM,
   isActive: row.isActive,
+  isOneOff: row.isOneOff,
+  lastEventTitle: row.events[0]?.title ?? null,
   eventCount: row._count.events,
 });
 
-const withCount = { _count: { select: { events: true } } } as const;
+const withCount = {
+  _count: { select: { events: true } },
+  events: { select: { title: true }, orderBy: { startsAt: 'desc' }, take: 1 },
+} as const;
 
 /**
  * 장소 (ST-03). 위치 기반 출석의 기준점이다.
@@ -43,7 +48,7 @@ export class VenuesService {
   /** 일정 등록의 선택지. 사용 중인 장소만. */
   async options(): Promise<VenueOption[]> {
     const rows = await this.prisma.venue.findMany({
-      where: { isActive: true },
+      where: { isActive: true, isOneOff: false },
       orderBy: { name: 'asc' },
     });
     return rows.map(({ id, name, address, lat, lng, radiusM }) => ({
@@ -56,7 +61,7 @@ export class VenuesService {
     }));
   }
 
-  async create(input: CreateVenueRequest): Promise<VenueSummary> {
+  async create(input: CreateVenueRequest, isOneOff = false): Promise<VenueSummary> {
     const row = await this.prisma.venue.create({
       data: {
         name: input.name,
@@ -64,6 +69,7 @@ export class VenuesService {
         lat: input.lat,
         lng: input.lng,
         radiusM: input.radiusM,
+        isOneOff,
       },
       include: withCount,
     });
@@ -82,6 +88,7 @@ export class VenuesService {
         lng: input.lng,
         radiusM: input.radiusM,
         isActive: input.isActive,
+        isOneOff: input.isOneOff,
       },
       include: withCount,
     });

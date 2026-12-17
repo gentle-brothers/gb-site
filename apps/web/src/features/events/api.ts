@@ -1,3 +1,4 @@
+import type { EventVenueRequest } from '@gentle-brothers/shared'
 import type {
   EventBulkInput,
   EventDetailDto,
@@ -42,3 +43,6 @@ export const deleteEvent = (id: string) => api<void>(`/events/${id}`, { method: 
 
 export const postVoteNudge = (eventId: string) =>
   api<VoteNudgeResult>(`/events/${eventId}/vote-nudge`, { method: 'POST' })
+
+export const createEventVenue = (body: EventVenueRequest) =>
+  api<{ id: string }>('/events/venue', json('POST', body))

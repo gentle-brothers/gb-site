@@ -64,6 +64,8 @@ export const ApiErrorCode = {
   APPROVAL_NOT_REVERTIBLE: 'APPROVAL_NOT_REVERTIBLE',
   /** 이미 승인하거나 반려한 임시 출석 신청이다. */
   ATTENDANCE_REQUEST_DECIDED: 'ATTENDANCE_REQUEST_DECIDED',
+  /** 운영진이 결석으로 처리해 입장할 수 없음 */
+  ATTENDANCE_MARKED_ABSENT: 'ATTENDANCE_MARKED_ABSENT',
 } as const;
 export type ApiErrorCode = (typeof ApiErrorCode)[keyof typeof ApiErrorCode];
 

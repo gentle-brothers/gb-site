@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { memberWindow, recordsAttendance } from '@gentle-brothers/shared';
+import { CHECK_OUT_CLOSE_AFTER_MIN, memberWindow, recordsAttendance } from '@gentle-brothers/shared';
 import type { NotificationJob } from '../generated/prisma/client.js';
 import { NotificationQueue, type NotificationPlan, type ScheduleInput } from '../notifications/notification-queue.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -7,7 +7,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 const MIN = 60_000;
 /** 시작 몇 분 전에 알리는지 */
 const BEFORE_MIN = [10, 5, 1];
-const TYPES = ['ATTENDANCE_START', 'ATTENDANCE_MISSING'] as const;
+const TYPES = ['ATTENDANCE_START', 'ATTENDANCE_MISSING', 'CHECK_OUT_MISSING'] as const;
 
 const CLOCK = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -18,7 +18,10 @@ const include = {
   segmentParts: { select: { partId: true, segment: true } },
 } as const;
 
-/** 출석 알림 (#63): 시작 10분·5분·1분 전과 지각 기준 시각. '참석'에 투표하고 아직 입장하지 않은 단원에게만 */
+/**
+ * 출석 알림 (#63). 시작 10분·5분·1분 전과 지각 기준 시각에는 '참석'에 투표하고 아직 입장하지 않은 단원에게,
+ * 종료 시각에는 입장하고 퇴장하지 않은 단원에게 보낸다.
+ */
 @Injectable()
 export class AttendanceRemindersService implements OnModuleInit {
   private readonly logger = new Logger(AttendanceRemindersService.name);
@@ -51,7 +54,14 @@ export class AttendanceRemindersService implements OnModuleInit {
     const now = new Date();
     return events.filter(recordsAttendance).flatMap((event) => {
       const starts = [event.startsAt, ...(event.secondStartsAt ? [event.secondStartsAt] : [])];
-      return starts.flatMap((start, index) => {
+      const checkOut = {
+        type: 'CHECK_OUT_MISSING' as const,
+        runAt: event.endsAt,
+        dedupeKey: `CHECK_OUT_MISSING:${event.id}`,
+        eventId: event.id,
+        payload: {},
+      };
+      const beforeStart = starts.flatMap((start, index) => {
         const job = (type: (typeof TYPES)[number], offsetMin: number, suffix: string, payload: Record<string, string>) => ({
           type,
           runAt: new Date(start.getTime() + offsetMin * MIN),
@@ -62,14 +72,16 @@ export class AttendanceRemindersService implements OnModuleInit {
         return [
           ...BEFORE_MIN.map((before) => job('ATTENDANCE_START', -before, `:${before}`, { before: String(before) })),
           job('ATTENDANCE_MISSING', event.policy.lateAfterMin, '', {}),
-        ].filter((j) => j.runAt > now);
+        ];
       });
+      return [...beforeStart, checkOut].filter((j) => j.runAt > now);
     });
   }
 
   private async plan(job: NotificationJob): Promise<NotificationPlan> {
     const event = await this.prisma.event.findUnique({ where: { id: job.eventId! }, include });
     if (!event || !recordsAttendance(event)) return null;
+    if (job.type === 'CHECK_OUT_MISSING') return this.checkOutPlan(event);
     const { startsAt, before = '10' } = job.payload as { startsAt: string; before?: string };
     const start = new Date(startsAt);
     const missing = job.type === 'ATTENDANCE_MISSING';
@@ -108,6 +120,29 @@ export class AttendanceRemindersService implements OnModuleInit {
       message: {
         title: missing ? '아직 입장 전이에요' : `${before}분 뒤에 시작해요`,
         body: `${CLOCK.format(start)} 시작 · ${event.title}. 도착하면 입장해 주세요.`,
+        url: `/schedule/${event.id}`,
+      },
+    };
+  }
+
+  /** 퇴장하지 않아 조퇴로 남는 단원. 임시 출석이나 운영진 수정으로 확정된 사람은 상태가 달라 빠진다. */
+  private async checkOutPlan(event: { id: string; title: string; endsAt: Date }): Promise<NotificationPlan> {
+    // 퇴장 버튼이 닫힌 뒤에는 보내지 않는다.
+    if (Date.now() >= event.endsAt.getTime() + CHECK_OUT_CLOSE_AFTER_MIN * MIN) return null;
+    const rows = await this.prisma.attendance.findMany({
+      where: {
+        eventId: event.id,
+        checkInAt: { not: null },
+        checkOutAt: null,
+        status: { in: ['EARLY_LEAVE', 'LATE_AND_EARLY_LEAVE'] },
+      },
+      select: { memberId: true },
+    });
+    return {
+      memberIds: rows.map((r) => r.memberId),
+      message: {
+        title: '퇴장 버튼을 눌러 주세요',
+        body: `${event.title} 모임이 끝났어요. ${CHECK_OUT_CLOSE_AFTER_MIN}분 안에 누르지 않으면 조퇴로 남아요.`,
         url: `/schedule/${event.id}`,
       },
     };

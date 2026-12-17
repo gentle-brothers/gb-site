@@ -30,6 +30,11 @@ export const manageGroups: ManageGroup[] = [
         description: '한 명씩, CSV로 여러 명',
       },
       {
+        label: '정단원 전환',
+        to: '/staff/promotions',
+        description: '제안 확인, 변경, 보류',
+      },
+      {
         label: '파트 관리',
         to: '/staff/parts',
         description: '파트 추가, 공개 여부, 순서',
@@ -37,7 +42,7 @@ export const manageGroups: ManageGroup[] = [
     ],
   },
   {
-    label: '모임',
+    label: '출석',
     items: [
       {
         label: '임시 출석',
@@ -49,6 +54,11 @@ export const manageGroups: ManageGroup[] = [
         to: '/staff/rules',
         description: '지각 기준, 점수, 정단원 조건 횟수',
       },
+    ],
+  },
+  {
+    label: '일정 설정',
+    items: [
       {
         label: '장소 관리',
         to: '/staff/venues',

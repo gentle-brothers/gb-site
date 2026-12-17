@@ -209,7 +209,7 @@ export function MembersPage() {
         )}
 
         {/* 모바일: 목록 */}
-        <ul aria-label="단원 목록" className="border-t border-border md:hidden">
+        <ul aria-label="단원 목록" className="border-t border-border bg-card md:hidden">
           {items.map((m) => (
             <li key={m.id} className="border-b border-border">
               <Link

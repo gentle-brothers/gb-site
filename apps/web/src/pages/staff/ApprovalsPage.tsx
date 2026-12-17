@@ -95,7 +95,7 @@ export function ApprovalsPage() {
             {tab === 'waiting' ? '대기 중인 신청이 없어요.' : tab === 'rejected' ? '반려한 신청이 없어요.' : '처리한 신청이 없어요.'}
           </p>
         )}
-        <ul aria-label={`${TAB_LABEL[tab]} 목록`} className="border-t border-border">
+        <ul aria-label={`${TAB_LABEL[tab]} 목록`} className="border-t border-border bg-card">
           {list.data?.items.map((item) => (
             <li key={item.id} className="flex items-stretch border-b border-border">
               <Link

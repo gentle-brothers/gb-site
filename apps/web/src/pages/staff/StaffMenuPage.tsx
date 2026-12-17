@@ -15,7 +15,7 @@ export function StaffMenuPage() {
           <h2 className="px-5 pt-2 pb-2 text-caption font-semibold text-muted-foreground">
             {group.label}
           </h2>
-          <ul className="border-t border-border">
+          <ul className="border-t border-border bg-card">
             {group.items.map((item) => (
               <li key={item.to}>
                 <Link

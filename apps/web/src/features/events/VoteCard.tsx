@@ -7,7 +7,7 @@ import { VoteSegment } from './VoteSegment'
 export function VoteCard({ event }: { event: EventDetailDto }) {
   if (!event.isTarget) {
     return (
-      <section className="border border-border bg-muted px-4 py-3">
+      <section className="border border-border bg-card px-4 py-3">
         <h2 className="text-body font-bold">대상 아님</h2>
         <p className="text-caption text-muted-foreground">이 일정은 투표, 입장, 알림이 없어요.</p>
       </section>
@@ -15,7 +15,7 @@ export function VoteCard({ event }: { event: EventDetailDto }) {
   }
   if (Date.parse(event.startsAt) <= Date.now()) {
     return (
-      <section className="border border-border bg-muted px-4 py-3">
+      <section className="border border-border bg-card px-4 py-3">
         <h2 className="text-body font-bold">투표가 마감됐어요</h2>
         <p className="text-label font-normal">내 응답: {event.myVote ? VOTE_LABEL[event.myVote] : '미투표'}</p>
       </section>
