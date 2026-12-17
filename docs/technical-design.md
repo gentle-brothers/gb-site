@@ -158,6 +158,7 @@ erDiagram
   status/score = 출석, 지각, 조퇴, 지각+조퇴 중 하나와 정책 점수
 ```
 
+- 판정과 점수는 api의 `calculateAttendance`, 거리는 `@gentle-brothers/shared`의 `distanceMeters`(web은 버튼 상태 표시에만 쓴다)가 계산한다. 퇴장 전에는 조퇴로 계산되므로, 모임이 끝나기 전 화면에서는 조퇴로 보여 주지 않는다.
 - `memberWindow`는 `@gentle-brothers/shared`의 순수 함수다. 기준 시작은 자기 파트가 참석하는 첫 부의 시작, 기준 종료는 마지막 부의 끝이다. 파트가 없으면 일정 전체, 어느 부에도 없으면 null(대상 아님).
 - 입장 버튼 허용 시간은 단원의 기준 시작 30분 전부터 일정 종료까지로 한다(#42).
 - 임시 출석은 status=PENDING, 점수 없음. 승인되면 입장 시각 기준으로 다시 계산한다.
