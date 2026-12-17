@@ -44,14 +44,14 @@ describe('MemberActivityService', () => {
       await expect(service.countPromotionAttendance(MEMBER)).resolves.toBe(3);
     });
 
-    it('연습이고 취소되지 않은 일정의 출석, 지각, 조퇴만 센다', async () => {
+    it('공식 연습(전체 대상)의 출석, 지각, 조퇴만 센다', async () => {
       attendance.count.mockResolvedValue(0);
       legacyAttendance.count.mockResolvedValue(0);
       await service.countPromotionAttendance(MEMBER);
       expect(attendance.count.mock.calls[0]![0].where).toEqual({
         memberId: MEMBER,
         status: { in: ['PRESENT', 'LATE', 'EARLY_LEAVE', 'LATE_AND_EARLY_LEAVE'] },
-        event: { type: 'REHEARSAL' },
+        event: { type: 'REHEARSAL', targetScope: 'ALL' },
       });
     });
   });

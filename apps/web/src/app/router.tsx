@@ -1,4 +1,5 @@
 import { createBrowserRouter } from 'react-router'
+import { AttendancePage } from '@/pages/AttendancePage'
 import { HomePage } from '@/pages/HomePage'
 import { LoginPage } from '@/pages/LoginPage'
 import { MePage } from '@/pages/MePage'
@@ -21,6 +22,7 @@ import { SignupPage } from '@/pages/SignupPage'
 import { SignupStatusPage } from '@/pages/SignupStatusPage'
 import { AppShell } from './AppShell'
 import { RequireAuth } from './RequireAuth'
+import { RequireRegular } from './RequireRegular'
 import { RequireStaff } from './RequireStaff'
 
 export const router = createBrowserRouter([
@@ -40,8 +42,11 @@ export const router = createBrowserRouter([
           { path: '/schedule/bulk', element: <BulkEventPage /> },
           { path: '/schedule/:id', element: <EventDetailPage /> },
           { path: '/schedule/:id/edit', element: <EventFormPage /> },
-          { path: '/attendance', element: <PlaceholderPage title="출석" /> },
-          { path: '/scores', element: <PlaceholderPage title="악보" /> },
+          { path: '/attendance', element: <AttendancePage /> },
+          {
+            element: <RequireRegular />,
+            children: [{ path: '/scores', element: <PlaceholderPage title="악보" /> }],
+          },
           { path: '/me', element: <MePage /> },
           {
             element: <RequireStaff />,

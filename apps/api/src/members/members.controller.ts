@@ -42,10 +42,11 @@ export class MembersController {
 
   @Post(':id/status')
   changeStatus(
+    @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body({ schema: changeMemberStatusSchema }) body: ChangeMemberStatusRequest,
   ) {
-    return this.members.changeStatus(id, body);
+    return this.members.changeStatus(id, user.id, body);
   }
 
   @Delete(':id/auth-accounts/:accountId')

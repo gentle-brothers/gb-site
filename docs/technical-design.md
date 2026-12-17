@@ -79,6 +79,7 @@ erDiagram
 | AttendanceLog | attendanceId, changedBy, fromStatus, toStatus, reason, createdAt | 모든 수정 기록 |
 | PushSubscription | memberId, endpoint, keys, userAgent | |
 | NotificationJob | type, runAt, payload, status, attempts | 예약 알림 큐 |
+| MemberStateLog | memberId, from/toStatus, from/toMemberType, changedById, createdAt | 상태와 신분 변경 이력. 지난 모임의 대상이었는지 판단한다 |
 | Concert | name, date, isCurrent | 준비 중인 공연(isCurrent)은 부분 유니크 인덱스로 한 건. 삭제 API 없음 |
 | Piece | concertId, title, composer, half, sortOrder | half는 1부(1), 2부(2). 더 나뉘게 되면 구조를 바꾼다. 일정에서 고른 곡은 삭제하지 않는다(409 `PIECE_IN_USE`) |
 | EventPiece | eventId, pieceId, segment | 곡을 골라 연습하는 일정의 연습곡. segment는 1부(1), 2부(2)이고 나누지 않은 연습은 1. 런쓰루(`runThrough`, 2부는 `secondRunThrough`)는 곡을 저장하지 않는다 |
@@ -164,6 +165,8 @@ erDiagram
 - 입장 버튼 허용 시간은 단원의 기준 시작 30분 전부터 일정 종료까지로 하고, 퇴장은 일정 종료 30분 뒤까지 허용한다.
 - 일정 상세(`GET /events/:id`)는 홈의 입장 버튼이 쓰도록 내 입장·퇴장 시각(`myRecord`)과 적용되는 지각·조퇴 기준(`rules`)을 함께 준다. web은 입장할 수 있는 시간이 되면 위치를 확인해 버튼 상태를 정하고, 최종 판정은 서버가 한다.
 - API는 `POST /events/:id/check-in`, `/check-out`(`lat`, `lng`, `accuracy`). 검증 순서는 대상 → 시간창 → 반경 → 중복이고, 퇴장도 같은 반경을 보고, 시간창은 종료 30분 뒤까지다(`CHECK_OUT_CLOSE_AFTER_MIN`). 입장 없이 퇴장하면 422 `NOT_CHECKED_IN`, 다시 퇴장하면 409 `ALREADY_CHECKED_OUT`. 좌표는 저장하지 않고 잰 거리(m, 반올림)만 남기며, 반경 판정도 이 값으로 한다. `accuracy`는 아직 쓰지 않는다.
+- 입장/퇴장을 받는 일정은 `recordsAttendance`(연습, 또는 `Event.countsAttendance`를 켠 전체 대상 일정), 점수와 출석률에 반영하는 일정은 `countsForAttendance`(전체 대상인 연습, 또는 반영을 켠 일정)로 판단한다. 임시 출석, 출석 알림, 통계도 이 두 함수를 쓴다. 받지 않는 일정의 입장/퇴장은 403이다. 파트 일정의 `Attendance.score`는 저장돼 있어도 합산하지 않는다.
+- 내 출석 기록은 `GET /attendance/me?year=`(신입 허용). 결석은 행을 만들지 않고, 끝난 모임 중 그때 대상이었는데 기록이 없는 것으로 계산한다(`memberStateAt`).
 - 임시 출석은 status=PENDING, 점수 없음. 승인되면 입장 시각 기준으로 다시 계산한다.
 - 운영진이 출석 상태를 수정하면 재계산하고 `AttendanceLog`를 남긴다.
 
@@ -222,8 +225,8 @@ isTarget(event, member) =
 
 ### 6.2 정단원 전환 제안
 
-- 횟수는 `MemberActivityService.countPromotionAttendance`가 센다: 연습 일정의 출석, 지각, 조퇴(`PENDING`, `REJECTED`, 결석 제외) + 과거 출석(`LegacyAttendance`).
-- 출석이 확정될 때(입장 처리, 임시 출석 승인, 운영진 수정) 신입이면 연습(REHEARSAL) 일정의 출석·지각·조퇴 횟수를 센다.
+- 횟수는 `MemberActivityService.countPromotionAttendance`가 센다: 공식 연습(전체 대상 `REHEARSAL`)의 출석, 지각, 조퇴(`PENDING`, `REJECTED`, 결석 제외. 파트 연습 제외) + 과거 출석(`LegacyAttendance`).
+- 출석이 확정될 때(입장 처리, 임시 출석 승인, 운영진 수정) 신입이면 공식 연습(전체 대상 REHEARSAL)의 출석·지각·조퇴 횟수를 센다.
 - `promotionAttendCount` 이상이고 `promotionSuggestedAt`이 비어 있으면 값을 기록하고 운영진 전원에게 알림 작업을 만든다. 한 번만 제안한다.
 - 운영진이 승인하면 memberType=REGULAR, 보류하면 `promotionDeferredAt`을 기록하고 ST-08 목록에 남긴다.
 

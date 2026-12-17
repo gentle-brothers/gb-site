@@ -1,4 +1,4 @@
-import type { AttendanceDto, CheckLocationInput } from '@gentle-brothers/shared'
+import type { AttendanceDto, CheckLocationInput, MyAttendanceDto } from '@gentle-brothers/shared'
 import { api } from '@/lib/api'
 
 export type CheckKind = 'check-in' | 'check-out'
@@ -9,3 +9,5 @@ export const postCheck = ({ eventId, kind, ...location }: CheckLocationInput & {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(location),
   })
+
+export const getMyAttendance = (year?: number) => api<MyAttendanceDto>(`/attendance/me${year ? `?year=${year}` : ''}`)

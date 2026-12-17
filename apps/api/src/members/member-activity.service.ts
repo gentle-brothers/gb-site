@@ -34,7 +34,7 @@ export class MemberActivityService {
 
   /**
    * 신입의 정단원 전환 조건에 세는 출석 횟수 (설계서 6.2).
-   * 앱 출석(취소되지 않은 연습의 출석, 지각, 조퇴)과 과거 출석(LegacyAttendance)을 더한다.
+   * 앱 출석(공식 연습, 곧 전체 대상 연습의 출석, 지각, 조퇴. 파트 연습은 세지 않는다)과 과거 출석(LegacyAttendance)을 더한다.
    */
   async countPromotionAttendance(memberId: string): Promise<number> {
     const [app, legacy] = await Promise.all([
@@ -42,7 +42,7 @@ export class MemberActivityService {
         where: {
           memberId,
           status: { in: COUNTED_STATUSES },
-          event: { type: EventType.REHEARSAL },
+          event: { type: EventType.REHEARSAL, targetScope: 'ALL' },
         },
       }),
       this.prisma.legacyAttendance.count({ where: { memberId } }),

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { AttendanceStatus } from './index.js';
+import type { AttendanceStatus, EventType } from './index.js';
 
 /** 입장 버튼은 단원의 기준 시작 몇 분 전부터 열리는지 */
 export const CHECK_IN_OPEN_BEFORE_MIN = 30;
@@ -31,4 +31,63 @@ export interface AttendanceDto {
   score: number | null;
   /** 이번 요청에서 잰 장소까지의 거리(m) */
   distanceM: number;
+}
+
+/** 출석 판단에 쓰는 일정 정보 */
+export interface AttendanceScope {
+  type: EventType;
+  targetScope: 'ALL' | 'PARTS';
+  /** 연습이 아닌 일정에서 '출석 점수 반영'을 켰는지 */
+  countsAttendance: boolean;
+}
+
+/**
+ * 출석 점수와 출석률에 반영하는 일정인지. 전체 대상(운영진이 만든다)인 연습과, 반영을 켠 다른 일정만 센다.
+ * 파트 일정은 세지 않는다. 점수나 출석률을 내는 곳은 모두 이 함수를 쓴다.
+ */
+export const countsForAttendance = (event: AttendanceScope) =>
+  event.targetScope === 'ALL' && (event.type === 'REHEARSAL' || event.countsAttendance);
+
+/** 입장/퇴장을 기록하는 일정인지. 연습(파트 연습 포함)과 반영을 켠 일정이다. */
+export const recordsAttendance = (event: AttendanceScope) =>
+  event.type === 'REHEARSAL' || countsForAttendance(event);
+
+/** 내 출석 기록 조회. 연도는 한국 시간 기준이고, 없으면 올해다. */
+export const myAttendanceQuerySchema = z.object({
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
+});
+export type MyAttendanceQuery = z.infer<typeof myAttendanceQuerySchema>;
+
+export interface MyAttendanceItem {
+  eventId: string;
+  title: string;
+  type: EventType;
+  startsAt: string;
+  checkInAt: string | null;
+  checkOutAt: string | null;
+  status: AttendanceStatus;
+  /** 점수와 출석률에 반영하는 모임인지. 파트 일정은 false */
+  counted: boolean;
+  /** 결석, 대기, 반려, 아직 끝나지 않은 모임, 반영하지 않는 모임은 null */
+  score: number | null;
+  /** 입장했고 아직 퇴장을 받는 중인 모임. 상태는 확정 전이다. */
+  inProgress: boolean;
+}
+
+/** 출석률은 attended / total. total은 내가 대상이었던 끝난 전체 일정(승인 대기 제외)이다. */
+export interface AttendanceTally {
+  score: number;
+  attended: number;
+  total: number;
+}
+
+export interface MyAttendanceDto {
+  year: number;
+  /** 기록을 볼 수 있는 첫 해 */
+  firstYear: number;
+  summary: AttendanceTally & {
+    counts: Record<'PRESENT' | 'LATE' | 'EARLY_LEAVE' | 'LATE_AND_EARLY_LEAVE' | 'ABSENT', number>;
+  };
+  /** 최근 달부터 */
+  months: (AttendanceTally & { month: number; items: MyAttendanceItem[] })[];
 }

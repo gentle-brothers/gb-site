@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { EventDetailDto } from '@gentle-brothers/shared'
+import { recordsAttendance, type EventDetailDto } from '@gentle-brothers/shared'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { toast } from '@/components/ui/toast'
@@ -21,7 +21,12 @@ const BUTTON = 'h-14 w-full text-heading md:h-14'
 const SHEET = 'top-auto bottom-0 max-w-full translate-y-0 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:max-w-md'
 
 /** 입장/퇴장 버튼과 그 위의 상태 한 줄 (ATT-01). */
-export function AttendanceDock({ event, className }: { event: EventDetailDto; className?: string }) {
+export function AttendanceDock(props: { event: EventDetailDto; className?: string }) {
+  // 입장을 받지 않는 일정은 버튼도 위치 확인도 없다.
+  return recordsAttendance(props.event) ? <Dock {...props} /> : null
+}
+
+function Dock({ event, className }: { event: EventDetailDto; className?: string }) {
   const now = useNow()
   const { state: location, refresh } = useLocation(needsLocation(event, now))
   const check = useCheck()

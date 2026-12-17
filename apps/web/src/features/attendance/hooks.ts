@@ -1,16 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { CheckLocationInput } from '@gentle-brothers/shared'
-import { postCheck } from './api'
+import { getMyAttendance, postCheck } from './api'
 
 /** 입장, 퇴장. 결과와 상관없이 일정의 내 기록을 새로 받는다. */
 export function useCheck() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: postCheck,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['events'] }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['attendance'] })
+      return queryClient.invalidateQueries({ queryKey: ['events'] })
+    },
   })
 }
+
+/** 내 출석 기록. year가 없으면 올해 */
+export const useMyAttendance = (year?: number, enabled = true) =>
+  useQuery({ queryKey: ['attendance', 'me', year ?? 'current'], queryFn: () => getMyAttendance(year), enabled })
 
 export type LocationState =
   | { kind: 'locating' }
