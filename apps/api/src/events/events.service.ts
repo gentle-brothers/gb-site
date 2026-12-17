@@ -1,4 +1,3 @@
-import { VoteNotificationsService } from './vote-notifications.service.js';
 import { randomUUIDv7 } from 'node:crypto';
 import {
   BadRequestException,
@@ -41,6 +40,8 @@ import {
   targetMembersWhere,
 } from './event-access.js';
 import { VenuesService } from './venues.service.js';
+import { AttendanceRemindersService } from '../attendance/attendance-reminders.service.js';
+import { VoteNotificationsService } from './vote-notifications.service.js';
 
 const include = {
   venue: { select: { id: true, name: true } },
@@ -113,6 +114,7 @@ export class EventsService {
     private readonly partGroups: PartGroupsService,
     private readonly concerts: ConcertsService,
     private readonly notices: VoteNotificationsService,
+    private readonly reminders: AttendanceRemindersService,
   ) {}
 
   async formOptions(user: AuthUser): Promise<EventFormOptions> {
@@ -297,6 +299,7 @@ export class EventsService {
       include,
     });
     await this.notices.created([row]);
+    await this.reminders.created([row.id]);
     return toDto(row);
   }
 
@@ -345,6 +348,7 @@ export class EventsService {
       include,
     });
     await this.notices.created(rows);
+    await this.reminders.created(rows.map((r) => r.id));
     return rows.map(toDto);
   }
 
@@ -385,6 +389,7 @@ export class EventsService {
       include,
     });
     if (row.startsAt.getTime() !== current.startsAt.getTime()) await this.notices.rescheduled(row);
+    await this.reminders.updated(row.id);
     return toDto(row);
   }
 

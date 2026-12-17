@@ -7,10 +7,13 @@ import { AttendanceHistoryController } from './attendance-history.controller.js'
 import { AttendanceHistoryService } from './attendance-history.service.js';
 import { AttendanceRosterController } from './attendance-roster.controller.js';
 import { AttendanceRosterService } from './attendance-roster.service.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
+import { AttendanceRemindersService } from './attendance-reminders.service.js';
 
 @Module({
+  imports: [NotificationsModule],
   controllers: [AttendancePolicyController, AttendanceController, AttendanceHistoryController, AttendanceRosterController],
-  providers: [AttendancePolicyService, AttendanceService, AttendanceHistoryService, AttendanceRosterService],
-  exports: [AttendancePolicyService],
+  providers: [AttendancePolicyService, AttendanceService, AttendanceHistoryService, AttendanceRosterService, AttendanceRemindersService],
+  exports: [AttendancePolicyService, AttendanceRemindersService],
 })
 export class AttendanceModule {}

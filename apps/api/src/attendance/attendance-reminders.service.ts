@@ -1,0 +1,122 @@
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { memberWindow, recordsAttendance } from '@gentle-brothers/shared';
+import type { NotificationJob } from '../generated/prisma/client.js';
+import { NotificationQueue, type NotificationPlan, type ScheduleInput } from '../notifications/notification-queue.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+
+const MIN = 60_000;
+const START_BEFORE_MIN = 10;
+const TYPES = ['ATTENDANCE_START', 'ATTENDANCE_MISSING'] as const;
+
+const CLOCK = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+
+const include = {
+  policy: { select: { lateAfterMin: true } },
+  segmentParts: { select: { partId: true, segment: true } },
+} as const;
+
+/** 출석 알림 (#63): 시작 10분 전, 지각 기준 시각에 미입장. 둘 다 '참석'에 투표한 단원에게만 */
+@Injectable()
+export class AttendanceRemindersService implements OnModuleInit {
+  private readonly logger = new Logger(AttendanceRemindersService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly queue: NotificationQueue,
+  ) {}
+
+  onModuleInit() {
+    for (const type of TYPES) this.queue.register(type, (job) => this.plan(job));
+  }
+
+  /** 새 일정의 알림을 한 번에 예약한다. */
+  async created(eventIds: string[]) {
+    await this.safely(async () => this.queue.scheduleNew(await this.jobs(eventIds)));
+  }
+
+  /** 시각, 부 구성, 점수 반영 여부가 바뀔 수 있어 다시 잡는다. 이미 보낸 것은 같은 시각이면 다시 보내지 않는다. */
+  async updated(eventId: string) {
+    await this.safely(async () => {
+      await this.queue.cancelForEvent(eventId, [...TYPES]);
+      for (const job of await this.jobs([eventId])) await this.queue.schedule(job);
+    });
+  }
+
+  /** 1부·2부로 나눈 연습은 시작 시각마다 따로 예약한다. */
+  private async jobs(eventIds: string[]): Promise<ScheduleInput[]> {
+    const events = await this.prisma.event.findMany({ where: { id: { in: eventIds } }, include });
+    const now = new Date();
+    return events.filter(recordsAttendance).flatMap((event) => {
+      const starts = [event.startsAt, ...(event.secondStartsAt ? [event.secondStartsAt] : [])];
+      return starts.flatMap((start, index) =>
+        TYPES.map((type) => ({
+          type,
+          runAt: new Date(
+            start.getTime() + (type === 'ATTENDANCE_START' ? -START_BEFORE_MIN : event.policy.lateAfterMin) * MIN,
+          ),
+          dedupeKey: `${type}:${event.id}:${index + 1}`,
+          eventId: event.id,
+          payload: { startsAt: start.toISOString() },
+        })).filter((job) => job.runAt > now),
+      );
+    });
+  }
+
+  private async plan(job: NotificationJob): Promise<NotificationPlan> {
+    const event = await this.prisma.event.findUnique({ where: { id: job.eventId! }, include });
+    if (!event || !recordsAttendance(event)) return null;
+    const { startsAt } = job.payload as { startsAt: string };
+    const start = new Date(startsAt);
+    const missing = job.type === 'ATTENDANCE_MISSING';
+    // 늦게 실행돼 의미가 없어졌으면 보내지 않는다.
+    if (new Date() >= (missing ? event.endsAt : start)) return null;
+
+    const segment = (no: number) => ({
+      partIds: event.segmentParts.filter((p) => p.segment === no).map((p) => p.partId),
+    });
+    const time = {
+      startsAt: event.startsAt.toISOString(),
+      endsAt: event.endsAt.toISOString(),
+      split: event.secondStartsAt
+        ? { secondStartsAt: event.secondStartsAt.toISOString(), first: segment(1), second: segment(2) }
+        : null,
+    };
+    const votes = await this.prisma.vote.findMany({
+      where: { eventId: event.id, response: 'ATTEND' },
+      select: { member: { select: { id: true, partId: true } } },
+    });
+    let memberIds = votes
+      .filter(({ member }) => memberWindow(time, member.partId)?.startsAt === startsAt)
+      .map(({ member }) => member.id);
+
+    if (missing) {
+      // 입장했거나 임시 출석을 신청한 단원은 뺀다.
+      const done = await this.prisma.attendance.findMany({
+        where: { eventId: event.id, OR: [{ checkInAt: { not: null } }, { request: { isNot: null } }] },
+        select: { memberId: true },
+      });
+      const arrived = new Set(done.map((a) => a.memberId));
+      memberIds = memberIds.filter((id) => !arrived.has(id));
+    }
+
+    return {
+      memberIds,
+      message: {
+        title: missing ? '아직 입장 전이에요' : `${START_BEFORE_MIN}분 뒤에 시작해요`,
+        body: `${CLOCK.format(start)} 시작 · ${event.title}. 도착하면 입장해 주세요.`,
+        url: `/schedule/${event.id}`,
+      },
+    };
+  }
+
+  /** 알림 예약에 실패해도 일정 저장은 성공으로 둔다. */
+  private async safely(work: () => Promise<void>) {
+    try {
+      await work();
+    } catch (error) {
+      this.logger.error(`출석 알림 예약 실패 (${error instanceof Error ? error.name : 'Error'})`);
+    }
+  }
+}
