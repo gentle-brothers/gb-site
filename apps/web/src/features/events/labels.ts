@@ -1,4 +1,5 @@
 import {
+  isAllDay,
   CHECK_OUT_CLOSE_AFTER_MIN,
   type AttendanceStatus,
   type EventDto,
@@ -59,14 +60,18 @@ export const formatDay = (date: string) =>
 export function formatTimeRange({ startsAt, endsAt }: Pick<EventDto, 'startsAt' | 'endsAt'>) {
   const start = toKstParts(startsAt)
   const end = toKstParts(endsAt)
-  return `${start.time} ~ ${start.date === end.date ? '' : `${Number(end.date.slice(8))}일 `}${end.time}`
+  const endDay = start.date === end.date ? '' : `${Number(end.date.slice(8))}일`
+  if (isAllDay({ startsAt, endsAt })) return endDay ? `종일 ~ ${endDay}` : '종일'
+  return `${start.time} ~ ${endDay && `${endDay} `}${end.time}`
 }
 
 export function formatEventTime({ startsAt, endsAt }: Pick<EventDto, 'startsAt' | 'endsAt'>) {
-  const day = new Intl.DateTimeFormat('ko-KR', { timeZone: KST, month: 'long', day: 'numeric', weekday: 'short' }).format(new Date(startsAt))
   const start = toKstParts(startsAt)
   const end = toKstParts(endsAt)
+  const day = formatDay(start.date)
+  const sameDay = start.date === end.date
+  if (isAllDay({ startsAt, endsAt })) return sameDay ? `${day} 종일` : `${day} ~ ${formatDay(end.date)} 종일`
   // 자정을 넘기는 일정(MT 등)은 끝나는 날짜도 보여 준다.
-  const endDay = start.date === end.date ? '' : `${Number(end.date.slice(5, 7))}월 ${Number(end.date.slice(8))}일 `
+  const endDay = sameDay ? '' : `${Number(end.date.slice(5, 7))}월 ${Number(end.date.slice(8))}일 `
   return `${day} ${start.time} ~ ${endDay}${end.time}`
 }

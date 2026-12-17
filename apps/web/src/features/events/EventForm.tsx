@@ -7,7 +7,6 @@ import {
   type EventTargetScope,
   type EventType,
 } from '@gentle-brothers/shared'
-import { DatePicker } from '@/components/DatePicker'
 import { dayKey } from '@/components/PickerCalendar'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -33,7 +32,7 @@ import {
   type ScheduleErrors,
 } from './schedule'
 import { TargetCard } from './TargetCard'
-import { TimeRange } from './TimeRange'
+import { DateTimeRange } from './DateTimeRange'
 
 type ErrorKey = 'title' | 'venueId' | 'partIds' | 'memo'
 type Errors = Partial<Record<ErrorKey, string>>
@@ -114,6 +113,9 @@ export function EventForm({
     setMessage(null)
   }
   const rehearsal = type === 'REHEARSAL'
+  // 종일은 출석을 받지 않는 일정에서만 쓴다.
+  const allDayAllowed = !rehearsal && !(scope === 'ALL' && countsAttendance)
+  const effective = { ...schedule, allDay: allDayAllowed && schedule.allDay }
   // 1부·2부의 참석 파트를 고를 수 있는 범위: 이 일정의 대상
   const targetPartIds =
     scope === 'PARTS' ? partIds : options.parts.filter((p) => p.isActive).map((p) => p.id)
@@ -128,9 +130,9 @@ export function EventForm({
       partIds: scope === 'PARTS' ? partIds : [],
       memo,
       countsAttendance: !rehearsal && scope === 'ALL' && countsAttendance,
-      ...scheduleInput(schedule, date, rehearsal, Boolean(concert)),
+      ...scheduleInput(effective, date, rehearsal, Boolean(concert)),
     })
-    const nextTime = validateSchedule(schedule, {
+    const nextTime = validateSchedule(effective, {
       rehearsal,
       hasConcert: Boolean(concert),
       targetPartIds,
@@ -214,20 +216,18 @@ export function EventForm({
           </div>
         </Field>
       )}
-      <Field>
-        <FieldLabel>날짜</FieldLabel>
-        <DatePicker
-          aria-label="날짜"
-          className="h-11"
-          value={date}
-          max={`${now.getFullYear() + 2}-12-31`}
-          onChange={(value) => {
-            setDate(value)
-            setMessage(null)
-          }}
-        />
-      </Field>
-      <TimeRange value={schedule} onChange={changeSchedule} errors={timeErrors} />
+      <DateTimeRange
+        date={date}
+        value={schedule}
+        maxDate={`${now.getFullYear() + 2}-12-31`}
+        allDayAllowed={allDayAllowed}
+        errors={timeErrors}
+        onDate={(value) => {
+          setDate(value)
+          setMessage(null)
+        }}
+        onChange={changeSchedule}
+      />
       <Field data-invalid={errors.venueId ? true : undefined}>
         <FieldLabel>장소</FieldLabel>
         <Select
@@ -304,7 +304,7 @@ export function EventForm({
           <Button
             type="button"
             variant="outline"
-            onClick={() => onBulk({ venueId, scope, partIds, schedule })}
+            onClick={() => onBulk({ venueId, scope, partIds, schedule: { ...schedule, endDays: 0, allDay: false } })}
           >
             일괄 등록하기
           </Button>

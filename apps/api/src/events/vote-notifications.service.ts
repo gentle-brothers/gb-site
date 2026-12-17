@@ -11,6 +11,7 @@ import {
 import {
   ApiErrorCode,
   EventType,
+  isAllDay,
   VOTE_NUDGE_COOLDOWN_MIN,
   type VoteNudgeResult,
 } from '@gentle-brothers/shared';
@@ -37,12 +38,19 @@ const format = (options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', ...options });
 const DATE = format({ month: 'long', day: 'numeric' });
 const DAY_TIME = format({ month: 'long', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const DAY_ONLY = format({ month: 'long', day: 'numeric', weekday: 'short' });
+/** 종일 일정은 0시에 시작해, 사전 알림을 이 시각(시)에 보낸다. */
+const ALL_DAY_REMIND_HOUR = 9;
 const CLOCK = format({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 interface Scheduled {
   id: string;
   startsAt: Date;
+  endsAt: Date;
 }
+
+const allDay = (event: { startsAt: Date; endsAt: Date }) =>
+  isAllDay({ startsAt: event.startsAt.toISOString(), endsAt: event.endsAt.toISOString() });
 
 interface Nudgeable {
   id: string;
@@ -160,9 +168,10 @@ export class VoteNotificationsService implements OnModuleInit {
   }
 
   private reminders(event: Scheduled, now: Date): ScheduleInput[] {
+    const offset = allDay(event) ? ALL_DAY_REMIND_HOUR * 3600_000 : 0;
     return REMIND_DAYS.map((days) => ({
       type: 'VOTE_REMINDER' as const,
-      runAt: new Date(event.startsAt.getTime() - days * DAY),
+      runAt: new Date(event.startsAt.getTime() - days * DAY + offset),
       dedupeKey: `VOTE_REMINDER:${event.id}:${days}d`,
       eventId: event.id,
       payload: { days: String(days) },
@@ -233,8 +242,9 @@ export class VoteNotificationsService implements OnModuleInit {
     return { type: event.type, targetScope: event.targetScope, partIds: event.targetParts.map((t) => t.partId) };
   }
 
-  private describe(event: { title: string; startsAt: Date }) {
-    return `${DAY_TIME.format(event.startsAt)} · ${event.title}`;
+  private describe(event: { title: string; startsAt: Date; endsAt: Date }) {
+    const when = allDay(event) ? `${DAY_ONLY.format(event.startsAt)} 종일` : DAY_TIME.format(event.startsAt);
+    return `${when} · ${event.title}`;
   }
 
   /** 알림 예약에 실패해도 일정 저장은 성공으로 둔다. */

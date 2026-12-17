@@ -388,7 +388,7 @@ export class EventsService {
       },
       include,
     });
-    if (row.startsAt.getTime() !== current.startsAt.getTime()) await this.notices.rescheduled(row);
+    if (row.startsAt.getTime() !== current.startsAt.getTime() || row.endsAt.getTime() !== current.endsAt.getTime()) await this.notices.rescheduled(row);
     await this.reminders.updated(row.id);
     return toDto(row);
   }

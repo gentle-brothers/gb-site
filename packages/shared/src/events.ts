@@ -203,6 +203,14 @@ export function memberWindow(
   };
 }
 
+const kstClock = (iso: string) => new Date(Date.parse(iso) + 9 * 3600_000).toISOString().slice(11, 16);
+
+/** 종일 일정은 한국 시간 0시에 시작해 23:59에 끝나게 저장한다. */
+export const ALL_DAY_TIME = { start: '00:00', end: '23:59' } as const;
+
+export const isAllDay = ({ startsAt, endsAt }: { startsAt: string; endsAt: string }) =>
+  kstClock(startsAt) === ALL_DAY_TIME.start && kstClock(endsAt) === ALL_DAY_TIME.end;
+
 /** 일정 목록 조회. from 이후에 끝나고 to 전에 시작하는 일정을 시작이 가까운 순으로 준다. */
 export const eventListQuerySchema = z
   .object({

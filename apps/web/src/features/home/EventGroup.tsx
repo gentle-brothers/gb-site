@@ -1,3 +1,4 @@
+import { isAllDay } from '@gentle-brothers/shared'
 import { useState } from 'react'
 import type { EventListItem } from '@gentle-brothers/shared'
 import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
@@ -75,7 +76,7 @@ export function EventGroup({
                 >
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="text-caption text-muted-foreground">
-                      {formatDay(at.date)} {at.time} · {event.venue.name}
+                      {formatDay(at.date)} {isAllDay(event) ? '종일' : at.time} · {event.venue.name}
                     </span>
                     <span className="flex items-center gap-1.5 text-body font-bold">
                       {showType && <EventBadge tone="highlight">{EVENT_TYPE_LABEL[event.type]}</EventBadge>}

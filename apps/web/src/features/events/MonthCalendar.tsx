@@ -1,3 +1,4 @@
+import { isAllDay } from '@gentle-brothers/shared'
 import type { EventListItem } from '@gentle-brothers/shared'
 import { Link } from 'react-router'
 import { cn } from '@/lib/utils'
@@ -65,7 +66,7 @@ export function MonthCalendar({
                     e.isTarget ? 'border-highlight' : 'border-muted-foreground text-muted-foreground',
                   )}
                 >
-                  {toKstParts(e.startsAt).date === date && `${toKstParts(e.startsAt).time} `}
+                  {toKstParts(e.startsAt).date === date && !isAllDay(e) && `${toKstParts(e.startsAt).time} `}
                   {e.title}
                 </Link>
               ))}

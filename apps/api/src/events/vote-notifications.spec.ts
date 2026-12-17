@@ -5,7 +5,7 @@ const user = (over: object = {}) =>
   ({ id: 'u', role: 'MEMBER', status: 'ACTIVE', memberType: 'REGULAR', partId: 'p', isPartLeader: true, position: 'TUTTI', ...over }) as never;
 const event = (over: object = {}) => ({
   id: 'e', title: '정기연습', type: 'REHEARSAL' as const, targetScope: 'ALL' as const, targetParts: [], createdById: 'other',
-  startsAt: new Date(Date.now() + 48 * HOUR), ...over,
+  startsAt: new Date(Date.now() + 48 * HOUR), endsAt: new Date(Date.now() + 51 * HOUR), ...over,
 });
 
 describe('참석 투표 알림', () => {
@@ -41,6 +41,12 @@ describe('참석 투표 알림', () => {
       'EVENT_CREATED:e', 'VOTE_REMINDER:e:1d', 'VOTE_REMINDER:f:3d', 'VOTE_REMINDER:f:1d',
     ]);
     expect(jobs[0]).not.toHaveProperty('eventId');
+  });
+
+  it('종일 일정의 사전 알림은 0시가 아니라 9시에 보낸다', async () => {
+    await service.created([event({ startsAt: new Date('2099-01-12T00:00:00+09:00'), endsAt: new Date('2099-01-13T23:59:00+09:00') })]);
+    const jobs = queue.scheduleNew.mock.calls[0]![0] as { runAt: Date }[];
+    expect(jobs[1]!.runAt).toEqual(new Date('2099-01-09T09:00:00+09:00'));
   });
 
   it('미투표자에게만 보내고, 알림이 간 단원 수를 돌려준다', async () => {
