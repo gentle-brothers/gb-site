@@ -14,3 +14,13 @@ export interface VoteRoster {
   parts: { id: string; name: string; abbreviation: string | null; section: PartSection | null }[];
   members: { id: string; name: string; partId: string | null; response: VoteResponse | null }[];
 }
+
+/** 미투표자 알림을 다시 보낼 수 있을 때까지의 시간(분) */
+export const VOTE_NUDGE_COOLDOWN_MIN = 60;
+
+/** 직접 보낸 결과. total은 그때의 미투표자, reached는 알림이 간 단원 수 */
+export interface VoteNudgeResult {
+  sentAt: string;
+  total: number;
+  reached: number;
+}

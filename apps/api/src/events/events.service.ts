@@ -1,3 +1,4 @@
+import { VoteNotificationsService } from './vote-notifications.service.js';
 import { randomUUIDv7 } from 'node:crypto';
 import {
   BadRequestException,
@@ -111,6 +112,7 @@ export class EventsService {
     private readonly venues: VenuesService,
     private readonly partGroups: PartGroupsService,
     private readonly concerts: ConcertsService,
+    private readonly notices: VoteNotificationsService,
   ) {}
 
   async formOptions(user: AuthUser): Promise<EventFormOptions> {
@@ -244,6 +246,7 @@ export class EventsService {
         : null,
       rules,
       canManage: canManage(user, targetOf(row)),
+      voteNudge: await this.notices.status(user, row),
       canViewAttendance:
         recordsAttendance(row) &&
         attendanceViewScope(user, { ...targetOf(row), createdById: row.createdById }) !== null,
@@ -293,6 +296,7 @@ export class EventsService {
       },
       include,
     });
+    await this.notices.created([row]);
     return toDto(row);
   }
 
@@ -340,6 +344,7 @@ export class EventsService {
       orderBy: { startsAt: 'asc' },
       include,
     });
+    await this.notices.created(rows);
     return rows.map(toDto);
   }
 
@@ -379,6 +384,7 @@ export class EventsService {
       },
       include,
     });
+    if (row.startsAt.getTime() !== current.startsAt.getTime()) await this.notices.rescheduled(row);
     return toDto(row);
   }
 

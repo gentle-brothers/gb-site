@@ -8,6 +8,7 @@ import type {
   VoteResponse,
 } from './index.js';
 import type { PieceDto } from './concerts.js';
+import type { VoteNudgeResult } from './votes.js';
 import type { PartSection } from './parts.js';
 import type { PartGroupOption } from './part-groups.js';
 import type { VenueOption } from './venues.js';
@@ -257,6 +258,8 @@ export interface EventDetailDto extends EventDto, MyEventState {
   canManage: boolean;
   /** 출석 현황을 볼 수 있다. 입장을 받지 않는 일정은 false */
   canViewAttendance: boolean;
+  /** 미투표자에게 알림을 보낼 수 있으면 마지막으로 보낸 결과, 보낼 수 없는 사람에게는 null */
+  voteNudge: { last: VoteNudgeResult | null } | null;
   /** 1부·2부의 참석 대상을 부르는 이름(예: '현악기', '전체'). 나누지 않았으면 null */
   segmentLabels: { first: string; second: string } | null;
   /** 1부·2부로 나눈 연습에서 내가 대상일 때의 출석 기준. 그 밖에는 null */

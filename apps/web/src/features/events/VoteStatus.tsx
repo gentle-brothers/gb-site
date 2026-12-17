@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { FormCard } from '@/features/registration/FormCard'
 import { cn } from '@/lib/utils'
 import { useVoteRoster } from './hooks'
+import { VoteNudge } from './VoteNudge'
 import { attending, bySection } from './roster'
 
 const NAME = 'border border-border bg-card px-2 py-0.5 text-caption'
@@ -152,6 +153,7 @@ export function VoteStatus({ event }: { event: EventDetailDto }) {
           </p>
         </>
       )}
+      <VoteNudge event={event} />
       {open && roster.data && (
         <RosterSheet {...open} roster={roster.data} onClose={() => setOpen(null)} />
       )}

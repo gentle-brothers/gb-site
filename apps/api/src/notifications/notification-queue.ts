@@ -53,6 +53,15 @@ export class NotificationQueue {
     });
   }
 
+  /** 새로 만든 일정의 알림을 한 번에 예약한다. */
+  async scheduleNew(inputs: ScheduleInput[], db: Prisma.TransactionClient = this.prisma) {
+    if (!inputs.length) return;
+    await db.notificationJob.createMany({
+      data: inputs.map(({ payload = {}, ...input }) => ({ ...input, payload })),
+      skipDuplicates: true,
+    });
+  }
+
   /** 아직 보내지 않은 일정 알림을 취소한다. 일정을 지우면 작업은 함께 지워져 부를 필요가 없다. */
   async cancelForEvent(eventId: string, types: NotificationJobType[], db: Prisma.TransactionClient = this.prisma) {
     await db.notificationJob.updateMany({
