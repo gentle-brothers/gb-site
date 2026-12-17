@@ -126,10 +126,11 @@ erDiagram
 
 - `invite_code`: 단원, 코드의 HMAC(`codeHash`, 조회용)과 AES-GCM 암호문(`codeEncrypted`, 운영진 표시용), 만료, 사용, 폐기 시각, 발급한 사람. 키는 `PHONE_ENCRYPTION_KEY`를 함께 쓴다. 행은 지우지 않는다(이력).
 - 유효한 코드는 사용, 폐기되지 않았고 만료 전이며 단원이 ACTIVE 또는 ON_LEAVE다. 발급은 `pg_advisory_xact_lock` 안에서 해 유효한 코드끼리 겹치지 않는다.
-- API(`/invites`, 운영진 이상): `GET /invites`(상태 NOT_ISSUED, PENDING, EXPIRED, JOINED), `POST /invites/members`(이름, 파트로 등록하고 발급), `POST /invites/:memberId`(발급, 재발급), `POST /invites/bulk`. 대상이 STAFF, ADMIN이면 관리자만(403 `ROLE_REQUIRED`).
+- API(`/invites`, 운영진 이상): `GET /invites`(상태 NOT_ISSUED, PENDING, EXPIRED, JOINED), `POST /invites/members`(이름, 파트로 등록하고 발급), `POST /invites/members/bulk`(여러 명, `dryRun`, 7일), `POST /invites/:memberId`(발급, 재발급), `POST /invites/bulk`. 대상이 STAFF, ADMIN이면 관리자만(403 `ROLE_REQUIRED`).
 - 로그인: 연결된 단원이 없는 계정(이전 방식의 승인 대기 포함)은 단원을 만들지 않고 30분짜리 서명 쿠키만 준 뒤 `/invite`로 보낸다. `POST /auth/invite`가 코드를 확인해 계정을 연결하고 세션을 만든다.
 - 입력 제한: 틀린 입력을 `invite_attempt`에 남긴다. 계정당 10분에 5번, 전체 1시간에 50번(429 `INVITE_LOCKED`).
 - 남은 정보: `privacyConsentedAt`이 없는 단원은 `GET/PUT /auth/profile`과 승인 대기 허용 API만 쓴다(403 `INFO_REQUIRED`). `/auth/me`의 `needsInfo`로 화면을 보낸다.
+- 남은 정보를 저장하면 `MEMBER_JOINED` 작업으로 활동 중인 운영진에게 알린다.
 - 첫 관리자: `pnpm --filter api build && pnpm --filter api invite:admin <이름> <파트>`.
 
 ### 5.0 판별 기준과 카카오톡 ID

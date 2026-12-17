@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { MemberType } from './index.js';
-import { nameSchema } from './registration.js';
+import { BULK_MAX_ROWS, nameSchema } from './registration.js';
 import { signupRequestSchema } from './signup.js';
 
 export const INVITE_CODE_LENGTH = 6;
@@ -65,4 +65,21 @@ export interface OnboardingInfo {
   kakaoTalkId: string | null;
   /** 운영진이 이미 적어 둔 번호가 있다. 값은 내려주지 않는다. */
   hasPhone: boolean;
+}
+
+/** 여러 명 초대. dryRun이면 저장하지 않고 줄마다 결과만 돌려준다. */
+export const inviteBulkSchema = z.object({
+  memberType: z.enum(['REGULAR', 'NEW']).default('NEW'),
+  dryRun: z.boolean().default(false),
+  rows: z
+    .array(z.object({ name: z.string().default(''), partId: z.string().default('') }))
+    .max(BULK_MAX_ROWS, { error: `한 번에 ${BULK_MAX_ROWS}명까지 초대할 수 있어요` }),
+});
+export type InviteBulkRequest = z.input<typeof inviteBulkSchema>;
+
+export interface InviteBulkRow {
+  status: 'OK' | 'DUPLICATE' | 'ERROR';
+  reason?: string;
+  /** 만든 경우에만 */
+  invite?: InviteDto & { memberId: string };
 }

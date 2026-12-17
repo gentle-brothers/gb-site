@@ -20,6 +20,7 @@ import { SchedulePage } from '@/pages/SchedulePage'
 import { RulesPage } from '@/pages/staff/RulesPage'
 import { MembersPage } from '@/pages/staff/MembersPage'
 import { MemberNewPage } from '@/pages/staff/MemberNewPage'
+import { InvitesPage } from '@/pages/staff/InvitesPage'
 import { PartsPage } from '@/pages/staff/PartsPage'
 import { StaffMenuPage } from '@/pages/staff/StaffMenuPage'
 import { PrivacyPage } from '@/pages/PrivacyPage'
@@ -62,6 +63,7 @@ export const router = createBrowserRouter([
             element: <RequireStaff />,
             children: [
               { path: '/staff', element: <StaffMenuPage /> },
+              { path: '/staff/invites', element: <InvitesPage /> },
               { path: '/staff/promotions', element: <PromotionsPage /> },
               { path: '/staff/approvals', element: <ApprovalsPage /> },
               { path: '/staff/approvals/:id', element: <ApprovalsPage /> },

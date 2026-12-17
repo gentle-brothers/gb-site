@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
-import { inviteMemberSchema, registerMemberSchema, Role, todayKst } from '@gentle-brothers/shared';
+import { inviteBulkSchema, inviteMemberSchema, registerMemberSchema, Role, todayKst } from '@gentle-brothers/shared';
 import type { z } from 'zod';
 import { CurrentUser, type AuthUser } from '../common/current-user.decorator.js';
 import { Roles } from '../common/roles.decorator.js';
@@ -37,6 +37,17 @@ export class InvitesController {
     );
   }
 
+  /** 여러 명을 등록하고 7일 코드를 만든다. */
+  @Post('members/bulk')
+  @HttpCode(200)
+  inviteMany(
+    @CurrentUser() user: AuthUser,
+    @Body({ schema: inviteBulkSchema }) body: z.output<typeof inviteBulkSchema>,
+  ) {
+    return this.registration.inviteBulk(user.id, body);
+  }
+
+  /** 코드가 없는 기존 단원에게 발급 */
   @Post('bulk')
   @HttpCode(200)
   bulk(@CurrentUser() user: AuthUser) {

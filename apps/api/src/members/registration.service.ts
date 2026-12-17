@@ -16,6 +16,10 @@ import {
   type BulkRowResult,
   type DuplicateMember,
   type InviteDto,
+  type InviteBulkRow,
+  type inviteBulkSchema,
+  nameSchema,
+  todayKst,
   type MemberType,
   type Position,
 } from '@gentle-brothers/shared';
@@ -141,6 +145,58 @@ export class RegistrationService {
           accepted.map((input) => ({ id: randomUUID(), input })),
         );
         return response;
+      },
+      { timeout: 30_000 },
+    );
+  }
+
+  /** 이름과 파트로 여러 명을 초대한다. 정상인 줄만 등록하고 7일 코드를 만든다. */
+  async inviteBulk(actorId: string, input: z.output<typeof inviteBulkSchema>): Promise<{ rows: InviteBulkRow[] }> {
+    const run = async (db: Db) => {
+      const [parts, existing] = await Promise.all([
+        db.part.findMany({ select: { id: true } }),
+        db.member.findMany({
+          where: { status: { in: DUPLICATE_STATUSES }, mergedIntoId: null, partId: { not: null } },
+          select: { name: true, partId: true },
+        }),
+      ]);
+      const partIds = new Set(parts.map((p) => p.id));
+      const taken = new Set(existing.map((m) => key(m.name, m.partId!)));
+      const today = todayKst();
+      const accepted: { index: number; id: string; input: RegisterInput }[] = [];
+      const rows: InviteBulkRow[] = input.rows.map((row, index) => {
+        const name = nameSchema.safeParse(row.name);
+        if (!name.success) return { status: 'ERROR', reason: name.error.issues[0]!.message };
+        if (!partIds.has(row.partId)) return { status: 'ERROR', reason: '파트를 골라 주세요' };
+        const k = key(name.data, row.partId);
+        if (taken.has(k)) return { status: 'DUPLICATE', reason: '이미 등록된 단원이에요' };
+        taken.add(k);
+        accepted.push({
+          index,
+          id: randomUUID(),
+          input: registerMemberSchema.parse({
+            name: name.data,
+            partId: row.partId,
+            memberType: input.memberType,
+            joinedYear: Number(today.slice(0, 4)),
+            joinedMonth: Number(today.slice(5, 7)),
+          }),
+        });
+        return { status: 'OK' };
+      });
+      return { rows, accepted };
+    };
+
+    if (input.dryRun) return { rows: (await run(this.prisma)).rows };
+
+    return this.prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRawUnsafe(LOCK_SQL);
+        const { rows, accepted } = await run(tx);
+        await this.insert(tx, actorId, accepted);
+        const invites = await this.invites.issueManyWithin(tx, accepted.map((a) => a.id), actorId);
+        accepted.forEach((a, i) => (rows[a.index]!.invite = { ...invites[i]!, memberId: a.id }));
+        return { rows };
       },
       { timeout: 30_000 },
     );

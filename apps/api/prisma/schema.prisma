@@ -102,6 +102,7 @@ enum NotificationJobType {
   ATTENDANCE_REQUESTED
   PROMOTION_SUGGESTED
   SIGNUP_DECIDED
+  MEMBER_JOINED
 }
 
 enum NotificationJobStatus {

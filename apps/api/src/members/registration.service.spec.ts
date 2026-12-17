@@ -24,7 +24,7 @@ describe('RegistrationService', () => {
     $transaction: vi.fn(),
   };
   const cipher = { encrypt: vi.fn((v: string) => `enc(${v})`) };
-  const invites = { issueWithin: vi.fn() };
+  const invites = { issueWithin: vi.fn(), issueManyWithin: vi.fn() };
   const service = new RegistrationService(prisma as never, cipher as never, invites as never);
 
   const row = (over: Partial<Record<string, string>> = {}) => ({
@@ -49,6 +49,32 @@ describe('RegistrationService', () => {
       { id: TRUMPET, name: '트럼펫', isActive: false },
     ]);
     member.findMany.mockResolvedValue([]);
+  });
+
+  describe('inviteBulk', () => {
+    const rows = [
+      { name: '김하늘', partId: CELLO },
+      { name: '김하늘', partId: CELLO },
+      { name: '', partId: CELLO },
+      { name: '박서준', partId: 'nope' },
+    ];
+
+    it('미리보기는 줄마다 결과만 주고 저장하지 않는다', async () => {
+      part.findMany.mockResolvedValue([{ id: CELLO }]);
+      const result = await service.inviteBulk(ACTOR, { rows, dryRun: true, memberType: 'NEW' });
+      expect(result.rows.map((r) => r.status)).toEqual(['OK', 'DUPLICATE', 'ERROR', 'ERROR']);
+      expect(member.createMany).not.toHaveBeenCalled();
+    });
+
+    it('정상인 줄만 등록하고 코드를 붙여 준다', async () => {
+      part.findMany.mockResolvedValue([{ id: CELLO }]);
+      invites.issueManyWithin.mockResolvedValue([{ code: '111111', expiresAt: 'x' }]);
+      const result = await service.inviteBulk(ACTOR, { rows, dryRun: false, memberType: 'NEW' });
+      expect(member.createMany.mock.calls[0]![0].data).toHaveLength(1);
+      expect(member.createMany.mock.calls[0]![0].data[0]).toMatchObject({ name: '김하늘', memberType: 'NEW' });
+      expect(result.rows[0]!.invite).toMatchObject({ code: '111111' });
+      expect(result.rows[1]!.invite).toBeUndefined();
+    });
   });
 
   describe('bulk', () => {

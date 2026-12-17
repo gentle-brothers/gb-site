@@ -10,7 +10,8 @@ describe('InvitesService', () => {
   const member = { findUnique: vi.fn(), findMany: vi.fn() };
   const inviteCode = { updateMany: vi.fn(), findMany: vi.fn(), findFirst: vi.fn(), createMany: vi.fn() };
   const prisma = { member, inviteCode, $executeRawUnsafe: vi.fn(), $transaction: vi.fn() };
-  const service = new InvitesService(prisma as never, cipher);
+  const queue = { register: vi.fn(), schedule: vi.fn() };
+  const service = new InvitesService(prisma as never, cipher, queue as never);
   const target = (over = {}) => member.findUnique.mockResolvedValue({ role: 'MEMBER', status: 'ACTIVE', mergedIntoId: null, ...over });
 
   beforeEach(() => {
@@ -121,6 +122,17 @@ describe('InvitesService', () => {
       tx.authAccount.findUnique.mockResolvedValueOnce({ id: 'a2', memberId: 'x', member: { status: 'ACTIVE' } });
       await expect(service.redeem(account, '123456')).rejects.toMatchObject({ status: 409 });
     });
+  });
+
+  it('남은 정보를 적으면 운영진 알림을 예약한다', async () => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    Object.assign(member, { updateMany });
+    await service.completeOnboarding('m1', { kakaoTalkId: 'sky', privacyConsent: true } as never);
+    expect(queue.schedule).toHaveBeenCalledWith(expect.objectContaining({ type: 'MEMBER_JOINED', payload: { memberId: 'm1' } }));
+    updateMany.mockResolvedValue({ count: 0 });
+    queue.schedule.mockClear();
+    await expect(service.completeOnboarding('m1', { kakaoTalkId: 'sky' } as never)).rejects.toMatchObject({ status: 409 });
+    expect(queue.schedule).not.toHaveBeenCalled();
   });
 
   it('목록: 상태를 나누고, 운영진에게는 관리자의 코드를 비운다', async () => {

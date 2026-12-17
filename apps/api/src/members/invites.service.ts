@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import {
   ApiErrorCode,
   INVITE_LOCK_MINUTES,
@@ -20,7 +20,8 @@ import {
 import type { z } from 'zod';
 import type { AuthUser } from '../common/current-user.decorator.js';
 import { PhoneCipher } from '../common/phone-cipher.js';
-import type { Prisma } from '../generated/prisma/client.js';
+import type { NotificationJob, Prisma } from '../generated/prisma/client.js';
+import { NotificationQueue, type NotificationPlan } from '../notifications/notification-queue.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const HOUR = 3_600_000;
@@ -44,11 +45,18 @@ const unused = (now: Date) => ({ usedAt: null, revokedAt: null, expiresAt: { gt:
 
 /** 단원 초대 코드. 코드 값은 오류 메시지나 로그에 넣지 않는다. */
 @Injectable()
-export class InvitesService {
+export class InvitesService implements OnModuleInit {
+  private readonly logger = new Logger(InvitesService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly cipher: PhoneCipher,
+    private readonly queue: NotificationQueue,
   ) {}
+
+  onModuleInit() {
+    this.queue.register('MEMBER_JOINED', (job) => this.planJoined(job));
+  }
 
   /** 운영진 이상에게 보여 주는 초대 현황 */
   async list(user: AuthUser): Promise<InviteListItem[]> {
@@ -138,6 +146,12 @@ export class InvitesService {
     await tx.$executeRawUnsafe(LOCK_SQL);
     const [invite] = await this.create(tx, [memberId], actorId, INVITE_TTL_MS);
     return invite!;
+  }
+
+  /** 여러 명 초대용. 7일 코드를 한 번에 만든다. 권한은 부르는 쪽이 확인한다. */
+  async issueManyWithin(tx: Prisma.TransactionClient, memberIds: string[], actorId: string): Promise<InviteDto[]> {
+    await tx.$executeRawUnsafe(LOCK_SQL);
+    return this.create(tx, memberIds, actorId, BULK_TTL_MS);
   }
 
   /** 지금 쓸 수 있는 코드인지. 만료, 사용, 재발급 전 코드와 초대할 수 없는 단원의 코드는 null */
@@ -244,6 +258,42 @@ export class InvitesService {
     if (count === 0) {
       throw new ConflictException({ code: ApiErrorCode.MEMBER_STATE_INVALID, message: '이미 작성을 마쳤어요' });
     }
+    await this.joined(memberId);
+  }
+
+  /** 운영진에게 가입을 알린다. 예약에 실패해도 가입은 성공으로 둔다. */
+  private async joined(memberId: string) {
+    try {
+      await this.queue.schedule({
+        type: 'MEMBER_JOINED',
+        runAt: new Date(),
+        dedupeKey: `MEMBER_JOINED:${memberId}`,
+        payload: { memberId },
+      });
+    } catch (error) {
+      this.logger.error(`가입 알림 예약 실패 (${error instanceof Error ? error.name : 'Error'})`);
+    }
+  }
+
+  private async planJoined(job: NotificationJob): Promise<NotificationPlan> {
+    const { memberId } = job.payload as { memberId: string };
+    const member = await this.prisma.member.findUnique({
+      where: { id: memberId },
+      select: { name: true, part: { select: { name: true } } },
+    });
+    if (!member) return null;
+    const staff = await this.prisma.member.findMany({
+      where: { role: { in: [Role.STAFF, Role.ADMIN] }, status: MemberStatus.ACTIVE, id: { not: memberId } },
+      select: { id: true },
+    });
+    return {
+      memberIds: staff.map((s) => s.id),
+      message: {
+        title: '가입 완료',
+        body: `${member.name} 단원${member.part ? `(${member.part.name})` : ''}이 가입을 마쳤어요.`,
+        url: '/staff/invites',
+      },
+    };
   }
 
   /** 첫 관리자를 만드는 운영 스크립트용. 같은 이름과 파트의 단원이 있으면 그 단원을 관리자로 올린다. */
