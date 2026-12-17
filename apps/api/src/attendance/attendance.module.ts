@@ -11,12 +11,14 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
 import { AttendanceRequestNoticeService } from './attendance-request-notice.service.js';
 import { AttendanceApprovalController } from './attendance-approval.controller.js';
 import { AttendanceApprovalService } from './attendance-approval.service.js';
+import { AttendanceOverrideController } from './attendance-override.controller.js';
+import { AttendanceOverrideService } from './attendance-override.service.js';
 import { AttendanceRemindersService } from './attendance-reminders.service.js';
 
 @Module({
   imports: [NotificationsModule],
-  controllers: [AttendancePolicyController, AttendanceController, AttendanceHistoryController, AttendanceRosterController, AttendanceApprovalController],
-  providers: [AttendancePolicyService, AttendanceService, AttendanceHistoryService, AttendanceRosterService, AttendanceRemindersService, AttendanceRequestNoticeService, AttendanceApprovalService],
+  controllers: [AttendancePolicyController, AttendanceController, AttendanceHistoryController, AttendanceRosterController, AttendanceApprovalController, AttendanceOverrideController],
+  providers: [AttendancePolicyService, AttendanceService, AttendanceHistoryService, AttendanceRosterService, AttendanceRemindersService, AttendanceRequestNoticeService, AttendanceApprovalService, AttendanceOverrideService],
   exports: [AttendancePolicyService, AttendanceRemindersService],
 })
 export class AttendanceModule {}

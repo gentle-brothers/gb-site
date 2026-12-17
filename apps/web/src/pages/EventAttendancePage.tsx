@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { CHECK_IN_OPEN_BEFORE_MIN, type EventAttendanceDto } from '@gentle-brothers/shared'
-import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
+import { ChevronDownIcon, ChevronRightIcon, ChevronUpIcon } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { isStaffRole } from '@/app/navItems'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { AttendanceEditDialog } from '@/features/attendance/AttendanceEditDialog'
 import { useEventAttendance, useNow } from '@/features/attendance/hooks'
 import {
   BUCKETS,
@@ -31,6 +32,14 @@ const VOTE_LABEL = { ATTEND: '참석', ABSENT: '불참', UNDECIDED: '미정' }
 const time = (iso: string | null) => (iso ? toKstParts(iso).time : null)
 
 function Status({ member, endsAt, now }: { member: RosterMember; endsAt: string; now: number }) {
+  // 요약 숫자는 미출석으로 세지만, 고칠 사람을 찾을 수 있게 따로 보여 준다.
+  if (member.status === 'PENDING' || member.status === 'REJECTED') {
+    return (
+      <span className="border border-status-pending px-1.5 text-caption font-bold whitespace-nowrap text-status-pending">
+        {member.status === 'PENDING' ? '승인 대기' : '반려'}
+      </span>
+    )
+  }
   const bucket = bucketOf(member, endsAt, now)
   // 퇴장 전이고 아직 받는 중이면 '출석 중'
   const live = bucket === 'PRESENT' && !member.checkOutAt
@@ -43,7 +52,20 @@ function times({ checkInAt, checkOutAt }: RosterMember) {
   return checkOutAt ? `${time(checkInAt)} ~ ${time(checkOutAt)}` : `${time(checkInAt)} 입장`
 }
 
-/** 모임별 출석 현황 (ST-05). 상태 수정은 M3에서 다룬다. */
+/** 고칠 수 있으면 누를 수 있는 행 */
+function Row({ onClick, children }: { onClick?: () => void; children: ReactNode }) {
+  const className = 'flex w-full items-center gap-3 py-2.5 text-left'
+  return onClick ? (
+    <button type="button" onClick={onClick} className={cn(className, 'min-h-14')}>
+      {children}
+      <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+    </button>
+  ) : (
+    <div className={className}>{children}</div>
+  )
+}
+
+/** 모임별 출석 현황 (ST-05). 운영진은 이름을 눌러 출석을 고친다. */
 export function EventAttendancePage() {
   const { id = '' } = useParams()
   const { data: me } = useMe()
@@ -73,12 +95,23 @@ export function EventAttendancePage() {
           </Button>
         </div>
       )}
-      {data && <Roster data={data} table={isStaffRole(me?.role)} />}
+      {data && <Roster eventId={id} data={data} staff={isStaffRole(me?.role)} myId={me?.id} />}
     </div>
   )
 }
 
-function Roster({ data, table }: { data: EventAttendanceDto; table: boolean }) {
+function Roster({
+  eventId,
+  data,
+  staff: table,
+  myId,
+}: {
+  eventId: string
+  data: EventAttendanceDto
+  staff: boolean
+  myId?: string
+}) {
+  const [editing, setEditing] = useState<{ id: string; name: string; instrument: string } | null>(null)
   const now = useNow()
   const [filter, setFilter] = useState<Filter>(null)
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
@@ -108,6 +141,7 @@ function Roster({ data, table }: { data: EventAttendanceDto; table: boolean }) {
         <span className="text-caption text-muted-foreground">
           {!data.scored && '점수에 반영하지 않는 일정이에요. '}
           {open && '숫자를 누르면 그 명단만 보여요.'}
+          {open && table && ' 이름을 누르면 출석을 고칠 수 있어요.'}
         </span>
       </div>
       {open && (
@@ -179,18 +213,26 @@ function Roster({ data, table }: { data: EventAttendanceDto; table: boolean }) {
               <ul className="px-4">
                 {section.instruments.flatMap((instrument) =>
                   instrument.members.map((member) => (
-                    <li key={member.id} className="flex items-center gap-3 border-t border-border py-2.5">
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="text-body font-bold">
-                          {member.name}{' '}
-                          <span className="text-caption font-normal text-muted-foreground">{instrument.name}</span>
+                    <li key={member.id} className="border-t border-border">
+                      <Row
+                        onClick={
+                          table && open && member.id !== myId
+                            ? () => setEditing({ id: member.id, name: member.name, instrument: instrument.name })
+                            : undefined
+                        }
+                      >
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="text-body font-bold">
+                            {member.name}{' '}
+                            <span className="text-caption font-normal text-muted-foreground">{instrument.name}</span>
+                          </span>
+                          {open && <span className="text-caption text-muted-foreground">{times(member)}</span>}
                         </span>
-                        {open && <span className="text-caption text-muted-foreground">{times(member)}</span>}
-                      </span>
-                      {isMissed(member, now) && (
-                        <span className="text-caption font-bold whitespace-nowrap text-destructive">참석 투표</span>
-                      )}
-                      {open && <Status member={member} endsAt={endsAt} now={now} />}
+                        {isMissed(member, now) && (
+                          <span className="text-caption font-bold whitespace-nowrap text-destructive">참석 투표</span>
+                        )}
+                        {open && <Status member={member} endsAt={endsAt} now={now} />}
+                      </Row>
                     </li>
                   )),
                 )}
@@ -205,7 +247,7 @@ function Roster({ data, table }: { data: EventAttendanceDto; table: boolean }) {
           <Table>
             <TableHeader>
               <TableRow>
-                {['파트', '악기', '이름', '투표', '상태', '입장', '퇴장'].map((head) => (
+                {['파트', '악기', '이름', '투표', '상태', '입장', '퇴장', ''].map((head) => (
                   <TableHead key={head}>{head}</TableHead>
                 ))}
               </TableRow>
@@ -224,6 +266,16 @@ function Roster({ data, table }: { data: EventAttendanceDto; table: boolean }) {
                       <TableCell>{open ? <Status member={member} endsAt={endsAt} now={now} /> : '-'}</TableCell>
                       <TableCell>{time(member.checkInAt) ?? '-'}</TableCell>
                       <TableCell>{time(member.checkOutAt) ?? '-'}</TableCell>
+                      <TableCell>
+                        {open && member.id !== myId && (
+                          <Button
+                            variant="outline"
+                            onClick={() => setEditing({ id: member.id, name: member.name, instrument: instrument.name })}
+                          >
+                            수정하기
+                          </Button>
+                        )}
+                      </TableCell>
                     </TableRow>
                   )),
                 ),
@@ -232,6 +284,7 @@ function Roster({ data, table }: { data: EventAttendanceDto; table: boolean }) {
           </Table>
         </div>
       )}
+      {editing && <AttendanceEditDialog eventId={eventId} member={editing} onClose={() => setEditing(null)} />}
     </>
   )
 }

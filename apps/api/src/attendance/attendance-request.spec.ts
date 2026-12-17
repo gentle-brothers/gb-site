@@ -43,6 +43,21 @@ describe('임시 출석', () => {
     await expect(service.request(user, 'e', { reason: 'OTHER' })).rejects.toMatchObject({ status: 422 });
   });
 
+  it('운영진이 정한 상태는 퇴장해도 남고, 결석 처리한 단원은 입장할 수 없다', async () => {
+    const policy = { lateAfterMin: 10, earlyLeaveBeforeMin: 10, scorePresent: 1, scoreLate: 0.5, scoreLateAndEarly: 0.5 };
+    prisma.event.findUnique.mockResolvedValue({ ...event(-30), policy });
+    prisma.attendance.updateMany.mockResolvedValue({ count: 1 });
+    // 30분 늦게 들어왔지만 운영진이 출석으로 고쳤다.
+    prisma.attendance.findUnique.mockResolvedValue({
+      id: 'a', eventId: 'e', status: 'PRESENT', score: 1, checkInAt: new Date(), checkOutAt: null,
+    });
+    await service.checkOut(user, 'e', { lat: 0, lng: 0 });
+    expect(prisma.attendance.updateMany.mock.calls[0]![0].data).not.toHaveProperty('status');
+
+    prisma.attendance.findUnique.mockResolvedValue({ id: 'a', status: 'ABSENT', checkInAt: null });
+    await expect(service.checkIn(user, 'e', { lat: 0, lng: 0 })).rejects.toMatchObject({ status: 422 });
+  });
+
   it('알림은 같은 파트의 파트장에게만 보내고, 파트장이 없으면 예약하지 않는다', async () => {
     prisma.member.count.mockResolvedValueOnce(0);
     await expect(notices.requested(user, 'r')).resolves.toEqual({ hasLeader: false });

@@ -169,6 +169,7 @@ erDiagram
 - 모임별 출석 현황은 `GET /events/:id/attendance`. 볼 수 있는 범위는 `attendanceViewScope`로 판단하고 권한이 없으면 403 `ROLE_REQUIRED`다.
 - 내 출석 기록은 `GET /attendance/me?year=`(신입 허용). 결석은 행을 만들지 않고, 끝난 모임 중 그때 대상이었는데 기록이 없는 것으로 계산한다(`memberStateAt`).
 - 임시 출석은 status=PENDING, 점수 없음. 승인되면 입장 시각 기준으로 다시 계산한다. 신청은 `POST /events/:id/attendance-request`(사유, 메모)이고 `checkInAt`에 신청 시각을 남긴다. 승인할 때는 `calculateApprovedRequest`를 쓴다(퇴장 기록이 없으면 정상 퇴장). 파트장 알림은 `ATTENDANCE_REQUESTED` 작업으로 보낸다. 승인은 `GET /attendance-requests`, `POST /attendance-requests/:id/approve|reject`(운영진, 파트장은 자기 파트)이고 `attendance_log`에 남긴다.
+- 운영진 수정은 `GET`·`PUT /events/:eventId/attendance/:memberId`다. 상태와 시각, 사유를 받고 점수는 상태로 정한다. 본인 기록은 403, 대기 중인 임시 출석을 고치면 신청도 처리한 것으로 남긴다. 운영진이 정한 상태는 그 뒤 퇴장을 눌러도 바꾸지 않고, 결석으로 처리한 단원은 입장할 수 없다. 입장 시각으로 상태를 정하는 함수(`attendanceStatusOf`)는 shared에 두고 화면과 같이 쓴다.
 - 운영진이 출석 상태를 수정하면 재계산하고 `AttendanceLog`를 남긴다.
 
 ### 6.0.3 일정 (ST-04)

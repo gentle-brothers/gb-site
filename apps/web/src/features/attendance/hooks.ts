@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { CheckLocationInput } from '@gentle-brothers/shared'
 import {
+  getAttendanceRecord,
   getAttendanceRequests,
   getEventAttendance,
   getMyAttendance,
   postAttendanceDecision,
   postAttendanceRequest,
   postCheck,
+  putAttendance,
 } from './api'
 
 /** 입장, 퇴장. 결과와 상관없이 일정의 내 기록을 새로 받는다. */
@@ -43,6 +45,25 @@ export function useDecideRequest() {
   return useMutation({
     mutationFn: postAttendanceDecision,
     onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['events'] })
+      return queryClient.invalidateQueries({ queryKey: ['attendance'] })
+    },
+  })
+}
+
+/** 운영진이 고칠 단원 한 명의 출석. 고친 값이 덮이지 않게 열 때만 받는다. */
+export const useAttendanceRecord = (eventId: string, memberId: string) =>
+  useQuery({
+    queryKey: ['attendance', 'record', eventId, memberId],
+    queryFn: () => getAttendanceRecord(eventId, memberId),
+    gcTime: 0,
+  })
+
+export function useSaveAttendance() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: putAttendance,
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['events'] })
       return queryClient.invalidateQueries({ queryKey: ['attendance'] })
     },
