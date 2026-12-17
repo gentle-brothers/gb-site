@@ -1,3 +1,4 @@
+import { isAllDay } from '@gentle-brothers/shared'
 import type { EventDetailDto } from '@gentle-brothers/shared'
 import { toKstParts, VOTE_LABEL } from './labels'
 import { VoteSegment } from './VoteSegment'
@@ -25,7 +26,7 @@ export function VoteCard({ event }: { event: EventDetailDto }) {
       <h2 className="text-body font-bold">참석하시나요?</h2>
       <VoteSegment eventId={event.id} value={event.myVote} />
       <p className="text-caption text-muted-foreground">
-        {toKstParts(event.startsAt).time} 시작 전까지 바꿀 수 있어요.
+        {isAllDay(event) ? '전날까지 바꿀 수 있어요.' : `${toKstParts(event.startsAt).time} 시작 전까지 바꿀 수 있어요.`}
       </p>
     </section>
   )

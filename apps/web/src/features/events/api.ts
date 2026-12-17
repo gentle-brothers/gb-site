@@ -7,8 +7,7 @@ import type {
   EventListItem,
   EventListPage,
   VoteInput,
-  VoteRoster,
-} from '@gentle-brothers/shared'
+  VoteRoster, VoteNudgeResult } from '@gentle-brothers/shared'
 import { api } from '@/lib/api'
 
 const json = (method: string, body: unknown): RequestInit => ({
@@ -40,3 +39,6 @@ export const createEvents = (body: EventBulkInput) =>
 export const updateEvent = (id: string, body: EventInput) =>
   api<EventDto>(`/events/${id}`, json('PUT', body))
 export const deleteEvent = (id: string) => api<void>(`/events/${id}`, { method: 'DELETE' })
+
+export const postVoteNudge = (eventId: string) =>
+  api<VoteNudgeResult>(`/events/${eventId}/vote-nudge`, { method: 'POST' })

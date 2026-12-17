@@ -15,6 +15,7 @@ import {
   memberWindow,
   recordsAttendance,
   type AttendanceDto,
+  type AttendanceRequestInput,
   type CheckLocationInput,
 } from '@gentle-brothers/shared';
 import type { AuthUser } from '../common/current-user.decorator.js';
@@ -118,6 +119,39 @@ export class AttendanceService {
     return toDto({ ...current, ...data }, distanceM);
   }
 
+  /**
+   * 임시 출석 (ATT-02). 위치를 뺀 검사는 입장과 같고, 승인 전까지 점수가 없다.
+   * 신청 시각을 입장 시각으로 남긴다. 알림은 부른 쪽이 예약한 job으로 간다.
+   */
+  async request(user: AuthUser, eventId: string, { reason, memo }: AttendanceRequestInput): Promise<string> {
+    const now = new Date();
+    await this.verifyWindow(user, eventId, now, 0);
+    const current = await this.prisma.attendance.findUnique({
+      where: { eventId_memberId: { eventId, memberId: user.id } },
+    });
+    if (current?.checkInAt) throw alreadyCheckedIn();
+
+    const data = { checkInAt: now, status: AttendanceStatus.PENDING, score: null };
+    const request = { reason, memo: memo || null };
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        let attendanceId = current?.id;
+        if (attendanceId) {
+          const { count } = await tx.attendance.updateMany({ where: { id: attendanceId, checkInAt: null }, data });
+          if (count === 0) throw alreadyCheckedIn();
+        } else {
+          attendanceId = (await tx.attendance.create({ data: { eventId, memberId: user.id, ...data } })).id;
+        }
+        return (await tx.attendanceRequest.create({ data: { attendanceId, ...request } })).id;
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw alreadyCheckedIn();
+      }
+      throw error;
+    }
+  }
+
   /** 입장, 퇴장에 공통인 검사. 순서: 대상 단원 → 시간창 → 반경. 중복은 부른 쪽이 본다. */
   private async verify(
     user: AuthUser,
@@ -126,6 +160,20 @@ export class AttendanceService {
     now: Date,
     closeAfterMin: number,
   ) {
+    const { event, window } = await this.verifyWindow(user, eventId, now, closeAfterMin);
+    const distanceM = Math.round(distanceMeters(event.venue, location));
+    if (distanceM > event.venue.radiusM) {
+      throw new UnprocessableEntityException({
+        code: ApiErrorCode.ATTENDANCE_OUT_OF_RANGE,
+        message: '모임 장소에서 너무 멀어요',
+        details: { distanceM },
+      });
+    }
+    return { event, window, distanceM };
+  }
+
+  /** 위치를 뺀 검사: 대상 단원 → 시간창 */
+  private async verifyWindow(user: AuthUser, eventId: string, now: Date, closeAfterMin: number) {
     const event = await this.prisma.event.findUnique({
       where: { id: eventId },
       include: {
@@ -182,14 +230,6 @@ export class AttendanceService {
       });
     }
 
-    const distanceM = Math.round(distanceMeters(event.venue, location));
-    if (distanceM > event.venue.radiusM) {
-      throw new UnprocessableEntityException({
-        code: ApiErrorCode.ATTENDANCE_OUT_OF_RANGE,
-        message: '모임 장소에서 너무 멀어요',
-        details: { distanceM },
-      });
-    }
-    return { event, window, distanceM };
+    return { event, window };
   }
 }

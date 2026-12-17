@@ -7,6 +7,7 @@ import {
 } from '@gentle-brothers/shared'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
+import { toast } from '@/components/ui/toast'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { useAttendancePolicy, useSaveAttendancePolicy } from '@/features/attendance-policy/hooks'
@@ -107,7 +108,8 @@ function RulesForm({ policy }: { policy: AttendancePolicyDto }) {
   const saved = draftOf(policy)
   const [draft, setDraft] = useState<Draft>(saved)
   const [errors, setErrors] = useState<Errors>({})
-  const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+  /** 실패한 이유. 성공은 toast로 알린다. */
+  const [message, setMessage] = useState<string | null>(null)
 
   const dirty = (Object.keys(saved) as (keyof Draft)[]).some((key) => draft[key] !== saved[key])
   const set = (key: keyof Draft) => (value: string) => {
@@ -135,15 +137,15 @@ function RulesForm({ policy }: { policy: AttendancePolicyDto }) {
         next[key] ??= issue.message
       }
       setErrors(next)
-      return setMessage({ kind: 'error', text: '입력을 확인해 주세요.' })
+      return setMessage('입력을 확인해 주세요.')
     }
     setErrors({})
     save.mutate(parsed.data, {
       onSuccess: (result) => {
         setDraft(draftOf(result))
-        setMessage({ kind: 'ok', text: '저장했어요. 이후에 만드는 일정부터 새 규칙이 적용돼요.' })
+        toast.add({ title: '수정 완료했어요', description: '이후에 만드는 일정부터 새 규칙이 적용돼요.' })
       },
-      onError: () => setMessage({ kind: 'error', text: '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.' }),
+      onError: () => setMessage('저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
     })
   }
 
@@ -228,8 +230,8 @@ function RulesForm({ policy }: { policy: AttendancePolicyDto }) {
       </div>
 
       {message && (
-        <p role={message.kind === 'error' ? 'alert' : 'status'} className={cn('text-label', message.kind === 'error' ? 'text-destructive' : 'text-highlight-text')}>
-          {message.text}
+        <p role="alert" className="text-label text-destructive">
+          {message}
         </p>
       )}
 

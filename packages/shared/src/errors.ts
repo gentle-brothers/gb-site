@@ -62,6 +62,8 @@ export const ApiErrorCode = {
   MEMBER_STATE_INVALID: 'MEMBER_STATE_INVALID',
   /** 승인 뒤 출석, 투표 기록이 있어 되돌릴 수 없다. */
   APPROVAL_NOT_REVERTIBLE: 'APPROVAL_NOT_REVERTIBLE',
+  /** 이미 승인하거나 반려한 임시 출석 신청이다. */
+  ATTENDANCE_REQUEST_DECIDED: 'ATTENDANCE_REQUEST_DECIDED',
 } as const;
 export type ApiErrorCode = (typeof ApiErrorCode)[keyof typeof ApiErrorCode];
 

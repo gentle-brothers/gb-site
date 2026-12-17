@@ -8,6 +8,7 @@ import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import type { CheckKind } from './api'
 import { useCheck, useLocation, useNow } from './hooks'
+import { TempRequestDialog } from './TempRequestDialog'
 import { dockState, needsLocation, type Tone } from './state'
 
 const toneClass: Record<Tone, string> = {
@@ -71,6 +72,11 @@ function Dock({ event, className }: { event: EventDetailDto; className?: string 
       <Button className={BUTTON} disabled={!state.action || check.isPending} onClick={press}>
         {state.button}
       </Button>
+      {state.tempLink && (
+        <button type="button" onClick={() => setDialog('temp')} className="min-h-11 text-label font-bold text-highlight-text">
+          장소에 있는데 안 눌리나요? 임시 출석
+        </button>
+      )}
 
       <Dialog open={dialog === 'early'} onOpenChange={(open) => !open && setDialog(null)}>
         <DialogContent className={SHEET}>
@@ -89,27 +95,14 @@ function Dock({ event, className }: { event: EventDetailDto; className?: string 
         </DialogContent>
       </Dialog>
 
-      <Dialog open={dialog === 'temp'} onOpenChange={(open) => !open && setDialog(null)}>
-        <DialogContent className={SHEET}>
-          <DialogTitle>임시 출석은 준비 중이에요</DialogTitle>
-          <DialogDescription>지금은 앱에서 신청할 수 없어요. 운영진에게 말씀해 주세요.</DialogDescription>
-          <div className="text-label font-normal">
-            <p className="font-bold">위치 권한 켜는 법</p>
-            <p>아이폰: 설정 → 개인정보 보호 및 보안 → 위치 서비스</p>
-            <p>안드로이드: 주소창 왼쪽 버튼 → 권한 → 위치</p>
-          </div>
-          <Button
-            className={BUTTON}
-            onClick={() => {
-              setDialog(null)
-              refresh()
-            }}
-          >
-            위치 다시 확인하기
-          </Button>
-          <DialogClose render={<Button variant="outline" />}>닫기</DialogClose>
-        </DialogContent>
-      </Dialog>
+      {dialog === 'temp' && (
+        <TempRequestDialog
+          eventId={event.id}
+          initialReason={location.kind === 'unavailable' && location.denied ? 'PERMISSION_DENIED' : 'LOCATION_UNAVAILABLE'}
+          className={SHEET}
+          onClose={() => setDialog(null)}
+        />
+      )}
     </div>
   )
 }

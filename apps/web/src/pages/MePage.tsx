@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { AuthProvider, MemberStatus } from '@gentle-brothers/shared'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/PageHeader'
@@ -71,6 +71,12 @@ export function MePage() {
 
       <div className="space-y-10 px-5 pb-10">
         {me && me.status !== MemberStatus.PENDING && <MyAttendanceCard />}
+
+        {me?.isPartLeader && (
+          <Button variant="outline" className="w-full" nativeButton={false} render={<Link to="/attendance-requests" />}>
+            임시 출석 승인 보기
+          </Button>
+        )}
 
         <NotificationSettings />
 

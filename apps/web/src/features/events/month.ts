@@ -1,6 +1,9 @@
 import type { EventListItem } from '@gentle-brothers/shared'
 import { toKstParts } from './labels'
 
+/** 일정 목록에서 보던 달과 탭을 저장하는 sessionStorage 키 */
+export const SCHEDULE_SEARCH_KEY = 'gb-schedule-search'
+
 const pad = (n: number) => String(n).padStart(2, '0')
 
 /** 한국 시간 기준 오늘 'YYYY-MM-DD' */

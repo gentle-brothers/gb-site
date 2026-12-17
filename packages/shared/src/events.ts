@@ -8,6 +8,7 @@ import type {
   VoteResponse,
 } from './index.js';
 import type { PieceDto } from './concerts.js';
+import type { VoteNudgeResult } from './votes.js';
 import type { PartSection } from './parts.js';
 import type { PartGroupOption } from './part-groups.js';
 import type { VenueOption } from './venues.js';
@@ -202,6 +203,14 @@ export function memberWindow(
   };
 }
 
+const kstClock = (iso: string) => new Date(Date.parse(iso) + 9 * 3600_000).toISOString().slice(11, 16);
+
+/** 종일 일정은 한국 시간 0시에 시작해 23:59에 끝나게 저장한다. */
+export const ALL_DAY_TIME = { start: '00:00', end: '23:59' } as const;
+
+export const isAllDay = ({ startsAt, endsAt }: { startsAt: string; endsAt: string }) =>
+  kstClock(startsAt) === ALL_DAY_TIME.start && kstClock(endsAt) === ALL_DAY_TIME.end;
+
 /** 일정 목록 조회. from 이후에 끝나고 to 전에 시작하는 일정을 시작이 가까운 순으로 준다. */
 export const eventListQuerySchema = z
   .object({
@@ -257,6 +266,8 @@ export interface EventDetailDto extends EventDto, MyEventState {
   canManage: boolean;
   /** 출석 현황을 볼 수 있다. 입장을 받지 않는 일정은 false */
   canViewAttendance: boolean;
+  /** 미투표자에게 알림을 보낼 수 있으면 마지막으로 보낸 결과, 보낼 수 없는 사람에게는 null */
+  voteNudge: { last: VoteNudgeResult | null } | null;
   /** 1부·2부의 참석 대상을 부르는 이름(예: '현악기', '전체'). 나누지 않았으면 null */
   segmentLabels: { first: string; second: string } | null;
   /** 1부·2부로 나눈 연습에서 내가 대상일 때의 출석 기준. 그 밖에는 null */
@@ -265,6 +276,8 @@ export interface EventDetailDto extends EventDto, MyEventState {
   votes: { attend: number; absent: number; undecided: number; none: number };
   /** 내 입장, 퇴장 시각. 출석 기록이 없으면 null */
   myRecord: { checkInAt: string | null; checkOutAt: string | null } | null;
+  /** 내 임시 출석이 승인 대기일 때, 알림을 받을 파트장이 있는지. 대기가 아니면 null */
+  myRequest: { hasLeader: boolean } | null;
   /** 이 일정에 적용되는 지각, 조퇴 기준(분) */
   rules: { lateAfterMin: number; earlyLeaveBeforeMin: number };
 }

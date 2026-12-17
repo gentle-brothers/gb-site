@@ -9,6 +9,6 @@ import { PushService } from './push.service.js';
 @Module({
   controllers: [PushController, JobsController],
   providers: [PushService, NotificationQueue, NotificationRunner, InternalSecretGuard],
-  exports: [PushService, NotificationQueue],
+  exports: [PushService, NotificationQueue, NotificationRunner],
 })
 export class NotificationsModule {}

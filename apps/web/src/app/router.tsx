@@ -1,4 +1,5 @@
 import { createBrowserRouter } from 'react-router'
+import { AttendanceRequestsPage } from '@/pages/AttendanceRequestsPage'
 import { AttendancePage } from '@/pages/AttendancePage'
 import { HomePage } from '@/pages/HomePage'
 import { LoginPage } from '@/pages/LoginPage'
@@ -50,6 +51,8 @@ export const router = createBrowserRouter([
             children: [{ path: '/scores', element: <PlaceholderPage title="악보" /> }],
           },
           { path: '/me', element: <MePage /> },
+          // 운영진과 파트장. 권한은 API가 검사한다.
+          { path: '/attendance-requests', element: <AttendanceRequestsPage /> },
           {
             element: <RequireStaff />,
             children: [

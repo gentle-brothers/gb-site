@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import type { EventListItem } from '@gentle-brothers/shared'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Link, useLocation, useSearchParams } from 'react-router'
@@ -10,7 +11,7 @@ import { EventCard } from '@/features/events/EventCard'
 import { useEventFormOptions, useEvents } from '@/features/events/hooks'
 import { formatDay } from '@/features/events/labels'
 import { MonthCalendar } from '@/features/events/MonthCalendar'
-import { eventsOn, monthRange, shiftMonth, todayKst } from '@/features/events/month'
+import { SCHEDULE_SEARCH_KEY, eventsOn, monthRange, shiftMonth, todayKst } from '@/features/events/month'
 import { cn } from '@/lib/utils'
 
 function Section({ title, events, past }: { title: string; events: EventListItem[]; past: boolean }) {
@@ -37,6 +38,9 @@ export function SchedulePage() {
   const [params, setParams] = useSearchParams()
   const today = todayKst()
   const view = params.get('view') === 'calendar' ? 'calendar' : 'list'
+  // 상세의 '일정으로'가 보던 달과 탭으로 돌아올 수 있게 남긴다.
+  const search = params.size ? `?${params}` : ''
+  useEffect(() => sessionStorage.setItem(SCHEDULE_SEARCH_KEY, search), [search])
   const asked = params.get('month')
   const month = asked && /^\d{4}-(0[1-9]|1[0-2])$/.test(asked) ? asked : today.slice(0, 7)
   // 고른 날짜가 없으면 이번 달은 오늘

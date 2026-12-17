@@ -12,6 +12,7 @@ import {
 import { CurrentUser, type AuthUser } from '../common/current-user.decorator.js';
 import { AllowNewMember } from '../common/member-access.decorator.js';
 import { EventsService } from './events.service.js';
+import { VoteNotificationsService } from './vote-notifications.service.js';
 import { VotesService } from './votes.service.js';
 
 /**
@@ -23,6 +24,7 @@ export class EventsController {
   constructor(
     private readonly events: EventsService,
     private readonly votes: VotesService,
+    private readonly notices: VoteNotificationsService,
   ) {}
 
   @Get('form-options')
@@ -59,6 +61,12 @@ export class EventsController {
     @Body({ schema: voteInputSchema }) body: VoteInput,
   ) {
     return this.votes.vote(user, id, body);
+  }
+
+  /** 미투표자에게 알림 보내기. 운영진과 파트 일정을 만든 담당만(서비스에서 검사) */
+  @Post(':id/vote-nudge')
+  nudge(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.notices.nudge(user, id);
   }
 
   @Post()

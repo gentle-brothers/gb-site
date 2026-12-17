@@ -40,6 +40,9 @@ import {
   targetMembersWhere,
 } from './event-access.js';
 import { VenuesService } from './venues.service.js';
+import { countPartLeaders } from '../attendance/part-leaders.js';
+import { AttendanceRemindersService } from '../attendance/attendance-reminders.service.js';
+import { VoteNotificationsService } from './vote-notifications.service.js';
 
 const include = {
   venue: { select: { id: true, name: true } },
@@ -111,6 +114,8 @@ export class EventsService {
     private readonly venues: VenuesService,
     private readonly partGroups: PartGroupsService,
     private readonly concerts: ConcertsService,
+    private readonly notices: VoteNotificationsService,
+    private readonly reminders: AttendanceRemindersService,
   ) {}
 
   async formOptions(user: AuthUser): Promise<EventFormOptions> {
@@ -242,8 +247,13 @@ export class EventsService {
             checkOutAt: myAttendance.checkOutAt?.toISOString() ?? null,
           }
         : null,
+      myRequest:
+        myAttendance?.status === 'PENDING'
+          ? { hasLeader: (await countPartLeaders(this.prisma, user)) > 0 }
+          : null,
       rules,
       canManage: canManage(user, targetOf(row)),
+      voteNudge: await this.notices.status(user, row),
       canViewAttendance:
         recordsAttendance(row) &&
         attendanceViewScope(user, { ...targetOf(row), createdById: row.createdById }) !== null,
@@ -293,6 +303,8 @@ export class EventsService {
       },
       include,
     });
+    await this.notices.created([row]);
+    await this.reminders.created([row.id]);
     return toDto(row);
   }
 
@@ -340,6 +352,8 @@ export class EventsService {
       orderBy: { startsAt: 'asc' },
       include,
     });
+    await this.notices.created(rows);
+    await this.reminders.created(rows.map((r) => r.id));
     return rows.map(toDto);
   }
 
@@ -379,6 +393,8 @@ export class EventsService {
       },
       include,
     });
+    if (row.startsAt.getTime() !== current.startsAt.getTime() || row.endsAt.getTime() !== current.endsAt.getTime()) await this.notices.rescheduled(row);
+    await this.reminders.updated(row.id);
     return toDto(row);
   }
 

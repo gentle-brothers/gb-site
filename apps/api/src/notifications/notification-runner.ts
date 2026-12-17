@@ -2,8 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { isEventTarget, memberWindow, MemberStatus, NotificationJobType } from '@gentle-brothers/shared';
 import type { NotificationJob, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { NotificationQueue } from './notification-queue.js';
+import { NotificationQueue, type NotificationPlan } from './notification-queue.js';
 import { PushService } from './push.service.js';
+
+type Target = Pick<NotificationJob, 'id' | 'type' | 'eventId' | 'dedupeKey'>;
 
 const BATCH = 50;
 const MAX_ATTEMPTS = 3;
@@ -89,15 +91,8 @@ export class NotificationRunner {
   private async process(job: NotificationJob): Promise<Result> {
     const plan = await this.queue.handler(job.type)!(job);
     if (!plan) return { status: 'CANCELED' };
-    const memberIds = await this.recipients(job, plan.memberIds);
     const delivered = deliveredOf(job);
-    const subscriptions = await this.prisma.pushSubscription.findMany({
-      where: { memberId: { in: memberIds }, id: { notIn: delivered } },
-    });
-    const message = { ...plan.message, tag: job.dedupeKey ?? job.id };
-    const results = await Promise.all(
-      subscriptions.map(async (s) => ({ id: s.id, result: await this.push.send(s, message) })),
-    );
+    const results = await this.deliver(job, plan, delivered);
     if (results.every((r) => r.result !== 'failed')) return { status: 'DONE' };
     return {
       status: 'FAILED',
@@ -106,11 +101,27 @@ export class NotificationRunner {
     };
   }
 
+  /** 받을 수 있는 단원의 기기에 보낸다. 큐를 거치지 않는 직접 발송도 이것을 쓴다. */
+  async deliver(
+    job: Target,
+    plan: NonNullable<NotificationPlan>,
+    skip: string[] = [],
+  ): Promise<{ id: string; memberId: string; result: 'sent' | 'gone' | 'failed' }[]> {
+    const memberIds = await this.recipients(job, plan.memberIds);
+    const subscriptions = await this.prisma.pushSubscription.findMany({
+      where: { memberId: { in: memberIds }, id: { notIn: skip } },
+    });
+    const message = { ...plan.message, tag: job.dedupeKey ?? job.id };
+    return Promise.all(
+      subscriptions.map(async (s) => ({ id: s.id, memberId: s.memberId, result: await this.push.send(s, message) })),
+    );
+  }
+
   /**
    * 보내는 시점에 받을 수 있는 단원만 남긴다. 휴단, 탈단은 빼고, 일정 알림은 대상이 아닌 단원도 뺀다.
    * 가입 처리 알림만 승인 전 신청자에게 간다.
    */
-  private async recipients(job: NotificationJob, memberIds: string[]) {
+  private async recipients(job: Target, memberIds: string[]) {
     const statuses =
       job.type === NotificationJobType.SIGNUP_DECIDED
         ? [MemberStatus.PENDING, MemberStatus.ACTIVE]

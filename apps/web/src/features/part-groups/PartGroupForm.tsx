@@ -6,13 +6,13 @@ import {
   type PartGroupSummary,
 } from '@gentle-brothers/shared'
 import { Button } from '@/components/ui/button'
+import { toast } from '@/components/ui/toast'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { FormCard } from '@/features/registration/FormCard'
 import { groupParts, type PartChoice } from '@/features/registration/PartChips'
 import { ApiError } from '@/lib/api'
-import { cn } from '@/lib/utils'
 import { useCreatePartGroup, useDeletePartGroup, useUpdatePartGroup } from './hooks'
 
 type Errors = Partial<Record<'name' | 'partIds', string>>
@@ -45,7 +45,8 @@ export function PartGroupForm({
   const [name, setName] = useState(group?.name ?? '')
   const [partIds, setPartIds] = useState(initialIds)
   const [errors, setErrors] = useState<Errors>({})
-  const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+  /** 실패한 이유. 성공은 toast로 알린다. */
+  const [message, setMessage] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
 
   const pending = create.isPending || update.isPending || remove.isPending
@@ -68,16 +69,16 @@ export function PartGroupForm({
         next[issue.path[0] as keyof Errors] ??= issue.message
       }
       setErrors(next)
-      return setMessage({ kind: 'error', text: '입력을 확인해 주세요.' })
+      return setMessage('입력을 확인해 주세요.')
     }
     setErrors({})
-    const onError = (error: unknown) => setMessage({ kind: 'error', text: messageOf(error) })
+    const onError = (error: unknown) => setMessage(messageOf(error))
     if (group) {
       update.mutate(
         { id: group.id, ...parsed.data },
         {
           onSuccess: (saved) => {
-            setMessage({ kind: 'ok', text: '저장했어요.' })
+            toast.add({ title: '수정 완료했어요' })
             onSaved(saved)
           },
           onError,
@@ -162,7 +163,7 @@ export function PartGroupForm({
                   onClick={() =>
                     remove.mutate(group.id, {
                       onSuccess: onDeleted,
-                      onError: () => setMessage({ kind: 'error', text: '삭제하지 못했어요. 잠시 뒤 다시 시도해 주세요.' }),
+                      onError: () => setMessage('삭제하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
                     })
                   }
                 >
@@ -179,11 +180,8 @@ export function PartGroupForm({
       )}
 
       {message && (
-        <p
-          role={message.kind === 'error' ? 'alert' : 'status'}
-          className={cn('text-label', message.kind === 'error' ? 'text-destructive' : 'text-highlight-text')}
-        >
-          {message.text}
+        <p role="alert" className="text-label text-destructive">
+          {message}
         </p>
       )}
 

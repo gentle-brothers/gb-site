@@ -7,12 +7,12 @@ import {
   type EventTargetScope,
   type EventType,
 } from '@gentle-brothers/shared'
-import { DatePicker } from '@/components/DatePicker'
 import { dayKey } from '@/components/PickerCalendar'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { toast } from '@/components/ui/toast'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -33,7 +33,7 @@ import {
   type ScheduleErrors,
 } from './schedule'
 import { TargetCard } from './TargetCard'
-import { TimeRange } from './TimeRange'
+import { DateTimeRange } from './DateTimeRange'
 
 type ErrorKey = 'title' | 'venueId' | 'partIds' | 'memo'
 type Errors = Partial<Record<ErrorKey, string>>
@@ -93,7 +93,8 @@ export function EventForm({
   )
   const [timeErrors, setTimeErrors] = useState<ScheduleErrors>({})
   const [errors, setErrors] = useState<Errors>({})
-  const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+  /** 저장에 실패한 이유. 성공은 toast로 알린다. */
+  const [message, setMessage] = useState<string | null>(null)
 
   // 지금 일정이 쓰는 장소는 그 뒤에 사용을 멈췄어도 선택지에 남긴다.
   const venues = [
@@ -114,6 +115,9 @@ export function EventForm({
     setMessage(null)
   }
   const rehearsal = type === 'REHEARSAL'
+  // 종일은 출석을 받지 않는 일정에서만 쓴다.
+  const allDayAllowed = !rehearsal && !(scope === 'ALL' && countsAttendance)
+  const effective = { ...schedule, allDay: allDayAllowed && schedule.allDay }
   // 1부·2부의 참석 파트를 고를 수 있는 범위: 이 일정의 대상
   const targetPartIds =
     scope === 'PARTS' ? partIds : options.parts.filter((p) => p.isActive).map((p) => p.id)
@@ -128,9 +132,9 @@ export function EventForm({
       partIds: scope === 'PARTS' ? partIds : [],
       memo,
       countsAttendance: !rehearsal && scope === 'ALL' && countsAttendance,
-      ...scheduleInput(schedule, date, rehearsal, Boolean(concert)),
+      ...scheduleInput(effective, date, rehearsal, Boolean(concert)),
     })
-    const nextTime = validateSchedule(schedule, {
+    const nextTime = validateSchedule(effective, {
       rehearsal,
       hasConcert: Boolean(concert),
       targetPartIds,
@@ -145,22 +149,20 @@ export function EventForm({
     setErrors(next)
     setTimeErrors(nextTime)
     if (!parsed.success || next.partIds || Object.keys(nextTime).length > 0) {
-      return setMessage({ kind: 'error', text: '입력을 확인해 주세요.' })
+      return setMessage('입력을 확인해 주세요.')
     }
     save.mutate(parsed.data, {
       onSuccess: (saved) => {
         if (!event) return onCreated(saved)
-        setMessage({ kind: 'ok', text: '저장했어요.' })
+        toast.add({ title: '수정 완료했어요' })
       },
       onError: (error) =>
-        setMessage({
-          kind: 'error',
-          // 서버가 거절한 이유(권한, 장소, 파트, 취소)는 문구를 그대로 보여 준다.
-          text:
-            error instanceof ApiError && error.status < 500
-              ? error.message
-              : '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
-        }),
+        // 서버가 거절한 이유(권한, 장소, 파트, 취소)는 문구를 그대로 보여 준다.
+        setMessage(
+          error instanceof ApiError && error.status < 500
+            ? error.message
+            : '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+        ),
     })
   }
 
@@ -214,20 +216,18 @@ export function EventForm({
           </div>
         </Field>
       )}
-      <Field>
-        <FieldLabel>날짜</FieldLabel>
-        <DatePicker
-          aria-label="날짜"
-          className="h-11"
-          value={date}
-          max={`${now.getFullYear() + 2}-12-31`}
-          onChange={(value) => {
-            setDate(value)
-            setMessage(null)
-          }}
-        />
-      </Field>
-      <TimeRange value={schedule} onChange={changeSchedule} errors={timeErrors} />
+      <DateTimeRange
+        date={date}
+        value={schedule}
+        maxDate={`${now.getFullYear() + 2}-12-31`}
+        allDayAllowed={allDayAllowed}
+        errors={timeErrors}
+        onDate={(value) => {
+          setDate(value)
+          setMessage(null)
+        }}
+        onChange={changeSchedule}
+      />
       <Field data-invalid={errors.venueId ? true : undefined}>
         <FieldLabel>장소</FieldLabel>
         <Select
@@ -304,7 +304,7 @@ export function EventForm({
           <Button
             type="button"
             variant="outline"
-            onClick={() => onBulk({ venueId, scope, partIds, schedule })}
+            onClick={() => onBulk({ venueId, scope, partIds, schedule: { ...schedule, endDays: 0, allDay: false } })}
           >
             일괄 등록하기
           </Button>
@@ -336,11 +336,8 @@ export function EventForm({
       </div>
 
       {message && (
-        <p
-          role={message.kind === 'error' ? 'alert' : 'status'}
-          className={cn('text-label', message.kind === 'error' ? 'text-destructive' : 'text-highlight-text')}
-        >
-          {message.text}
+        <p role="alert" className="text-label text-destructive">
+          {message}
         </p>
       )}
 

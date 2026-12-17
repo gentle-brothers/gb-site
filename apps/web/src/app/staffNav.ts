@@ -40,6 +40,11 @@ export const manageGroups: ManageGroup[] = [
     label: '모임',
     items: [
       {
+        label: '임시 출석',
+        to: '/attendance-requests',
+        description: '신청 확인, 승인, 반려',
+      },
+      {
         label: '출석 규칙',
         to: '/staff/rules',
         description: '지각 기준, 점수, 정단원 조건 횟수',

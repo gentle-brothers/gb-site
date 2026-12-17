@@ -1,3 +1,4 @@
+import { isAllDay } from '@gentle-brothers/shared'
 import type { EventDetailDto, EventListItem } from '@gentle-brothers/shared'
 import { Link } from 'react-router'
 import { formatDay, formatTimeRange, toKstParts, VOTE_LABEL } from '@/features/events/labels'
@@ -52,7 +53,7 @@ export function HomeHero({
                 <>
                   <b className="text-hero-foreground">{vote}</b>
                   으로 투표했어요.{' '}
-                  {toKstParts(event.startsAt).time} 전까지 바꿀 수 있어요.
+                  {isAllDay(event) ? '전날까지 바꿀 수 있어요.' : `${toKstParts(event.startsAt).time} 전까지 바꿀 수 있어요.`}
                 </>
               ) : (
                 <b className="text-hero-accent">아직 투표하지 않았어요.</b>

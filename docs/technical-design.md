@@ -168,7 +168,7 @@ erDiagram
 - 입장/퇴장을 받는 일정은 `recordsAttendance`(연습, 또는 `Event.countsAttendance`를 켠 전체 대상 일정), 점수와 출석률에 반영하는 일정은 `countsForAttendance`(전체 대상인 연습, 또는 반영을 켠 일정)로 판단한다. 임시 출석, 출석 알림, 통계도 이 두 함수를 쓴다. 받지 않는 일정의 입장/퇴장은 403이다. 파트 일정의 `Attendance.score`는 저장돼 있어도 합산하지 않는다.
 - 모임별 출석 현황은 `GET /events/:id/attendance`. 볼 수 있는 범위는 `attendanceViewScope`로 판단하고 권한이 없으면 403 `ROLE_REQUIRED`다.
 - 내 출석 기록은 `GET /attendance/me?year=`(신입 허용). 결석은 행을 만들지 않고, 끝난 모임 중 그때 대상이었는데 기록이 없는 것으로 계산한다(`memberStateAt`).
-- 임시 출석은 status=PENDING, 점수 없음. 승인되면 입장 시각 기준으로 다시 계산한다.
+- 임시 출석은 status=PENDING, 점수 없음. 승인되면 입장 시각 기준으로 다시 계산한다. 신청은 `POST /events/:id/attendance-request`(사유, 메모)이고 `checkInAt`에 신청 시각을 남긴다. 승인할 때는 `calculateApprovedRequest`를 쓴다(퇴장 기록이 없으면 정상 퇴장). 파트장 알림은 `ATTENDANCE_REQUESTED` 작업으로 보낸다. 승인은 `GET /attendance-requests`, `POST /attendance-requests/:id/approve|reject`(운영진, 파트장은 자기 파트)이고 `attendance_log`에 남긴다.
 - 운영진이 출석 상태를 수정하면 재계산하고 `AttendanceLog`를 남긴다.
 
 ### 6.0.3 일정 (ST-04)
@@ -268,7 +268,9 @@ isTarget(event, member) =
 - 웹 푸시는 VAPID 키를 쓰고, 만료된 구독(404, 410)은 지운다. 키(`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`)가 없으면 알림만 꺼지고 앱은 동작한다.
 - 구독 API: `GET /push/public-key`, `PUT`·`DELETE /push/subscription`, `POST /push/test`(내 기기에만). 승인 대기, 신입도 쓴다. endpoint는 브라우저 푸시 서비스의 https 주소만 받는다(서버가 그 주소로 요청을 보내기 때문).
 - 발송 내용은 `PushMessage`(title, body, url)다. service worker는 vite-plugin-pwa(generateSW)가 만들고, 푸시 수신과 클릭 처리는 `apps/web/public/push-sw.js`에 있다. `/api` 이동은 service worker가 가로채지 않는다.
-- (M3) 투표 알림: 일정 등록 직후 대상 전원, 시작 3일 전과 1일 전에는 미투표자만. 운영진의 "미투표자에게 알림 보내기"는 그 시점의 미투표자에게 바로 보낸다.
+- 출석 알림(`AttendanceRemindersService`): 출석을 받는 일정만, `ATTENDANCE_START`(시작 10·5·1분 전)와 `ATTENDANCE_MISSING`(시작 + 일정의 지각 기준 분). '참석'에 투표했고 입장이나 임시 출석 신청이 없는 단원에게만 보낸다. 1부·2부 연습은 시작 시각마다 예약하고 `memberWindow`의 시작이 같은 단원에게 보낸다.
+- 로컬에는 스케줄러가 없어 `pnpm --filter api jobs:dev`가 20초마다 실행 엔드포인트를 부른다.
+- 투표 알림(`VoteNotificationsService`): `EVENT_CREATED`(등록 직후, 일괄 등록은 한 건), `VOTE_REMINDER`(시작 3일·1일 전, 미투표자). 시작 시각이 바뀌면 사전 알림을 다시 잡는다. 직접 발송은 `POST /events/:id/vote-nudge`로 바로 보내고, `VOTE_NUDGE` 행(일정당 하나, status DONE)으로 1시간 제한(429)을 지킨다. 알림 예약에 실패해도 일정 저장은 성공한다.
 - (M3) 가입 승인, 반려, 되돌림 알림은 신청자 본인에게 보낸다. 신청자는 아직 ACTIVE가 아니므로 `PushSubscription` 등록 API는 PENDING 상태에서도 허용해야 하고, 알림 작업 유형 `SIGNUP_DECIDED`를 추가한다. M1에서는 구현하지 않고, 승인 대기 화면에서 직접 상태를 확인한다.
 
 ## 8. 파일 (M5)
