@@ -130,7 +130,7 @@ function Roster({
   return (
     <>
       {!open && (
-        <p className="border border-border bg-muted px-4 py-3 text-label font-normal">
+        <p className="border border-border bg-card px-4 py-3 text-label font-normal">
           입장은 {toKstParts(new Date(opensAt).toISOString()).time}부터 받아요. 지금은 대상 명단만 보여요.
         </p>
       )}

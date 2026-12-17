@@ -99,7 +99,7 @@ export function MePage() {
             </p>
           )}
 
-          <ul className="divide-y divide-border border border-border">
+          <ul className="divide-y divide-border border border-border bg-card">
             {PROVIDERS.map(({ provider, label }) => {
               const isLinked = linkedSet.has(provider)
               return (

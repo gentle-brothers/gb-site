@@ -54,7 +54,7 @@ function Icon({ to, className }: { to: string; className?: string }) {
   return <Glyph aria-hidden strokeWidth={1.5} className={cn('size-5 shrink-0', className)} />
 }
 
-const CURRENT = 'aria-[current=page]:border-highlight aria-[current=page]:bg-background'
+const CURRENT = 'aria-[current=page]:border-highlight aria-[current=page]:bg-canvas'
 const ITEM =
   'flex items-center border-l-2 border-transparent text-muted-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current=page]:font-bold aria-[current=page]:text-foreground'
 
@@ -125,7 +125,7 @@ export function StaffSidebar({ items }: { items: NavItem[] }) {
                   className={cn(
                     top('w-full text-left'),
                     inManage && 'font-bold text-foreground',
-                    inManage && !manageOpen && 'border-highlight bg-background',
+                    inManage && !manageOpen && 'border-highlight bg-canvas',
                   )}
                 >
                   <Icon to={item.to} />

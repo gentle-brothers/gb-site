@@ -41,7 +41,7 @@ export function TargetCard({
         </ToggleGroup>
       )}
       {scope === 'ALL' ? (
-        <div className="flex flex-col gap-0.5 border border-border bg-muted px-4 py-3">
+        <div className="flex flex-col gap-0.5 border border-border bg-card px-4 py-3">
           <span className="text-label font-bold">전체 단원</span>
           <span className="text-caption text-muted-foreground">
             파트 일정은 파트장, 악장, 수석, 부수석이 만들어요.

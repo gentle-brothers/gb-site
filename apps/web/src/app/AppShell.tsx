@@ -27,7 +27,7 @@ export function AppShell() {
           !staff && 'mx-auto max-w-120 md:border-x md:border-border',
         )}
       >
-        <main className={cn('w-full flex-1', staff && 'bg-canvas md:px-4')}>
+        <main className={cn('w-full flex-1', staff && 'md:px-4')}>
           <Outlet />
         </main>
         {!pending && (
