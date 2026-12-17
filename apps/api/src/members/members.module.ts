@@ -3,6 +3,8 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
 import { PromotionsController } from './promotions.controller.js';
 import { PromotionsService } from './promotions.service.js';
 import { SignupNoticeService } from './signup-notice.service.js';
+import { InvitesController } from './invites.controller.js';
+import { InvitesService } from './invites.service.js';
 import { MembersService } from './members.service.js';
 import { PhoneCipher } from '../common/phone-cipher.js';
 import { ApprovalsController } from './approvals.controller.js';
@@ -29,6 +31,7 @@ import { SignupService } from './signup.service.js';
     RegistrationController,
     MembersController,
     PromotionsController,
+    InvitesController,
   ],
   providers: [
     MembersService,
@@ -42,6 +45,7 @@ import { SignupService } from './signup.service.js';
     PhoneCipher,
     PromotionsService,
     SignupNoticeService,
+    InvitesService,
   ],
   exports: [MembersService, PartGroupsService, PromotionsService],
 })

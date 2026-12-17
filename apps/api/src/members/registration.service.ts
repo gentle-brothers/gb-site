@@ -15,6 +15,7 @@ import {
   type BulkRow,
   type BulkRowResult,
   type DuplicateMember,
+  type InviteDto,
   type MemberType,
   type Position,
 } from '@gentle-brothers/shared';
@@ -22,6 +23,7 @@ import type { z } from 'zod';
 import { PhoneCipher } from '../common/phone-cipher.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { InvitesService } from './invites.service.js';
 
 type RegisterInput = z.infer<typeof registerMemberSchema>;
 type Db = Prisma.TransactionClient | PrismaService;
@@ -47,6 +49,7 @@ export class RegistrationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly cipher: PhoneCipher,
+    private readonly invites: InvitesService,
   ) {}
 
   /** 같은 이름과 파트의 기존 단원 */
@@ -70,7 +73,8 @@ export class RegistrationService {
     }));
   }
 
-  async register(actorId: string, input: RegisterInput): Promise<{ id: string }> {
+  /** 한 명 등록. 초대 코드를 함께 발급한다. */
+  async register(actorId: string, input: RegisterInput): Promise<{ id: string; invite: InviteDto }> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRawUnsafe(LOCK_SQL);
 
@@ -95,7 +99,7 @@ export class RegistrationService {
 
       const id = randomUUID();
       await this.insert(tx, actorId, [{ id, input }]);
-      return { id };
+      return { id, invite: await this.invites.issueWithin(tx, id, actorId) };
     });
   }
 

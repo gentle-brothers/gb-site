@@ -24,7 +24,8 @@ describe('RegistrationService', () => {
     $transaction: vi.fn(),
   };
   const cipher = { encrypt: vi.fn((v: string) => `enc(${v})`) };
-  const service = new RegistrationService(prisma as never, cipher as never);
+  const invites = { issueWithin: vi.fn() };
+  const service = new RegistrationService(prisma as never, cipher as never, invites as never);
 
   const row = (over: Partial<Record<string, string>> = {}) => ({
     name: '홍길동',

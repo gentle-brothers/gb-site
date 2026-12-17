@@ -13,6 +13,7 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
+    "invite:admin": "node --env-file=.env dist/cli/issue-admin-invite.js",
     "jobs:dev": "node --env-file=.env scripts/jobs-dev.mjs",
     "start:prod": "node dist/main",
     "lint": "oxlint --type-aware src/ test/",

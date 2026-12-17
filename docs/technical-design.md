@@ -122,6 +122,13 @@ erDiagram
 9. 권한 단계: 관리자는 모든 엔드포인트를, 운영진은 관리자 전용(`@Roles(Role.ADMIN)`)을 뺀 모든 엔드포인트를 쓴다. 시스템 기능(권한 관리 등)은 `@Roles(Role.ADMIN)`을 붙이고, 모임 운영 기능은 `@Roles(Role.STAFF)`를 붙인다. 막히면 403 `ROLE_REQUIRED`.
 10. 파트장 범위: 파트장 여부(`isPartLeader`)는 권한(role)과 별개다. 파트장에게 열 운영진 전용 엔드포인트에는 `@AllowPartLeader()`를 함께 붙이고(관리자 전용에는 효과가 없다), 파트 id가 요청의 params, query, body에 있으면 `@PartScope({ in, key })`로 범위를 건다. 파트장은 자기 파트일 때만 통과하고 운영진 이상은 모든 파트에 접근한다. 대상 자원에서 파트를 알아내야 하는 경우(예: 임시 출석 신청 → 신청자의 파트)는 서비스에서 `assertPartAccess(user, partId)`를 호출한다. 어긋나면 403 `PART_SCOPE_FORBIDDEN`이고, 범위를 확인할 수 없는 경우(요청에 파트 id가 없음)도 거절한다. 휴단 중이거나 소속 파트가 없는 파트장은 파트장 권한을 쓰지 못한다. 파트장 혼자서는 단원 목록 같은 다른 운영진 API를 쓸 수 없다.
 
+### 5.2 초대 코드 (#79)
+
+- `invite_code`: 단원, 코드의 HMAC(`codeHash`, 조회용)과 AES-GCM 암호문(`codeEncrypted`, 운영진 표시용), 만료, 사용, 폐기 시각, 발급한 사람. 키는 `PHONE_ENCRYPTION_KEY`를 함께 쓴다. 행은 지우지 않는다(이력).
+- 유효한 코드는 사용, 폐기되지 않았고 만료 전이며 단원이 ACTIVE 또는 ON_LEAVE다. 발급은 `pg_advisory_xact_lock` 안에서 해 유효한 코드끼리 겹치지 않는다.
+- API(`/invites`, 운영진 이상): `GET /invites`(상태 NOT_ISSUED, PENDING, EXPIRED, JOINED), `POST /invites/members`(이름, 파트로 등록하고 발급), `POST /invites/:memberId`(발급, 재발급), `POST /invites/bulk`. 대상이 STAFF, ADMIN이면 관리자만(403 `ROLE_REQUIRED`).
+- 첫 관리자: `pnpm --filter api build && pnpm --filter api invite:admin <이름> <파트>`.
+
 ### 5.0 판별 기준과 카카오톡 ID
 
 - 로그인 판별은 OAuth 고유 ID(`providerUserId`: 카카오 회원번호, 구글 sub)만 쓴다. 사용자가 신청서에 적는 카카오톡 ID는 단톡방 초대용 텍스트이고, 카카오 로그인이 이 값을 알려 주지도 않으며, 본인이 아무 값이나 적을 수 있어 신뢰할 수 없으므로 판별에 쓰지 않는다.
