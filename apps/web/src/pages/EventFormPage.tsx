@@ -62,6 +62,8 @@ export function EventFormPage() {
               options={options.data!}
               wide={wide}
               onCreated={() => navigate('/schedule', { state: { notice: '일정을 만들었어요.' } })}
+              // 뒤로 가기로 저장한 폼에 돌아오지 않게 바꿔 끼운다.
+              onUpdated={() => navigate(`/schedule/${id}`, { replace: true })}
               onBulk={id ? undefined : (preset) => navigate('/schedule/bulk', { state: { preset } })}
             />
             {id && event.data && (

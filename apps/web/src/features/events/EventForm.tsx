@@ -45,6 +45,7 @@ export function EventForm({
   options,
   wide,
   onCreated,
+  onUpdated,
   onBulk,
 }: {
   event: EventDto | null
@@ -53,6 +54,7 @@ export function EventForm({
   /** PC에서 정보와 대상을 두 열로 놓는다(운영진 레이아웃). */
   wide: boolean
   onCreated: (event: EventDto) => void
+  onUpdated: () => void
   /** 새 연습을 만들 때만 넘긴다. */
   onBulk?: (preset: BulkPreset) => void
 }) {
@@ -155,6 +157,7 @@ export function EventForm({
       onSuccess: (saved) => {
         if (!event) return onCreated(saved)
         toast.add({ title: '수정 완료했어요' })
+        onUpdated()
       },
       onError: (error) =>
         // 서버가 거절한 이유(권한, 장소, 파트, 취소)는 문구를 그대로 보여 준다.

@@ -42,7 +42,7 @@ export const manageGroups: ManageGroup[] = [
     ],
   },
   {
-    label: '모임',
+    label: '출석',
     items: [
       {
         label: '임시 출석',
@@ -54,6 +54,11 @@ export const manageGroups: ManageGroup[] = [
         to: '/staff/rules',
         description: '지각 기준, 점수, 정단원 조건 횟수',
       },
+    ],
+  },
+  {
+    label: '일정 설정',
+    items: [
       {
         label: '장소 관리',
         to: '/staff/venues',
