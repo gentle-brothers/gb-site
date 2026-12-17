@@ -174,6 +174,7 @@ erDiagram
 - 연습은 `split`(`{ secondStartsAt, first, second }`, 없으면 null)을 받는다. 부마다 `partIds`(비면 대상 전체), `runThrough`, `pieceIds`를 둔다. 2부 시작은 시작과 종료 사이여야 하고, 부의 파트는 일정 대상 안이어야 하며, 대상 파트는 어느 한 부에는 있어야 한다. `split`이 있으면 일정의 `runThrough`, `pieceIds`는 무시한다.
 - `POST /events/bulk`는 `{ events: 일정 입력[] }`(연습만, 1~60개)를 받는다. 모두 검사한 뒤 한 트랜잭션으로 만들고, 실패하면 한 건도 만들지 않으며 `details.index`와 날짜가 붙은 메시지를 돌려준다. 제목은 화면이 `buildBulkTitle`(shared)로 만든다.
 - 알림 작업(`NotificationJob`)은 M3에서 붙인다.
+- 참석 투표: `PUT /events/:id/votes/me`(`{ response }`, 204)와 `GET /events/:id/votes`(대상 단원의 이름, 악기, 응답). 대상이 아니면 403 `EVENT_NOT_TARGET`, 시작 이후는 422 `VOTE_CLOSED`. 신입은 연습만. 악기 약어는 `Part.abbreviation`(파트 관리에서 고친다).
 
 ### 6.0.4 공연 곡 (ST-13)
 
@@ -246,6 +247,7 @@ isTarget(event, member) =
 - Cloud Scheduler가 1분마다 `/internal/jobs/run`(공유 비밀 헤더)을 호출해 `runAt <= now`인 작업을 처리한다.
 - 같은 작업을 두 번 실행해도 알림이 한 번만 가도록 상태를 잠그고 처리한다.
 - 웹 푸시는 VAPID 키를 쓰고, 만료된 구독(410)은 지운다.
+- (M3) 투표 알림: 일정 등록 직후 대상 전원, 시작 3일 전과 1일 전에는 미투표자만. 운영진의 "미투표자에게 알림 보내기"는 그 시점의 미투표자에게 바로 보낸다.
 - (M3) 가입 승인, 반려, 되돌림 알림은 신청자 본인에게 보낸다. 신청자는 아직 ACTIVE가 아니므로 `PushSubscription` 등록 API는 PENDING 상태에서도 허용해야 하고, 알림 작업 유형 `SIGNUP_DECIDED`를 추가한다. M1에서는 구현하지 않고, 승인 대기 화면에서 직접 상태를 확인한다.
 
 ## 8. 파일 (M5)

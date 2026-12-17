@@ -48,6 +48,7 @@ export class PartsService {
       sortOrder: part.sortOrder,
       isActive: part.isActive,
       section: part.section,
+      abbreviation: part.abbreviation,
       memberCount: part._count.members,
     }));
   }
@@ -62,12 +63,17 @@ export class PartsService {
   }
 
   /** 맨 뒤 순서의 공개 파트로 만든다. */
-  async create(name: string, section?: PartSection | null) {
+  async create(name: string, section?: PartSection | null, abbreviation?: string | null) {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const last = await tx.part.aggregate({ _max: { sortOrder: true } });
         return tx.part.create({
-          data: { name, section: section ?? null, sortOrder: (last._max.sortOrder ?? 0) + 1 },
+          data: {
+            name,
+            section: section ?? null,
+            abbreviation: abbreviation ?? null,
+            sortOrder: (last._max.sortOrder ?? 0) + 1,
+          },
         });
       });
     } catch (e) {
@@ -80,7 +86,12 @@ export class PartsService {
     try {
       return await this.prisma.part.update({
         where: { id },
-        data: { name: changes.name, isActive: changes.isActive, section: changes.section },
+        data: {
+          name: changes.name,
+          isActive: changes.isActive,
+          section: changes.section,
+          abbreviation: changes.abbreviation,
+        },
       });
     } catch (e) {
       if (isUniqueViolation(e)) throw nameTaken();

@@ -21,6 +21,17 @@ export const PART_SECTION_LABEL: Record<PartSection, string> = {
 };
 export const PART_SECTIONS = Object.keys(PART_SECTION_LABEL) as PartSection[];
 
+export const PART_ABBREVIATION_MAX_LENGTH = 6;
+
+/** 참석 명단에서 이름 옆에 붙는 악기 약어(Fl, Tpt 등). 빈 값은 지운다. */
+const abbreviationSchema = z
+  .string()
+  .trim()
+  .max(PART_ABBREVIATION_MAX_LENGTH, { error: `약어는 ${PART_ABBREVIATION_MAX_LENGTH}자까지 입력할 수 있어요` })
+  .transform((value) => value || null)
+  .nullable()
+  .optional();
+
 const sectionSchema = z.enum(PART_SECTIONS as [PartSection, ...PartSection[]]);
 
 const partNameSchema = z
@@ -35,6 +46,7 @@ const partNameSchema = z
 export const createPartSchema = z.object({
   name: partNameSchema,
   section: sectionSchema.nullable().optional(),
+  abbreviation: abbreviationSchema,
 });
 export type CreatePartRequest = z.infer<typeof createPartSchema>;
 
@@ -45,10 +57,14 @@ export const updatePartSchema = z
     isActive: z.boolean().optional(),
     /** null이면 악기군 지정을 지운다. */
     section: sectionSchema.nullable().optional(),
+    abbreviation: abbreviationSchema,
   })
   .refine(
     (value) =>
-      value.name !== undefined || value.isActive !== undefined || value.section !== undefined,
+      value.name !== undefined ||
+      value.isActive !== undefined ||
+      value.section !== undefined ||
+      value.abbreviation !== undefined,
     {
       error: '바꿀 내용이 없어요',
     },
@@ -68,6 +84,7 @@ export interface PartSummary {
   sortOrder: number;
   isActive: boolean;
   section: PartSection | null;
+  abbreviation: string | null;
   /** 활동, 휴단 단원 수(승인 대기와 탈단은 제외) */
   memberCount: number;
 }

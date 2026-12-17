@@ -8,6 +8,8 @@ import { useEvent } from '@/features/events/hooks'
 import { ATTENDANCE_LABEL, EVENT_TYPE_LABEL, formatEventTime, toKstParts } from '@/features/events/labels'
 import { MusicSection } from '@/features/events/MusicSection'
 import { VenueActions } from '@/features/events/VenueActions'
+import { VoteCard } from '@/features/events/VoteCard'
+import { VoteStatus } from '@/features/events/VoteStatus'
 import { FormCard } from '@/features/registration/FormCard'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -51,13 +53,6 @@ export function EventDetailPage() {
   const { data: event, isPending, error } = useEvent(id)
   const wide = isStaffRole(me?.role)
 
-  const votes = event && [
-    ['참석', event.votes.attend],
-    ['불참', event.votes.absent],
-    ['미정', event.votes.undecided],
-    ['미투표', event.votes.none],
-  ]
-
   return (
     <div className={cn('mx-auto flex w-full flex-col gap-3 px-5 pt-4 pb-10', wide ? 'max-w-5xl' : 'max-w-xl')}>
       {/* 목록에서 들어왔으면 보던 달과 탭으로 돌아간다. */}
@@ -95,15 +90,11 @@ export function EventDetailPage() {
               </Button>
             )}
           </div>
-          {!event.isTarget && (
-            <div className="border border-border bg-muted px-4 py-3">
-              <p className="text-body font-bold">대상 아님</p>
-              <p className="text-caption text-muted-foreground">이 일정은 투표, 입장, 알림이 없어요.</p>
-            </div>
-          )}
+          <VoteCard event={event} />
           <MyWindow event={event} />
-          <div className="grid gap-3 md:grid-cols-2 md:items-start">
+          <div className={cn('grid gap-3', wide && 'md:grid-cols-2 md:items-start')}>
             <div className="flex min-w-0 flex-col gap-3">
+              <VoteStatus event={event} />
               <FormCard title="일시와 장소">
                 <dl>
                   <Row label="일시">{formatEventTime(event)}</Row>
@@ -116,17 +107,6 @@ export function EventDetailPage() {
                   </Row>
                 </dl>
                 <VenueActions venue={event.venue} />
-              </FormCard>
-              <FormCard title="참석 현황">
-                <dl className="grid grid-cols-4 gap-1.5">
-                  {votes!.map(([label, count]) => (
-                    <div key={label} className="border border-border py-2 text-center">
-                      <dt className="text-caption text-muted-foreground">{label}</dt>
-                      <dd className="text-heading">{count}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <p className="text-caption text-muted-foreground">참석 투표는 준비 중이에요.</p>
               </FormCard>
               {event.memo && (
                 <FormCard title="메모">

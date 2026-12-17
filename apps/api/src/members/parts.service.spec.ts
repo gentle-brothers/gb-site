@@ -58,13 +58,13 @@ describe('PartsService', () => {
     part.aggregate.mockResolvedValue({ _max: { sortOrder: 14 } });
     part.create.mockResolvedValue({ id: 'n' });
     await service.create('하프');
-    expect(part.create).toHaveBeenCalledWith({ data: { name: '하프', section: null, sortOrder: 15 } });
+    expect(part.create).toHaveBeenCalledWith({ data: { name: '하프', section: null, abbreviation: null, sortOrder: 15 } });
   });
 
   it('악기군을 정해서 만들고, 수정에서 null을 보내면 지운다', async () => {
     part.aggregate.mockResolvedValue({ _max: { sortOrder: 1 } });
     await service.create('플루트', 'WOODWIND');
-    expect(part.create).toHaveBeenCalledWith({ data: { name: '플루트', section: 'WOODWIND', sortOrder: 2 } });
+    expect(part.create).toHaveBeenCalledWith({ data: { name: '플루트', section: 'WOODWIND', abbreviation: null, sortOrder: 2 } });
     await service.update('a', { section: null });
     expect(part.update).toHaveBeenCalledWith({ where: { id: 'a' }, data: { name: undefined, isActive: undefined, section: null } });
   });
@@ -72,7 +72,7 @@ describe('PartsService', () => {
   it('파트가 하나도 없으면 1번부터', async () => {
     part.aggregate.mockResolvedValue({ _max: { sortOrder: null } });
     await service.create('첼로');
-    expect(part.create).toHaveBeenCalledWith({ data: { name: '첼로', section: null, sortOrder: 1 } });
+    expect(part.create).toHaveBeenCalledWith({ data: { name: '첼로', section: null, abbreviation: null, sortOrder: 1 } });
   });
 
   it('이미 있는 이름이면 409 PART_NAME_TAKEN', async () => {

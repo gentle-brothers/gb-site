@@ -6,18 +6,24 @@ import {
   type EventBulkInput,
   type EventInput,
   type EventListQuery,
+  voteInputSchema,
+  type VoteInput,
 } from '@gentle-brothers/shared';
 import { CurrentUser, type AuthUser } from '../common/current-user.decorator.js';
 import { AllowNewMember } from '../common/member-access.decorator.js';
 import { EventsService } from './events.service.js';
+import { VotesService } from './votes.service.js';
 
 /**
  * 일정 (ST-04). 직책에 따라 할 수 있는 일이 달라서 @Roles를 두지 않고 서비스에서 검사한다(event-access.ts).
- * 승인 대기 단원은 가드에서 막힌다. 신입은 목록과 상세(연습만)에만 들어올 수 있다.
+ * 승인 대기 단원은 가드에서 막힌다. 신입은 연습의 목록, 상세, 투표에만 들어올 수 있다.
  */
 @Controller('events')
 export class EventsController {
-  constructor(private readonly events: EventsService) {}
+  constructor(
+    private readonly events: EventsService,
+    private readonly votes: VotesService,
+  ) {}
 
   @Get('form-options')
   formOptions(@CurrentUser() user: AuthUser) {
@@ -35,6 +41,24 @@ export class EventsController {
   @AllowNewMember()
   detail(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.events.detail(user, id);
+  }
+
+  /** 투표 명단과 현황 */
+  @Get(':id/votes')
+  @AllowNewMember()
+  roster(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.votes.roster(user, id);
+  }
+
+  @Put(':id/votes/me')
+  @HttpCode(204)
+  @AllowNewMember()
+  vote(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body({ schema: voteInputSchema }) body: VoteInput,
+  ) {
+    return this.votes.vote(user, id, body);
   }
 
   @Post()

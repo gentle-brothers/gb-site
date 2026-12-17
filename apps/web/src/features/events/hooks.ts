@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { EventInput } from '@gentle-brothers/shared'
 import {
+  castVote,
   createEvent,
   createEvents,
   deleteEvent,
   getEvent,
   getEventFormOptions,
   getEvents,
+  getVoteRoster,
   updateEvent,
 } from './api'
 
@@ -54,4 +56,13 @@ export function useDeleteEvent() {
       return queryClient.invalidateQueries({ queryKey: [...eventsKey, 'list'] })
     },
   })
+}
+
+export const useVoteRoster = (id: string) =>
+  useQuery({ queryKey: [...eventsKey, 'votes', id], queryFn: () => getVoteRoster(id) })
+
+/** 투표하면 목록, 상세, 명단의 숫자를 모두 새로 받는다. */
+export function useVote() {
+  const invalidate = useInvalidateEvents()
+  return useMutation({ mutationFn: castVote, onSettled: invalidate })
 }
