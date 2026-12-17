@@ -81,6 +81,36 @@ enum AttendanceStatus {
   REJECTED
 }
 
+enum AttendanceRequestReason {
+  LOCATION_UNAVAILABLE
+  PERMISSION_DENIED
+  OTHER
+}
+
+enum AttendanceRequestDecision {
+  APPROVED
+  REJECTED
+}
+
+enum NotificationJobType {
+  EVENT_CREATED
+  VOTE_REMINDER
+  VOTE_NUDGE
+  ATTENDANCE_START
+  ATTENDANCE_MISSING
+  ATTENDANCE_REQUESTED
+  PROMOTION_SUGGESTED
+  SIGNUP_DECIDED
+}
+
+enum NotificationJobStatus {
+  PENDING
+  PROCESSING
+  DONE
+  FAILED
+  CANCELED
+}
+
 enum MemberApprovalAction {
   APPROVE
   MERGE
@@ -89,20 +119,20 @@ enum MemberApprovalAction {
 }
 
 model Part {
-  id        String       @id @default(uuid(7)) @db.Uuid
-  name      String       @unique
-  sortOrder Int          @map("sort_order")
+  id           String       @id @default(uuid(7)) @db.Uuid
+  name         String       @unique
+  sortOrder    Int          @map("sort_order")
   /// false이면 가입 신청의 파트 선택지에 나오지 않는다. 단원이 한 명도 없는 파트만 삭제할 수 있고, 쓰지 않으면 비공개로 바꾼다.
-  isActive  Boolean      @default(true) @map("is_active")
+  isActive     Boolean      @default(true) @map("is_active")
   /// 악기군. 아직 지정하지 않은 파트는 비어 있고, 목록에서 "기타"로 묶는다.
-  section   PartSection?
+  section      PartSection?
   /// 악기 약어(Fl, Tpt 등). 참석 명단에서 이름 옆에 붙는다.
   abbreviation String?
-  members   Member[]
+  members      Member[]
 
-  eventTargets EventTargetPart[]
+  eventTargets      EventTargetPart[]
   eventSegmentParts EventSegmentPart[]
-  groupLinks   PartGroupPart[]
+  groupLinks        PartGroupPart[]
 
   @@map("part")
 }
@@ -140,6 +170,11 @@ model Member {
   mergedInto         Member?   @relation("MemberMerge", fields: [mergedIntoId], references: [id])
   mergedFrom         Member[]  @relation("MemberMerge")
 
+  /// 정단원 전환을 운영진에게 제안한 시각. 한 번만 제안한다.
+  promotionSuggestedAt DateTime? @map("promotion_suggested_at") @db.Timestamptz(3)
+  /// 운영진이 전환을 보류한 시각
+  promotionDeferredAt  DateTime? @map("promotion_deferred_at") @db.Timestamptz(3)
+
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -157,6 +192,9 @@ model Member {
   eventsCreated        Event[]                @relation("EventCreator")
   votes                Vote[]
   attendances          Attendance[]
+  requestsDecided      AttendanceRequest[]    @relation("RequestDecider")
+  attendanceChanges    AttendanceLog[]        @relation("AttendanceLogActor")
+  pushSubscriptions    PushSubscription[]
   unlinkLogs           AuthAccountUnlinkLog[] @relation("UnlinkLogMember")
   unlinkLogsActed      AuthAccountUnlinkLog[] @relation("UnlinkLogActor")
 
@@ -304,38 +342,39 @@ model AttendancePolicy {
 
 /// 모임 일정. 출석 기록이 없는 일정만 삭제할 수 있다.
 model Event {
-  id          String           @id @default(uuid(7)) @db.Uuid
-  title       String
-  type        EventType
-  targetScope EventTargetScope @default(ALL) @map("target_scope")
-  startsAt    DateTime         @map("starts_at") @db.Timestamptz(3)
-  endsAt      DateTime         @map("ends_at") @db.Timestamptz(3)
-  venueId     String           @map("venue_id") @db.Uuid
-  venue       Venue            @relation(fields: [venueId], references: [id])
+  id               String           @id @default(uuid(7)) @db.Uuid
+  title            String
+  type             EventType
+  targetScope      EventTargetScope @default(ALL) @map("target_scope")
+  startsAt         DateTime         @map("starts_at") @db.Timestamptz(3)
+  endsAt           DateTime         @map("ends_at") @db.Timestamptz(3)
+  venueId          String           @map("venue_id") @db.Uuid
+  venue            Venue            @relation(fields: [venueId], references: [id])
   /// 일정을 만들 때 적용된 출석 규칙
-  policyId    String           @map("policy_id") @db.Uuid
-  policy      AttendancePolicy @relation(fields: [policyId], references: [id])
+  policyId         String           @map("policy_id") @db.Uuid
+  policy           AttendancePolicy @relation(fields: [policyId], references: [id])
   /// 연습이 아닌 전체 대상 일정의 '출석 점수 반영'. 연습은 대상 범위로 정해져 항상 false다.
-  countsAttendance Boolean     @default(false) @map("counts_attendance")
-  memo        String?
+  countsAttendance Boolean          @default(false) @map("counts_attendance")
+  memo             String?
   /// 연습곡을 고른 공연. 연습(REHEARSAL)이 아니거나 준비 중인 공연이 없었으면 비어 있다.
-  concertId   String?          @map("concert_id") @db.Uuid
-  concert     Concert?         @relation(fields: [concertId], references: [id])
+  concertId        String?          @map("concert_id") @db.Uuid
+  concert          Concert?         @relation(fields: [concertId], references: [id])
   /// 공연의 전체 곡을 연습한다. 곡을 복사하지 않아 나중에 추가한 곡도 포함된다.
-  runThrough  Boolean          @default(false) @map("run_through")
+  runThrough       Boolean          @default(false) @map("run_through")
   /// 1부·2부로 나눈 연습의 2부 시작. 비어 있으면 나누지 않은 일정이다.
-  secondStartsAt   DateTime?   @map("second_starts_at") @db.Timestamptz(3)
-  secondRunThrough Boolean     @default(false) @map("second_run_through")
-  createdById String           @map("created_by_id") @db.Uuid
-  createdBy   Member           @relation("EventCreator", fields: [createdById], references: [id])
-  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  secondStartsAt   DateTime?        @map("second_starts_at") @db.Timestamptz(3)
+  secondRunThrough Boolean          @default(false) @map("second_run_through")
+  createdById      String           @map("created_by_id") @db.Uuid
+  createdBy        Member           @relation("EventCreator", fields: [createdById], references: [id])
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  targetParts EventTargetPart[]
-  pieces      EventPiece[]
-  segmentParts EventSegmentPart[]
-  votes       Vote[]
-  attendances Attendance[]
+  targetParts      EventTargetPart[]
+  pieces           EventPiece[]
+  segmentParts     EventSegmentPart[]
+  votes            Vote[]
+  attendances      Attendance[]
+  notificationJobs NotificationJob[]
 
   @@index([startsAt])
   @@index([venueId])
@@ -459,21 +498,23 @@ model Vote {
 
 /// 일정별 단원의 출석. 입장 때 만들고, 점수는 출석 규칙으로 계산해 저장한다.
 model Attendance {
-  id                String           @id @default(uuid(7)) @db.Uuid
-  eventId           String           @map("event_id") @db.Uuid
-  event             Event            @relation(fields: [eventId], references: [id])
-  memberId          String           @map("member_id") @db.Uuid
-  member            Member           @relation(fields: [memberId], references: [id])
-  checkInAt         DateTime?        @map("check_in_at") @db.Timestamptz(3)
-  checkOutAt        DateTime?        @map("check_out_at") @db.Timestamptz(3)
+  id                String             @id @default(uuid(7)) @db.Uuid
+  eventId           String             @map("event_id") @db.Uuid
+  event             Event              @relation(fields: [eventId], references: [id])
+  memberId          String             @map("member_id") @db.Uuid
+  member            Member             @relation(fields: [memberId], references: [id])
+  checkInAt         DateTime?          @map("check_in_at") @db.Timestamptz(3)
+  checkOutAt        DateTime?          @map("check_out_at") @db.Timestamptz(3)
   /// 입장, 퇴장 때 서버가 계산한 장소까지의 거리(미터)
-  checkInDistanceM  Int?             @map("check_in_distance_m")
-  checkOutDistanceM Int?             @map("check_out_distance_m")
+  checkInDistanceM  Int?               @map("check_in_distance_m")
+  checkOutDistanceM Int?               @map("check_out_distance_m")
   status            AttendanceStatus
   /// 결석, 대기, 반려는 점수가 없다.
-  score             Decimal?         @db.Decimal(3, 1)
-  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  score             Decimal?           @db.Decimal(3, 1)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  request           AttendanceRequest?
+  logs              AttendanceLog[]
 
   @@unique([eventId, memberId])
   @@index([memberId, createdAt])
@@ -495,4 +536,84 @@ model MemberStateLog {
 
   @@index([memberId, createdAt])
   @@map("member_state_log")
+}
+
+/// 위치를 확인할 수 없을 때의 임시 출석 신청. 신청 시각은 출석의 입장 시각이다.
+model AttendanceRequest {
+  id           String                     @id @default(uuid(7)) @db.Uuid
+  /// 출석 한 건에 신청은 한 번이다.
+  attendanceId String                     @unique @map("attendance_id") @db.Uuid
+  attendance   Attendance                 @relation(fields: [attendanceId], references: [id])
+  reason       AttendanceRequestReason
+  memo         String?
+  /// 비어 있으면 승인 대기
+  decision     AttendanceRequestDecision?
+  decidedById  String?                    @map("decided_by_id") @db.Uuid
+  decidedBy    Member?                    @relation("RequestDecider", fields: [decidedById], references: [id])
+  decidedAt    DateTime?                  @map("decided_at") @db.Timestamptz(3)
+  createdAt    DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([decision, createdAt])
+  @@map("attendance_request")
+}
+
+/// 사람이 출석을 고친 이력(임시 출석 처리, 운영진 수정)
+model AttendanceLog {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  attendanceId   String            @map("attendance_id") @db.Uuid
+  attendance     Attendance        @relation(fields: [attendanceId], references: [id])
+  changedById    String            @map("changed_by_id") @db.Uuid
+  changedBy      Member            @relation("AttendanceLogActor", fields: [changedById], references: [id])
+  /// 운영진이 기록을 새로 만들면 비어 있다.
+  fromStatus     AttendanceStatus? @map("from_status")
+  toStatus       AttendanceStatus  @map("to_status")
+  fromCheckInAt  DateTime?         @map("from_check_in_at") @db.Timestamptz(3)
+  toCheckInAt    DateTime?         @map("to_check_in_at") @db.Timestamptz(3)
+  fromCheckOutAt DateTime?         @map("from_check_out_at") @db.Timestamptz(3)
+  toCheckOutAt   DateTime?         @map("to_check_out_at") @db.Timestamptz(3)
+  reason         String?
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([attendanceId, createdAt])
+  @@map("attendance_log")
+}
+
+/// 웹 푸시를 받을 기기. endpoint와 키는 로그에 남기지 않는다.
+model PushSubscription {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  memberId  String   @map("member_id") @db.Uuid
+  member    Member   @relation(fields: [memberId], references: [id])
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([memberId])
+  @@map("push_subscription")
+}
+
+/// 예약 알림 큐. 외부 스케줄러가 부르는 엔드포인트가 runAt이 지난 작업을 처리한다.
+model NotificationJob {
+  id         String                @id @default(uuid(7)) @db.Uuid
+  type       NotificationJobType
+  runAt      DateTime              @map("run_at") @db.Timestamptz(3)
+  /// 대상과 문구를 만드는 데 필요한 id만 담는다. 개인정보는 넣지 않는다.
+  payload    Json
+  /// 같은 알림을 두 번 예약하지 않는 키. 다시 예약할 때도 이 키로 찾는다.
+  dedupeKey  String?               @unique @map("dedupe_key")
+  /// 일정 알림이면 그 일정. 일정을 지우면 작업도 지워진다.
+  eventId    String?               @map("event_id") @db.Uuid
+  event      Event?                @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  status     NotificationJobStatus @default(PENDING)
+  attempts   Int                   @default(0)
+  /// 처리 중에 멈춘 작업을 다시 잡을 때 본다.
+  lockedAt   DateTime?             @map("locked_at") @db.Timestamptz(3)
+  finishedAt DateTime?             @map("finished_at") @db.Timestamptz(3)
+  lastError  String?               @map("last_error")
+  createdAt  DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([status, runAt])
+  @@index([eventId])
+  @@map("notification_job")
 }
