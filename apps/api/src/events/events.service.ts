@@ -27,7 +27,16 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { PartGroupsService } from '../members/part-groups.service.js';
 import { ConcertsService, pieceOrderBy, toPieceDto } from '../scores/concerts.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { canCreate, canManage, canSave, isAdmin, isStaff, leadingPartId } from './event-access.js';
+import {
+  canCreate,
+  canManage,
+  canSave,
+  isAdmin,
+  isStaff,
+  leadingPartId,
+  rehearsalOnly,
+  targetMembersWhere,
+} from './event-access.js';
 import { VenuesService } from './venues.service.js';
 
 const include = {
@@ -86,9 +95,6 @@ const targetOf = (row: EventRow) => ({
   targetScope: row.targetScope,
   partIds: row.targetParts.map((t) => t.partId),
 });
-
-/** 신입은 연습만 본다. 운영진 이상은 신분과 관계없이 모두 본다. */
-const rehearsalOnly = (user: AuthUser) => user.memberType === 'NEW' && !isStaff(user);
 
 const forbidden = (message: string) =>
   new ForbiddenException({ code: ApiErrorCode.EVENT_FORBIDDEN, message });
@@ -191,12 +197,7 @@ export class EventsService {
     const dto = toDto(row);
     const target = { type: row.type, ...targetOf(row) };
     const isTarget = isEventTarget(target, user);
-    // 투표 대상 단원: isEventTarget과 같은 조건
-    const members = {
-      status: 'ACTIVE' as const,
-      ...(row.type === 'REHEARSAL' ? {} : { memberType: 'REGULAR' as const }),
-      ...(row.targetScope === 'PARTS' ? { partId: { in: target.partIds } } : {}),
-    };
+    const members = targetMembersWhere(target);
     const [venue, myVote, myAttendance, total, responses, segmentInfo] = await Promise.all([
       this.prisma.venue.findUniqueOrThrow({
         where: { id: row.venueId },

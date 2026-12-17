@@ -51,3 +51,13 @@ export function canSave(user: Subject, current: Target, next: Target) {
   if (current.targetScope === 'PARTS' && isStaff(user)) return true;
   return canCreate(user, next);
 }
+
+/** 신입은 연습만 본다. 운영진 이상은 신분과 관계없이 모두 본다. */
+export const rehearsalOnly = (user: Subject) => user.memberType === MemberType.NEW && !isStaff(user);
+
+/** 일정 대상 단원의 조회 조건. shared의 isEventTarget과 같은 조건이다. */
+export const targetMembersWhere = (event: Target & { type: string }) => ({
+  status: MemberStatus.ACTIVE,
+  ...(event.type === 'REHEARSAL' ? {} : { memberType: MemberType.REGULAR }),
+  ...(event.targetScope === 'PARTS' ? { partId: { in: event.partIds } } : {}),
+});

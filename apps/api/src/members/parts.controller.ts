@@ -44,7 +44,7 @@ export class PartsController {
   @Post()
   @Roles(Role.STAFF)
   create(@Body({ schema: createPartSchema }) body: CreatePartRequest) {
-    return this.parts.create(body.name, body.section);
+    return this.parts.create(body.name, body.section, body.abbreviation);
   }
 
   /** 순서 변경은 :id 경로보다 먼저 선언해 경로가 겹치지 않게 한다. */

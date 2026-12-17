@@ -22,6 +22,10 @@ export const ApiErrorCode = {
   PART_GROUP_ORDER_MISMATCH: 'PART_GROUP_ORDER_MISMATCH',
   /** 이 일정을 만들거나 고칠 권한이 없다. */
   EVENT_FORBIDDEN: 'EVENT_FORBIDDEN',
+  /** 일정 대상이 아닌 단원이 투표, 입장을 요청했다. */
+  EVENT_NOT_TARGET: 'EVENT_NOT_TARGET',
+  /** 일정이 시작돼 투표가 마감됐다. */
+  VOTE_CLOSED: 'VOTE_CLOSED',
   /** 출석 기록이 있어 일정을 삭제할 수 없음 */
   EVENT_HAS_ATTENDANCE: 'EVENT_HAS_ATTENDANCE',
   /** 일정에 쓰인 곡이라 삭제할 수 없음 */

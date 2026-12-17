@@ -6,6 +6,8 @@ import type {
   EventInput,
   EventListItem,
   EventListPage,
+  VoteInput,
+  VoteRoster,
 } from '@gentle-brothers/shared'
 import { api } from '@/lib/api'
 
@@ -29,6 +31,9 @@ export async function getEvents(from: string, to: string): Promise<EventListItem
   return items
 }
 export const getEvent = (id: string) => api<EventDetailDto>(`/events/${id}`)
+export const getVoteRoster = (id: string) => api<VoteRoster>(`/events/${id}/votes`)
+export const castVote = ({ id, ...body }: VoteInput & { id: string }) =>
+  api<void>(`/events/${id}/votes/me`, json('PUT', body))
 export const createEvent = (body: EventInput) => api<EventDto>('/events', json('POST', body))
 export const createEvents = (body: EventBulkInput) =>
   api<{ items: EventDto[] }>('/events/bulk', json('POST', body))

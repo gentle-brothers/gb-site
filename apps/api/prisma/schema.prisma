@@ -96,6 +96,8 @@ model Part {
   isActive  Boolean      @default(true) @map("is_active")
   /// 악기군. 아직 지정하지 않은 파트는 비어 있고, 목록에서 "기타"로 묶는다.
   section   PartSection?
+  /// 악기 약어(Fl, Tpt 등). 참석 명단에서 이름 옆에 붙는다.
+  abbreviation String?
   members   Member[]
 
   eventTargets EventTargetPart[]

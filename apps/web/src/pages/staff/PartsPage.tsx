@@ -144,7 +144,7 @@ export function PartsPage() {
                   </span>
                   <span className="block text-caption text-muted-foreground">
                     {part.section ? `${PART_SECTION_LABEL[part.section]} · ` : ''}
-                    단원 {part.memberCount}명 ·{' '}
+                    {part.abbreviation ? `${part.abbreviation} · ` : ''}단원 {part.memberCount}명 ·{' '}
                     {part.isActive ? '공개' : '비공개 (가입 신청에 안 보여요)'}
                   </span>
                 </button>
@@ -206,6 +206,9 @@ export function PartsPage() {
                       )}
                     >
                       {part.name}
+                      {part.abbreviation && (
+                        <span className="ml-2 text-caption font-normal text-muted-foreground">{part.abbreviation}</span>
+                      )}
                     </td>
                     <td className="border-b border-border px-4 text-label font-normal text-muted-foreground">
                       {part.section ? PART_SECTION_LABEL[part.section] : '—'}
@@ -348,6 +351,7 @@ function PartDialog({
   const [name, setName] = useState(part?.name ?? '')
   const [isActive, setIsActive] = useState(part?.isActive ?? true)
   const [section, setSection] = useState<PartSection | null>(part?.section ?? null)
+  const [abbreviation, setAbbreviation] = useState(part?.abbreviation ?? '')
   const [error, setError] = useState<string | null>(null)
   const pending = create.isPending || update.isPending || remove.isPending
 
@@ -364,7 +368,7 @@ function PartDialog({
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const parsed = createPartSchema.safeParse({ name, section })
+    const parsed = createPartSchema.safeParse({ name, section, abbreviation })
     if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? null)
     setError(null)
     const handlers = {
@@ -377,6 +381,7 @@ function PartDialog({
       ...(parsed.data.name !== part.name && { name: parsed.data.name }),
       ...(isActive !== part.isActive && { isActive }),
       ...(section !== part.section && { section }),
+      ...(parsed.data.abbreviation !== part.abbreviation && { abbreviation: parsed.data.abbreviation }),
     }
     // 바뀐 것이 없으면 서버에 보내지 않고 닫는다.
     if (Object.keys(changes).length === 1) return onClose()
@@ -398,6 +403,16 @@ function PartDialog({
               aria-invalid={error ? true : undefined}
               onChange={(event) => setName(event.target.value)}
             />
+          </label>
+
+          <label className="flex flex-col gap-1.5 text-label">
+            <span>
+              약어 <span className="font-normal text-muted-foreground">(선택)</span>
+            </span>
+            <Input value={abbreviation} onChange={(event) => setAbbreviation(event.target.value)} />
+            <span className="text-caption font-normal text-muted-foreground">
+              참석 명단에서 이름 옆에 붙어요. 예: Fl, Tpt
+            </span>
           </label>
 
           <div className="flex flex-col gap-1.5">
