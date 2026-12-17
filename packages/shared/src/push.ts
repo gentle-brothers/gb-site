@@ -35,4 +35,6 @@ export interface PushMessage {
   body: string;
   /** 알림을 눌렀을 때 열 화면. 앱 안의 경로 */
   url: string;
+  /** 같은 tag의 알림은 기기에서 하나로 겹친다. */
+  tag?: string;
 }

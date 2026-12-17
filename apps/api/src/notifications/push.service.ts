@@ -28,6 +28,10 @@ export class PushService {
     return publicKey && privateKey && subject ? { publicKey, privateKey, subject } : null;
   }
 
+  isConfigured() {
+    return this.vapid() !== null;
+  }
+
   publicKey() {
     return { publicKey: this.vapid()?.publicKey ?? null };
   }
@@ -50,11 +54,11 @@ export class PushService {
       body: '알림이 잘 도착했어요.',
       url: '/me',
     });
-    if (!sent) throw new ServiceUnavailableException('알림을 보내지 못했어요. 알림을 껐다가 다시 켜 주세요');
+    if (sent !== 'sent') throw new ServiceUnavailableException('알림을 보내지 못했어요. 알림을 껐다가 다시 켜 주세요');
   }
 
-  /** 한 기기에 보낸다. 만료된 구독(404, 410)은 지우고, 실패하면 false */
-  async send(subscription: Subscription, message: PushMessage): Promise<boolean> {
+  /** 한 기기에 보낸다. 만료된 구독(404, 410)은 지우고 'gone', 잠깐의 실패는 'failed' */
+  async send(subscription: Subscription, message: PushMessage): Promise<'sent' | 'gone' | 'failed'> {
     const vapid = this.vapid();
     if (!vapid) throw new ServiceUnavailableException('아직 알림을 보낼 수 없어요');
     const { endpoint, p256dh, auth } = subscription;
@@ -64,14 +68,13 @@ export class PushService {
         TTL: 3600,
         timeout: 10_000,
       });
-      return true;
+      return 'sent';
     } catch (error) {
       const status = (error as { statusCode?: number }).statusCode;
-      if (status === 404 || status === 410) {
-        await this.prisma.pushSubscription.deleteMany({ where: { endpoint } });
-      }
       this.logger.warn(`푸시 발송 실패 (status ${status ?? '없음'})`);
-      return false;
+      if (status !== 404 && status !== 410) return 'failed';
+      await this.prisma.pushSubscription.deleteMany({ where: { endpoint } });
+      return 'gone';
     }
   }
 }

@@ -254,6 +254,17 @@ isTarget(event, member) =
 - 일정 생성/수정 시 `NotificationJob`을 만든다(10분 전, 지각 기준 시각).
 - Cloud Scheduler가 1분마다 `/internal/jobs/run`(공유 비밀 헤더)을 호출해 `runAt <= now`인 작업을 처리한다.
 - 같은 작업을 두 번 실행해도 알림이 한 번만 가도록 상태를 잠그고 처리한다.
+  - 알림을 만드는 기능은 `NotificationQueue.register`로 유형별 handler를 등록하고 `schedule`로 예약한다. 대상과 문구는 보내는 시점에 handler가 만들고(그때 보낼 이유가 없으면 취소), 휴단·탈단·대상이 아닌 단원은 실행기가 한 번 더 거른다.
+  - 일정 시각이 바뀌면 같은 `dedupeKey`로 다시 예약한다. 일정을 지우면 작업도 지워진다.
+  - 실패하면 다음 실행에서 받지 못한 기기에만 다시 보내고, 세 번 실패하면 FAILED로 둔다. 5분 넘게 PROCESSING이면 다시 잡는다. 이때 드물게 두 번 갈 수 있어, 같은 `tag`로 보내 기기에서 하나로 겹치게 한다.
+- 스케줄러 등록(M4 배포 때). 비밀 값은 api의 `INTERNAL_JOB_SECRET`과 같게 한다.
+
+  ```bash
+  gcloud scheduler jobs create http notification-jobs \
+    --location=asia-northeast3 --schedule="* * * * *" --http-method=POST \
+    --uri="https://<api 주소>/api/v1/internal/jobs/run" \
+    --headers="X-Internal-Secret=<INTERNAL_JOB_SECRET>"
+  ```
 - 웹 푸시는 VAPID 키를 쓰고, 만료된 구독(404, 410)은 지운다. 키(`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`)가 없으면 알림만 꺼지고 앱은 동작한다.
 - 구독 API: `GET /push/public-key`, `PUT`·`DELETE /push/subscription`, `POST /push/test`(내 기기에만). 승인 대기, 신입도 쓴다. endpoint는 브라우저 푸시 서비스의 https 주소만 받는다(서버가 그 주소로 요청을 보내기 때문).
 - 발송 내용은 `PushMessage`(title, body, url)다. service worker는 vite-plugin-pwa(generateSW)가 만들고, 푸시 수신과 클릭 처리는 `apps/web/public/push-sw.js`에 있다. `/api` 이동은 service worker가 가로채지 않는다.
