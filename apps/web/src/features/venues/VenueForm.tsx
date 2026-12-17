@@ -7,6 +7,7 @@ import {
   type VenueSummary,
 } from '@gentle-brothers/shared'
 import { Button } from '@/components/ui/button'
+import { toast } from '@/components/ui/toast'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { FormCard } from '@/features/registration/FormCard'
@@ -17,7 +18,6 @@ import { loadKakaoMaps } from './kakaoMap'
 import { VenueMap } from './VenueMap'
 
 type Errors = Partial<Record<'name' | 'address' | 'position' | 'radiusM', string>>
-type Message = { kind: 'ok' | 'error'; text: string }
 
 /** 장소 추가와 수정(ST-03). venue가 없으면 새 장소다. 장소를 바꿔 열 때는 key로 폼을 새로 만든다. */
 export function VenueForm({
@@ -34,7 +34,8 @@ export function VenueForm({
   const [position, setPosition] = useState(venue ? { lat: venue.lat, lng: venue.lng } : null)
   const [radius, setRadius] = useState(String(venue?.radiusM ?? VENUE_RADIUS_DEFAULT))
   const [errors, setErrors] = useState<Errors>({})
-  const [message, setMessage] = useState<Message | null>(null)
+  /** 실패한 이유. 성공은 toast로 알린다. */
+  const [message, setMessage] = useState<string | null>(null)
 
   const pending = create.isPending || update.isPending
   const radiusNumber = radius === '' ? NaN : Number(radius)
@@ -100,17 +101,17 @@ export function VenueForm({
         next[key] ??= issue.message
       }
       setErrors(next)
-      return setMessage({ kind: 'error', text: '입력을 확인해 주세요.' })
+      return setMessage('입력을 확인해 주세요.')
     }
     setErrors({})
     const failed = () =>
-      setMessage({ kind: 'error', text: '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.' })
+      setMessage('저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.')
     if (venue) {
       update.mutate(
         { id: venue.id, ...parsed.data },
         {
           onSuccess: (saved) => {
-            setMessage({ kind: 'ok', text: '저장했어요.' })
+            toast.add({ title: '수정 완료했어요' })
             onSaved(saved)
           },
           onError: failed,
@@ -127,11 +128,11 @@ export function VenueForm({
       { id: venue.id, isActive },
       {
         onSuccess: (saved) => {
-          setMessage({ kind: 'ok', text: isActive ? '다시 사용해요.' : '사용을 멈췄어요.' })
+          toast.add({ title: isActive ? '다시 사용해요' : '사용을 멈췄어요' })
           onSaved(saved)
         },
         onError: () =>
-          setMessage({ kind: 'error', text: '바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요.' }),
+          setMessage('바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
       },
     )
 
@@ -206,11 +207,8 @@ export function VenueForm({
       )}
 
       {message && (
-        <p
-          role={message.kind === 'error' ? 'alert' : 'status'}
-          className={cn('text-label', message.kind === 'error' ? 'text-destructive' : 'text-highlight-text')}
-        >
-          {message.text}
+        <p role="alert" className="text-label text-destructive">
+          {message}
         </p>
       )}
 

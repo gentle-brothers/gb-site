@@ -12,6 +12,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { toast } from '@/components/ui/toast'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -92,7 +93,8 @@ export function EventForm({
   )
   const [timeErrors, setTimeErrors] = useState<ScheduleErrors>({})
   const [errors, setErrors] = useState<Errors>({})
-  const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+  /** 저장에 실패한 이유. 성공은 toast로 알린다. */
+  const [message, setMessage] = useState<string | null>(null)
 
   // 지금 일정이 쓰는 장소는 그 뒤에 사용을 멈췄어도 선택지에 남긴다.
   const venues = [
@@ -147,22 +149,20 @@ export function EventForm({
     setErrors(next)
     setTimeErrors(nextTime)
     if (!parsed.success || next.partIds || Object.keys(nextTime).length > 0) {
-      return setMessage({ kind: 'error', text: '입력을 확인해 주세요.' })
+      return setMessage('입력을 확인해 주세요.')
     }
     save.mutate(parsed.data, {
       onSuccess: (saved) => {
         if (!event) return onCreated(saved)
-        setMessage({ kind: 'ok', text: '저장했어요.' })
+        toast.add({ title: '수정 완료했어요' })
       },
       onError: (error) =>
-        setMessage({
-          kind: 'error',
-          // 서버가 거절한 이유(권한, 장소, 파트, 취소)는 문구를 그대로 보여 준다.
-          text:
-            error instanceof ApiError && error.status < 500
-              ? error.message
-              : '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
-        }),
+        // 서버가 거절한 이유(권한, 장소, 파트, 취소)는 문구를 그대로 보여 준다.
+        setMessage(
+          error instanceof ApiError && error.status < 500
+            ? error.message
+            : '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+        ),
     })
   }
 
@@ -336,11 +336,8 @@ export function EventForm({
       </div>
 
       {message && (
-        <p
-          role={message.kind === 'error' ? 'alert' : 'status'}
-          className={cn('text-label', message.kind === 'error' ? 'text-destructive' : 'text-highlight-text')}
-        >
-          {message.text}
+        <p role="alert" className="text-label text-destructive">
+          {message}
         </p>
       )}
 

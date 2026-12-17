@@ -2,11 +2,11 @@ import { useState, type FormEvent } from 'react'
 import { concertInputSchema, type ConcertDto } from '@gentle-brothers/shared'
 import { DatePicker } from '@/components/DatePicker'
 import { Button } from '@/components/ui/button'
+import { toast } from '@/components/ui/toast'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { FormCard } from '@/features/registration/FormCard'
-import { cn } from '@/lib/utils'
 import { errorText } from './errorText'
 import { useSaveConcert } from './hooks'
 
@@ -26,7 +26,8 @@ export function ConcertInfoForm({
   const [isCurrent, setCurrent] = useState(concert?.isCurrent ?? true)
   const [maxDate] = useState(() => `${new Date().getFullYear() + 3}-12-31`)
   const [errors, setErrors] = useState<Errors>({})
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+  /** 실패한 이유. 성공은 toast로 알린다. */
+  const [message, setMessage] = useState<string | null>(null)
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -40,10 +41,10 @@ export function ConcertInfoForm({
     setErrors({})
     save.mutate(parsed.data, {
       onSuccess: (saved) => {
-        setMessage({ ok: true, text: '저장했어요.' })
+        toast.add({ title: '저장했어요' })
         onSaved(saved)
       },
-      onError: (error) => setMessage({ ok: false, text: errorText(error) }),
+      onError: (error) => setMessage(errorText(error)),
     })
   }
 
@@ -87,11 +88,8 @@ export function ConcertInfoForm({
           {concert ? '저장하기' : '공연 추가하기'}
         </Button>
         {message && (
-          <p
-            role={message.ok ? 'status' : 'alert'}
-            className={cn('text-label', message.ok ? 'text-highlight-text' : 'text-destructive')}
-          >
-            {message.text}
+          <p role="alert" className="text-label text-destructive">
+            {message}
           </p>
         )}
       </FormCard>
