@@ -42,7 +42,7 @@ describe('웹 푸시', () => {
 
   it('만료된 구독(410)은 지운다', async () => {
     sendNotification.mockRejectedValue({ statusCode: 410 });
-    await expect(service.send(stored, { title: 't', body: 'b', url: '/' })).resolves.toBe(false);
+    await expect(service.send(stored, { title: 't', body: 'b', url: '/' })).resolves.toBe('gone');
     expect(prisma.pushSubscription.deleteMany).toHaveBeenCalledWith({ where: { endpoint: ENDPOINT } });
   });
 });

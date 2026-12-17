@@ -4,6 +4,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(message.title ?? '젠틀브라더스', {
       body: message.body,
+      tag: message.tag,
       icon: '/pwa-192.png',
       data: { url: message.url },
     }),

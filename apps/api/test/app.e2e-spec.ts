@@ -29,6 +29,12 @@ describe('AppController (e2e)', () => {
     return request(app.getHttpServer()).get('/auth/me').expect(401);
   });
 
+  it('/internal/jobs/run (POST) 비밀 헤더가 없거나 틀리면 401', async () => {
+    process.env['INTERNAL_JOB_SECRET'] = 'e2e-internal-secret-e2e-internal-secret';
+    await request(app.getHttpServer()).post('/internal/jobs/run').expect(401);
+    await request(app.getHttpServer()).post('/internal/jobs/run').set('X-Internal-Secret', 'wrong').expect(401);
+  });
+
   afterEach(async () => {
     await app.close();
   });
