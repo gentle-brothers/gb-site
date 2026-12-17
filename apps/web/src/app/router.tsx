@@ -9,6 +9,7 @@ import { ConcertsPage } from '@/pages/staff/ConcertsPage'
 import { VenuesPage } from '@/pages/staff/VenuesPage'
 import { PartGroupsPage } from '@/pages/staff/PartGroupsPage'
 import { BulkEventPage } from '@/pages/BulkEventPage'
+import { EventAttendancePage } from '@/pages/EventAttendancePage'
 import { EventDetailPage } from '@/pages/EventDetailPage'
 import { EventFormPage } from '@/pages/EventFormPage'
 import { SchedulePage } from '@/pages/SchedulePage'
@@ -42,6 +43,7 @@ export const router = createBrowserRouter([
           { path: '/schedule/bulk', element: <BulkEventPage /> },
           { path: '/schedule/:id', element: <EventDetailPage /> },
           { path: '/schedule/:id/edit', element: <EventFormPage /> },
+          { path: '/schedule/:id/attendance', element: <EventAttendancePage /> },
           { path: '/attendance', element: <AttendancePage /> },
           {
             element: <RequireRegular />,

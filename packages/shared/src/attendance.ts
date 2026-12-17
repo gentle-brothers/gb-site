@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import type { AttendanceStatus, EventType } from './index.js';
+import type { AttendanceStatus, EventType, VoteResponse } from './index.js';
+import type { VoteRoster } from './votes.js';
 
 /** 입장 버튼은 단원의 기준 시작 몇 분 전부터 열리는지 */
 export const CHECK_IN_OPEN_BEFORE_MIN = 30;
@@ -90,4 +91,25 @@ export interface MyAttendanceDto {
   };
   /** 최근 달부터 */
   months: (AttendanceTally & { month: number; items: MyAttendanceItem[] })[];
+}
+
+/** 모임별 출석 현황 (ST-05). 대상 단원 전원이 들어가고, 입장 기록이 없으면 status는 ABSENT다. */
+export interface EventAttendanceDto {
+  event: { id: string; title: string; startsAt: string; endsAt: string };
+  /** 점수와 출석률에 반영하는 일정인지 */
+  scored: boolean;
+  /** 파트 담당에게는 자기 파트 명단만 준다. */
+  onlyMyPart: boolean;
+  parts: VoteRoster['parts'];
+  members: {
+    id: string;
+    name: string;
+    partId: string | null;
+    response: VoteResponse | null;
+    /** 이 단원의 출석 기준 시작. 1부·2부로 나누면 사람마다 다르다. */
+    startsAt: string;
+    status: AttendanceStatus;
+    checkInAt: string | null;
+    checkOutAt: string | null;
+  }[];
 }

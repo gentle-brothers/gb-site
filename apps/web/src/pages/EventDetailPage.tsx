@@ -90,6 +90,16 @@ export function EventDetailPage() {
               </Button>
             )}
           </div>
+          {event.canViewAttendance && (
+            <Button
+              variant="outline"
+              className="w-full"
+              nativeButton={false}
+              render={<Link to={`/schedule/${event.id}/attendance`} />}
+            >
+              출석 현황 보기
+            </Button>
+          )}
           <VoteCard event={event} />
           <MyWindow event={event} />
           <div className={cn('grid gap-3', wide && 'md:grid-cols-2 md:items-start')}>

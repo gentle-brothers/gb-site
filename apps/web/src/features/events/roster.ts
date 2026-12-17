@@ -6,7 +6,7 @@ type Member = VoteRoster['members'][number]
  * 명단을 파트(금관, 목관, 현악 등)로 묶고 그 안을 악기로 나눈다.
  * 파트를 정하지 않은 악기와 악기가 없는 단원은 '기타'다.
  */
-export function bySection({ parts, members }: VoteRoster) {
+export function bySection<M extends { partId: string | null }>({ parts, members }: { parts: VoteRoster['parts']; members: M[] }) {
   const known = new Set(parts.map((p) => p.id))
   return [...PART_SECTIONS, null]
     .map((section) => {

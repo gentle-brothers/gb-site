@@ -20,6 +20,7 @@ import {
   memberWindow,
   partsLabel,
   type PartSection,
+  recordsAttendance,
 } from '@gentle-brothers/shared';
 import { AttendancePolicyService } from '../attendance/attendance-policy.service.js';
 import type { AuthUser } from '../common/current-user.decorator.js';
@@ -29,6 +30,7 @@ import { ConcertsService, pieceOrderBy, toPieceDto } from '../scores/concerts.se
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   canCreate,
+  attendanceViewScope,
   canManage,
   canSave,
   isAdmin,
@@ -242,6 +244,9 @@ export class EventsService {
         : null,
       rules,
       canManage: canManage(user, targetOf(row)),
+      canViewAttendance:
+        recordsAttendance(row) &&
+        attendanceViewScope(user, { ...targetOf(row), createdById: row.createdById }) !== null,
       ...segmentInfo,
       votes: { attend, absent, undecided, none: Math.max(total - attend - absent - undecided, 0) },
     };

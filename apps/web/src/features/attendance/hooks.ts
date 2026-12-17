@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { CheckLocationInput } from '@gentle-brothers/shared'
-import { getMyAttendance, postCheck } from './api'
+import { getEventAttendance, getMyAttendance, postCheck } from './api'
 
 /** 입장, 퇴장. 결과와 상관없이 일정의 내 기록을 새로 받는다. */
 export function useCheck() {
@@ -18,6 +18,14 @@ export function useCheck() {
 /** 내 출석 기록. year가 없으면 올해 */
 export const useMyAttendance = (year?: number, enabled = true) =>
   useQuery({ queryKey: ['attendance', 'me', year ?? 'current'], queryFn: () => getMyAttendance(year), enabled })
+
+/** 모임별 출석 현황. 입장이 들어오는 동안 보고 있도록 1분마다 다시 받는다. */
+export const useEventAttendance = (eventId: string) =>
+  useQuery({
+    queryKey: ['attendance', 'event', eventId],
+    queryFn: () => getEventAttendance(eventId),
+    refetchInterval: 60_000,
+  })
 
 export type LocationState =
   | { kind: 'locating' }

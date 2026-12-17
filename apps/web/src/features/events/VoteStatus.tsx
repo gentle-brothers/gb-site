@@ -11,7 +11,7 @@ import { attending, bySection } from './roster'
 const NAME = 'border border-border bg-card px-2 py-0.5 text-caption'
 
 /** 파트 한 줄. 막대는 참석 / 대상 인원이고, 펼치면 악기별 참석자가 나온다. */
-function SectionRow({ section }: { section: ReturnType<typeof bySection>[number] }) {
+function SectionRow({ section }: { section: ReturnType<typeof bySection<VoteRoster['members'][number]>>[number] }) {
   const [open, setOpen] = useState(false)
   const count = attending(section.members).length
   const Chevron = open ? ChevronUp : ChevronDown
