@@ -17,6 +17,7 @@ import type { z } from 'zod';
 import { PhoneCipher } from '../common/phone-cipher.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { recordMemberState } from './member-state-log.js';
 
 const LIVE_STATUSES = [MemberStatus.ACTIVE, MemberStatus.ON_LEAVE];
 /** 병합으로 끝난 신청용 단원은 목록, 상세에 나오지 않는다. */
@@ -140,7 +141,7 @@ export class MemberManagementService {
     await this.prisma.$transaction(async (tx) => {
       const current = await tx.member.findFirst({
         where: { id, ...NOT_MERGED },
-        select: { partId: true, isPartLeader: true, status: true },
+        select: { partId: true, isPartLeader: true, status: true, memberType: true },
       });
       if (!current) throw notFound();
 
@@ -193,6 +194,8 @@ export class MemberManagementService {
         },
       });
 
+      await recordMemberState(tx, id, current, { memberType: input.memberType }, actorId);
+
       if (input.attendanceDates) {
         const dates = input.attendanceDates.map((d) => new Date(`${d}T00:00:00Z`));
         await tx.legacyAttendance.deleteMany({ where: { memberId: id, date: { notIn: dates } } });
@@ -225,9 +228,12 @@ export class MemberManagementService {
    * 인증 가드가 매 요청 DB 상태를 보므로 탈단 단원은 액세스 토큰이 남아 있어도 바로 막힌다.
    * 승인 대기 단원은 가입 승인에서 처리한다.
    */
-  async changeStatus(id: string, { status }: ChangeMemberStatusRequest) {
+  async changeStatus(id: string, actorId: string, { status }: ChangeMemberStatusRequest) {
     await this.prisma.$transaction(async (tx) => {
-      const current = await tx.member.findFirst({ where: { id, ...NOT_MERGED }, select: { status: true } });
+      const current = await tx.member.findFirst({
+        where: { id, ...NOT_MERGED },
+        select: { status: true, memberType: true },
+      });
       if (!current) throw notFound();
       if (current.status === MemberStatus.PENDING) {
         throw new ConflictException({
@@ -237,6 +243,7 @@ export class MemberManagementService {
       }
       if (current.status === status) return;
       await tx.member.update({ where: { id }, data: { status } });
+      await recordMemberState(tx, id, current, { status }, actorId);
       if (status === MemberStatus.LEFT) {
         await tx.refreshToken.updateMany({ where: { memberId: id, revokedAt: null }, data: { revokedAt: new Date() } });
       }

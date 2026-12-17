@@ -70,6 +70,8 @@ export const eventInputSchema = z
       .trim()
       .max(EVENT_MEMO_MAX_LENGTH, { error: `메모는 ${EVENT_MEMO_MAX_LENGTH}자까지 입력할 수 있어요` })
       .default(''),
+    /** 연습이 아닌 전체 대상 일정만 쓴다. 입장/퇴장을 받고 출석 점수에 반영한다. */
+    countsAttendance: z.boolean().default(false),
     /** 연습(REHEARSAL)만 쓴다. 공연의 전체 곡을 연습한다. */
     runThrough: z.boolean().default(true),
     /** runThrough가 아닐 때의 연습곡 */
@@ -144,6 +146,8 @@ export interface EventDto {
   title: string;
   type: EventType;
   targetScope: EventTargetScope;
+  /** 연습이 아닌 일정의 '출석 점수 반영'. 연습은 항상 false */
+  countsAttendance: boolean;
   startsAt: string;
   endsAt: string;
   venue: { id: string; name: string };

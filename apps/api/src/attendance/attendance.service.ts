@@ -13,6 +13,7 @@ import {
   distanceMeters,
   isEventTarget,
   memberWindow,
+  recordsAttendance,
   type AttendanceDto,
   type CheckLocationInput,
 } from '@gentle-brothers/shared';
@@ -139,6 +140,13 @@ export class AttendanceService {
       throw new ForbiddenException({
         code: ApiErrorCode.MEMBER_NOT_REGULAR,
         message: '정단원이 되면 볼 수 있어요',
+      });
+    }
+
+    if (!recordsAttendance(event)) {
+      throw new ForbiddenException({
+        code: ApiErrorCode.EVENT_NOT_TARGET,
+        message: '입장을 받지 않는 일정이에요',
       });
     }
 

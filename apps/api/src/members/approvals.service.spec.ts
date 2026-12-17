@@ -24,6 +24,7 @@ describe('ApprovalsService', () => {
     authAccount,
     refreshToken,
     memberApprovalLog,
+    memberStateLog: { create: vi.fn() },
     $transaction: vi.fn(),
   };
   const cipher = { decrypt: vi.fn((v: string) => v.replace('enc:', '')) };

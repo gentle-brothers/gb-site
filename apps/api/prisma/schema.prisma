@@ -149,6 +149,8 @@ model Member {
   legacyAttendances    LegacyAttendance[]     @relation("LegacyAttendanceMember")
   legacyAttendanceMade LegacyAttendance[]     @relation("LegacyAttendanceCreator")
   legacyYearScores     LegacyYearScore[]
+  stateLogs            MemberStateLog[]       @relation("StateLogMember")
+  stateLogsActed       MemberStateLog[]       @relation("StateLogActor")
   approvalLogs         MemberApprovalLog[]    @relation("ApprovalLogMember")
   approvalLogsActed    MemberApprovalLog[]    @relation("ApprovalLogActor")
   approvalLogsMerged   MemberApprovalLog[]    @relation("ApprovalLogMergedInto")
@@ -313,6 +315,8 @@ model Event {
   /// 일정을 만들 때 적용된 출석 규칙
   policyId    String           @map("policy_id") @db.Uuid
   policy      AttendancePolicy @relation(fields: [policyId], references: [id])
+  /// 연습이 아닌 전체 대상 일정의 '출석 점수 반영'. 연습은 대상 범위로 정해져 항상 false다.
+  countsAttendance Boolean     @default(false) @map("counts_attendance")
   memo        String?
   /// 연습곡을 고른 공연. 연습(REHEARSAL)이 아니거나 준비 중인 공연이 없었으면 비어 있다.
   concertId   String?          @map("concert_id") @db.Uuid
@@ -474,4 +478,21 @@ model Attendance {
   @@unique([eventId, memberId])
   @@index([memberId, createdAt])
   @@map("attendance")
+}
+
+/// 상태(활동, 휴단, 탈단, 승인 대기)와 신분이 바뀐 이력. 지난 일정의 대상이었는지 판단할 때 쓴다.
+model MemberStateLog {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  memberId       String       @map("member_id") @db.Uuid
+  member         Member       @relation("StateLogMember", fields: [memberId], references: [id])
+  fromStatus     MemberStatus @map("from_status")
+  toStatus       MemberStatus @map("to_status")
+  fromMemberType MemberType   @map("from_member_type")
+  toMemberType   MemberType   @map("to_member_type")
+  changedById    String       @map("changed_by_id") @db.Uuid
+  changedBy      Member       @relation("StateLogActor", fields: [changedById], references: [id])
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([memberId, createdAt])
+  @@map("member_state_log")
 }

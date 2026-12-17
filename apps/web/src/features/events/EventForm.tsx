@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { FormCard } from '@/features/registration/FormCard'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -82,6 +83,7 @@ export function EventForm({
     source?.parts.length ? source.parts.map((p) => p.id) : options.requiredPart ? [options.requiredPart.id] : [],
   )
   const [memo, setMemo] = useState(source?.memo ?? '')
+  const [countsAttendance, setCountsAttendance] = useState(source?.countsAttendance ?? false)
   // 수정할 때는 일정에 연결된 공연을, 새 연습은 준비 중인 공연을 쓴다.
   const concert = event?.concert ?? options.concert
   // 복제한 원본의 공연이 지금 준비 중인 공연과 다르면 고른 곡을 가져오지 않는다.
@@ -125,6 +127,7 @@ export function EventForm({
       targetScope: scope,
       partIds: scope === 'PARTS' ? partIds : [],
       memo,
+      countsAttendance: !rehearsal && scope === 'ALL' && countsAttendance,
       ...scheduleInput(schedule, date, rehearsal, Boolean(concert)),
     })
     const nextTime = validateSchedule(schedule, {
@@ -195,6 +198,22 @@ export function EventForm({
           ))}
         </ToggleGroup>
       </Field>
+      {!rehearsal && scope === 'ALL' && (
+        <Field orientation="horizontal">
+          <Checkbox
+            id="event-counts"
+            checked={countsAttendance}
+            onCheckedChange={(checked) => {
+              setCountsAttendance(checked)
+              setMessage(null)
+            }}
+          />
+          <div>
+            <FieldLabel htmlFor="event-counts">출석 점수 반영</FieldLabel>
+            <FieldDescription>켜면 입장, 퇴장을 받고 출석 점수와 출석률에 넣어요.</FieldDescription>
+          </div>
+        </Field>
+      )}
       <Field>
         <FieldLabel>날짜</FieldLabel>
         <DatePicker

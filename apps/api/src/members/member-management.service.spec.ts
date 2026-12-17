@@ -48,6 +48,7 @@ describe('MemberManagementService', () => {
     authAccountUnlinkLog,
     legacyAttendance,
     legacyYearScore,
+    memberStateLog: { create: vi.fn() },
     $transaction: vi.fn(),
   };
   const cipher = { encrypt: vi.fn((v: string) => `enc(${v})`), decrypt: vi.fn(() => '01012345678') };
@@ -166,20 +167,20 @@ describe('MemberManagementService', () => {
   describe('상태', () => {
     it('탈단으로 바꾸면 세션을 모두 폐기하고 기록은 지우지 않는다', async () => {
       member.findFirst.mockResolvedValueOnce({ status: 'ACTIVE' }).mockResolvedValue(null);
-      await service.changeStatus(ID, { status: 'LEFT' }).catch(() => undefined);
+      await service.changeStatus(ID, 'actor', { status: 'LEFT' }).catch(() => undefined);
       expect(member.update).toHaveBeenCalledWith({ where: { id: ID }, data: { status: 'LEFT' } });
       expect(refreshToken.updateMany.mock.calls[0]![0].where).toEqual({ memberId: ID, revokedAt: null });
     });
 
     it('휴단으로 바꿀 때는 세션을 끊지 않는다', async () => {
       member.findFirst.mockResolvedValueOnce({ status: 'ACTIVE' }).mockResolvedValue(null);
-      await service.changeStatus(ID, { status: 'ON_LEAVE' }).catch(() => undefined);
+      await service.changeStatus(ID, 'actor', { status: 'ON_LEAVE' }).catch(() => undefined);
       expect(refreshToken.updateMany).not.toHaveBeenCalled();
     });
 
     it('승인 대기 단원은 여기서 바꿀 수 없고, 승인 대기로는 바꾸는 값이 없다', async () => {
       member.findFirst.mockResolvedValue({ status: 'PENDING' });
-      const err = await service.changeStatus(ID, { status: 'ACTIVE' }).catch((e) => e);
+      const err = await service.changeStatus(ID, 'actor', { status: 'ACTIVE' }).catch((e) => e);
       expect(codeOf(err)).toBe(ApiErrorCode.MEMBER_STATE_INVALID);
       expect(changeMemberStatusSchema.safeParse({ status: 'PENDING' }).success).toBe(false);
     });

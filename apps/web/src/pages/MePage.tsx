@@ -1,8 +1,9 @@
 import { useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import { AuthProvider } from '@gentle-brothers/shared'
+import { AuthProvider, MemberStatus } from '@gentle-brothers/shared'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/PageHeader'
+import { MyAttendanceCard } from '@/features/attendance/MyAttendanceCard'
 import { ApiError } from '@/lib/api'
 import type { ThemePreference } from '@/lib/theme'
 import { startLink } from '@/features/auth/api'
@@ -68,6 +69,8 @@ export function MePage() {
       <PageHeader title="내 정보" description={me?.name} />
 
       <div className="space-y-10 px-5 pb-10">
+        {me && me.status !== MemberStatus.PENDING && <MyAttendanceCard />}
+
         <section className="space-y-4">
           <h2 className="text-heading">로그인 수단</h2>
 

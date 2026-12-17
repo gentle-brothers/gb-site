@@ -54,6 +54,7 @@ const toDto = (row: EventRow): EventDto => ({
   title: row.title,
   type: row.type,
   targetScope: row.targetScope,
+  countsAttendance: row.countsAttendance,
   startsAt: row.startsAt.toISOString(),
   endsAt: row.endsAt.toISOString(),
   venue: row.venue,
@@ -516,6 +517,8 @@ export class EventsService {
     return {
       title: input.title,
       type: input.type,
+      // 연습과 파트 일정은 이 값과 관계없이 정해지므로 저장하지 않는다.
+      countsAttendance: input.type !== 'REHEARSAL' && input.targetScope === 'ALL' && input.countsAttendance,
       startsAt: new Date(input.startsAt),
       endsAt: new Date(input.endsAt),
       secondStartsAt: input.split ? new Date(input.split.secondStartsAt) : null,

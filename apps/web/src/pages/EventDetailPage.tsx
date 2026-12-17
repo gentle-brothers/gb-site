@@ -105,6 +105,7 @@ export function EventDetailPage() {
                   <Row label="대상">
                     {event.targetScope === 'ALL' ? '전체 단원' : event.parts.map((p) => p.name).join(', ')}
                   </Row>
+                  {event.countsAttendance && <Row label="출석">출석 점수에 반영해요</Row>}
                 </dl>
                 <VenueActions venue={event.venue} />
               </FormCard>

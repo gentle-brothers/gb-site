@@ -21,6 +21,7 @@ import { PhoneCipher } from '../common/phone-cipher.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { MemberActivityService } from './member-activity.service.js';
+import { recordMemberState } from './member-state-log.js';
 
 const LIVE_STATUSES = [MemberStatus.ACTIVE, MemberStatus.ON_LEAVE];
 const SEARCH_LIMIT = 50;
@@ -283,6 +284,13 @@ export class ApprovalsService {
         memberType: MemberType.NEW,
         joinedYear: year,
       });
+      await recordMemberState(
+        tx,
+        id,
+        { status: MemberStatus.PENDING, memberType: MemberType.NEW },
+        { status: MemberStatus.ACTIVE },
+        actorId,
+      );
       await tx.memberApprovalLog.create({
         data: { memberId: id, action: MemberApprovalAction.APPROVE, actorId },
       });
@@ -403,6 +411,7 @@ export class ApprovalsService {
           where: { id },
           data: { status: MemberStatus.PENDING, joinedYear: null },
         });
+        await recordMemberState(tx, id, member, { status: MemberStatus.PENDING }, actorId);
       } else if (last.action === MemberApprovalAction.MERGE) {
         await this.undoMerge(tx, member, last);
       } else {
