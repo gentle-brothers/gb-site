@@ -24,6 +24,16 @@ export const ApiErrorCode = {
   EVENT_FORBIDDEN: 'EVENT_FORBIDDEN',
   /** 일정 대상이 아닌 단원이 투표, 입장을 요청했다. */
   EVENT_NOT_TARGET: 'EVENT_NOT_TARGET',
+  /** 입장, 퇴장할 수 있는 시간이 아니다. details.opensAt, closesAt에 허용 시간이 있다. */
+  ATTENDANCE_OUT_OF_WINDOW: 'ATTENDANCE_OUT_OF_WINDOW',
+  /** 장소 반경 밖이다. details.distanceM에 거리(m)가 있다. */
+  ATTENDANCE_OUT_OF_RANGE: 'ATTENDANCE_OUT_OF_RANGE',
+  /** 이미 입장한 일정이다. */
+  ALREADY_CHECKED_IN: 'ALREADY_CHECKED_IN',
+  /** 입장 기록 없이 퇴장을 요청했다. */
+  NOT_CHECKED_IN: 'NOT_CHECKED_IN',
+  /** 이미 퇴장한 일정이다. */
+  ALREADY_CHECKED_OUT: 'ALREADY_CHECKED_OUT',
   /** 일정이 시작돼 투표가 마감됐다. */
   VOTE_CLOSED: 'VOTE_CLOSED',
   /** 출석 기록이 있어 일정을 삭제할 수 없음 */

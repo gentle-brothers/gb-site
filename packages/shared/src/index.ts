@@ -87,6 +87,7 @@ export * from './hangul-search.js';
 export * from './registration.js';
 export * from './members.js';
 export * from './attendance-policy.js';
+export * from './attendance.js';
 export * from './venues.js';
 export * from './part-groups.js';
 export * from './concerts.js';
