@@ -1,0 +1,51 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import type { CheckLocationInput } from '@gentle-brothers/shared'
+import { postCheck } from './api'
+
+/** 입장, 퇴장. 결과와 상관없이 일정의 내 기록을 새로 받는다. */
+export function useCheck() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: postCheck,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['events'] }),
+  })
+}
+
+export type LocationState =
+  | { kind: 'locating' }
+  | { kind: 'ok'; position: CheckLocationInput }
+  /** 권한이 없거나 위치를 얻지 못했다 */
+  | { kind: 'unavailable' }
+
+/** 현재 위치. enabled일 때만 묻는다(입장할 수 있는 시간에만 위치를 확인한다). */
+export function useLocation(enabled: boolean) {
+  const [state, setState] = useState<LocationState>({ kind: 'locating' })
+
+  const refresh = useCallback(() => {
+    if (!navigator.geolocation) return setState({ kind: 'unavailable' })
+    setState({ kind: 'locating' })
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) =>
+        setState({ kind: 'ok', position: { lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy } }),
+      () => setState({ kind: 'unavailable' }),
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 },
+    )
+  }, [])
+
+  useEffect(() => {
+    if (enabled) refresh()
+  }, [enabled, refresh])
+
+  return { state, refresh }
+}
+
+/** 버튼이 열리고 닫히는 시각을 놓치지 않도록 주기적으로 갱신하는 현재 시각 */
+export function useNow(intervalMs = 15_000) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), intervalMs)
+    return () => clearInterval(timer)
+  }, [intervalMs])
+  return now
+}

@@ -1,4 +1,10 @@
-import type { AttendanceStatus, EventDto, EventType, VoteResponse } from '@gentle-brothers/shared'
+import {
+  CHECK_OUT_CLOSE_AFTER_MIN,
+  type AttendanceStatus,
+  type EventDto,
+  type EventType,
+  type VoteResponse,
+} from '@gentle-brothers/shared'
 
 export const EVENT_TYPE_LABEL: Record<EventType, string> = {
   REHEARSAL: '연습',
@@ -17,6 +23,15 @@ export const ATTENDANCE_LABEL: Record<AttendanceStatus, string> = {
   ABSENT: '결석',
   PENDING: '승인 대기',
   REJECTED: '반려',
+}
+
+/** 퇴장 전에는 조퇴로 계산되므로, 퇴장을 받는 동안에는 '출석 중', '지각'으로 보여 준다. */
+export function attendanceLabel(status: AttendanceStatus, endsAt: string, now = Date.now()) {
+  if (now <= Date.parse(endsAt) + CHECK_OUT_CLOSE_AFTER_MIN * 60_000) {
+    if (status === 'EARLY_LEAVE') return '출석 중'
+    if (status === 'LATE_AND_EARLY_LEAVE') return '지각'
+  }
+  return ATTENDANCE_LABEL[status]
 }
 
 const KST = 'Asia/Seoul'

@@ -257,6 +257,10 @@ export interface EventDetailDto extends EventDto, MyEventState {
   mine: { partName: string; window: { startsAt: string; endsAt: string } | null } | null;
   /** 대상 단원의 응답 수 */
   votes: { attend: number; absent: number; undecided: number; none: number };
+  /** 내 입장, 퇴장 시각. 출석 기록이 없으면 null */
+  myRecord: { checkInAt: string | null; checkOutAt: string | null } | null;
+  /** 이 일정에 적용되는 지각, 조퇴 기준(분) */
+  rules: { lateAfterMin: number; earlyLeaveBeforeMin: number };
 }
 
 /** 파트 목록을 짧게 부른다. 기본 묶음이 통째로 들어 있으면 묶음 이름을 쓴다. */
