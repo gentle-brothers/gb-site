@@ -4,6 +4,7 @@ import { AuthProvider, MemberStatus } from '@gentle-brothers/shared'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/PageHeader'
 import { MyAttendanceCard } from '@/features/attendance/MyAttendanceCard'
+import { NotificationSettings } from '@/features/notifications/NotificationSettings'
 import { ApiError } from '@/lib/api'
 import type { ThemePreference } from '@/lib/theme'
 import { startLink } from '@/features/auth/api'
@@ -70,6 +71,8 @@ export function MePage() {
 
       <div className="space-y-10 px-5 pb-10">
         {me && me.status !== MemberStatus.PENDING && <MyAttendanceCard />}
+
+        <NotificationSettings />
 
         <section className="space-y-4">
           <h2 className="text-heading">로그인 수단</h2>
