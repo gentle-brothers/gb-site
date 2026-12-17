@@ -43,6 +43,7 @@ describe('출석 알림', () => {
     expect(jobs.map((j) => [j.dedupeKey, (j.runAt.getTime() - start.getTime()) / MIN])).toEqual([
       ['ATTENDANCE_START:e:1:10', -10], ['ATTENDANCE_START:e:1:5', -5], ['ATTENDANCE_START:e:1:1', -1], ['ATTENDANCE_MISSING:e:1', 10],
       ['ATTENDANCE_START:e:2:10', 80], ['ATTENDANCE_START:e:2:5', 85], ['ATTENDANCE_START:e:2:1', 89], ['ATTENDANCE_MISSING:e:2', 100],
+      ['CHECK_OUT_MISSING:e', 180],
     ]);
   });
 
@@ -52,13 +53,22 @@ describe('출석 알림', () => {
     expect((await run('ATTENDANCE_MISSING', second)).memberIds).toEqual(['b']);
   });
 
+  it('퇴장 알림은 퇴장 없이 조퇴로 남은 단원에게, 버튼이 닫히기 전까지만 보낸다', async () => {
+    prisma.event.findUnique.mockResolvedValue(event({ endsAt: new Date(Date.now() - MIN) }));
+    prisma.attendance.findMany.mockResolvedValue([{ memberId: 'a' }]);
+    expect((await run('CHECK_OUT_MISSING', start)).memberIds).toEqual(['a']);
+    expect(prisma.attendance.findMany.mock.calls[0]![0].where).toMatchObject({ checkOutAt: null });
+    prisma.event.findUnique.mockResolvedValue(event({ endsAt: new Date(Date.now() - 31 * MIN) }));
+    expect(await run('CHECK_OUT_MISSING', start)).toBeNull();
+  });
+
   it('출석을 받지 않는 일정이나 지난 알림은 보내지 않고, 수정하면 다시 잡는다', async () => {
     expect(await run('ATTENDANCE_START', new Date(Date.now() - 2 * MIN))).toBeNull();
     prisma.event.findUnique.mockResolvedValue(event({ type: 'MT' }));
     expect(await run('ATTENDANCE_START', start)).toBeNull();
     prisma.event.findMany.mockResolvedValue([event({ type: 'MT' })]);
     await service.updated('e');
-    expect(queue.cancelForEvent).toHaveBeenCalledWith('e', ['ATTENDANCE_START', 'ATTENDANCE_MISSING']);
+    expect(queue.cancelForEvent).toHaveBeenCalledWith('e', ['ATTENDANCE_START', 'ATTENDANCE_MISSING', 'CHECK_OUT_MISSING']);
     expect(queue.schedule).not.toHaveBeenCalled();
   });
 });
