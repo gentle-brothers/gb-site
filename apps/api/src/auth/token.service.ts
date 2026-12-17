@@ -2,9 +2,9 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { MemberStatus } from '@gentle-brothers/shared';
+import { AuthProvider, MemberStatus } from '@gentle-brothers/shared';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { REFRESH_TTL_MS } from './auth.constants.js';
+import { INVITE_TICKET_TTL_MS, REFRESH_TTL_MS } from './auth.constants.js';
 
 export interface IssuedTokens {
   accessToken: string;
@@ -48,6 +48,30 @@ export class TokenService {
 
   private linkSecret() {
     return `${this.config.getOrThrow<string>('JWT_ACCESS_SECRET')}:oauth-link`;
+  }
+
+  /** 코드를 아직 확인하지 않은 로그인 계정을 코드 입력까지 위조 없이 들고 간다. 로그인에는 쓸 수 없다. */
+  signInviteTicket(provider: AuthProvider, providerUserId: string) {
+    return this.jwt.signAsync(
+      { provider, providerUserId },
+      { secret: this.inviteSecret(), expiresIn: INVITE_TICKET_TTL_MS / 1000 },
+    );
+  }
+
+  async verifyInviteTicket(token: string) {
+    try {
+      const { provider, providerUserId } = await this.jwt.verifyAsync<{ provider: AuthProvider; providerUserId: string }>(
+        token,
+        { secret: this.inviteSecret(), algorithms: ['HS256'] },
+      );
+      return { provider, providerUserId };
+    } catch {
+      return null;
+    }
+  }
+
+  private inviteSecret() {
+    return `${this.config.getOrThrow<string>('JWT_ACCESS_SECRET')}:invite`;
   }
 
   /** 새 로그인: 새 토큰 가족을 시작한다. */

@@ -10,6 +10,14 @@ export const ApiErrorCode = {
   MEMBER_NOT_REGULAR: 'MEMBER_NOT_REGULAR',
   /** 운영진 이상만 쓸 수 있는 기능이다. */
   ROLE_REQUIRED: 'ROLE_REQUIRED',
+  /** 초대 코드가 틀렸거나 만료, 사용됨 */
+  INVITE_CODE_INVALID: 'INVITE_CODE_INVALID',
+  /** 여러 번 틀려 잠시 입력할 수 없다. */
+  INVITE_LOCKED: 'INVITE_LOCKED',
+  /** 로그인한 지 오래돼 다시 로그인해야 한다. */
+  INVITE_SESSION_EXPIRED: 'INVITE_SESSION_EXPIRED',
+  /** 초대 연결 뒤 남은 정보와 동의를 아직 적지 않았다. */
+  INFO_REQUIRED: 'INFO_REQUIRED',
   /** 이미 있는 파트 이름이다. */
   PART_NAME_TAKEN: 'PART_NAME_TAKEN',
   /** 단원이 속해 있어(탈단, 승인 대기 포함) 삭제할 수 없는 파트다. details.memberCount에 수가 있다. */

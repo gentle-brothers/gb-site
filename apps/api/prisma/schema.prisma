@@ -293,6 +293,18 @@ model InviteCode {
   @@map("invite_code")
 }
 
+/// 틀린 초대 코드 입력. 입력 제한에 쓰고 1시간이 지난 기록은 지운다.
+model InviteAttempt {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  /// 로그인 계정 식별자의 HMAC
+  accountKey String   @map("account_key")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([accountKey, createdAt])
+  @@index([createdAt])
+  @@map("invite_attempt")
+}
+
 /// 운영진이 단원의 로그인 수단을 해제한 이력(계정 정지, 분실 대응). 해제한 계정의 식별자는 남기지 않는다.
 model AuthAccountUnlinkLog {
   id        String       @id @default(uuid(7)) @db.Uuid

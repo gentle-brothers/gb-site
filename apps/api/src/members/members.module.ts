@@ -47,6 +47,6 @@ import { SignupService } from './signup.service.js';
     SignupNoticeService,
     InvitesService,
   ],
-  exports: [MembersService, PartGroupsService, PromotionsService],
+  exports: [MembersService, PartGroupsService, PromotionsService, InvitesService],
 })
 export class MembersModule {}

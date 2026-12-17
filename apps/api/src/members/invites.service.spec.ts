@@ -65,6 +65,64 @@ describe('InvitesService', () => {
     });
   });
 
+  describe('redeem', () => {
+    const account = { provider: 'KAKAO' as const, providerUserId: 'k1' };
+    const tx = {
+      $executeRawUnsafe: vi.fn(),
+      inviteAttempt: { count: vi.fn(), create: vi.fn(), deleteMany: vi.fn() },
+      inviteCode: { findFirst: vi.fn(), update: vi.fn() },
+      authAccount: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
+      authAccountUnlinkLog: { create: vi.fn() },
+      refreshToken: { updateMany: vi.fn() },
+      member: { update: vi.fn(), findUniqueOrThrow: vi.fn() },
+    };
+    beforeEach(() => {
+      prisma.$transaction.mockImplementation((fn: (t: unknown) => unknown) => fn(tx));
+      tx.inviteAttempt.count.mockResolvedValue(0);
+      tx.inviteCode.findFirst.mockResolvedValue({ id: 'i1', memberId: 'm1' });
+      tx.authAccount.findUnique.mockResolvedValue(null);
+      tx.member.findUniqueOrThrow.mockResolvedValue({ id: 'm1', role: 'MEMBER' });
+    });
+
+    it('코드가 맞으면 계정을 연결하고 코드를 사용 처리한다', async () => {
+      await expect(service.redeem(account, '123456')).resolves.toEqual({ id: 'm1', role: 'MEMBER' });
+      expect(tx.authAccount.create).toHaveBeenCalledWith({ data: { ...account, memberId: 'm1' } });
+      expect(tx.inviteCode.update.mock.calls[0]![0].data).toEqual({ usedAt: new Date() });
+    });
+
+    it('틀리면 기록하고 남은 횟수를 알려 준다. 다섯 번째에는 막는다', async () => {
+      tx.inviteCode.findFirst.mockResolvedValue(null);
+      await expect(service.redeem(account, '000000')).rejects.toMatchObject({ status: 400, message: expect.stringContaining('4번') });
+      expect(tx.inviteAttempt.create).toHaveBeenCalled();
+      tx.inviteAttempt.count.mockResolvedValueOnce(4).mockResolvedValueOnce(4);
+      await expect(service.redeem(account, '000000')).rejects.toMatchObject({ status: 429 });
+    });
+
+    it('막힌 동안에는 맞는 코드도 받지 않는다(계정별 5번, 전체 50번)', async () => {
+      tx.inviteAttempt.count.mockResolvedValueOnce(5).mockResolvedValueOnce(5);
+      await expect(service.redeem(account, '123456')).rejects.toMatchObject({ status: 429 });
+      tx.inviteAttempt.count.mockResolvedValueOnce(0).mockResolvedValueOnce(50);
+      await expect(service.redeem(account, '123456')).rejects.toMatchObject({ status: 429 });
+      expect(tx.inviteCode.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('계정을 바꾼 단원은 이전 연결을 교체하고 세션을 끊는다', async () => {
+      tx.authAccount.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'old', providerUserId: 'k0' });
+      await service.redeem(account, '123456');
+      expect(tx.authAccount.delete).toHaveBeenCalledWith({ where: { id: 'old' } });
+      expect(tx.refreshToken.updateMany).toHaveBeenCalled();
+    });
+
+    it('승인 대기로 남은 계정은 옮기고, 이미 다른 단원의 계정이면 409', async () => {
+      tx.authAccount.findUnique.mockResolvedValueOnce({ id: 'a1', memberId: 'p1', member: { status: 'PENDING' } });
+      await service.redeem(account, '123456');
+      expect(tx.authAccount.update).toHaveBeenCalledWith({ where: { id: 'a1' }, data: { memberId: 'm1' } });
+      expect(tx.member.update).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { status: 'LEFT', mergedIntoId: 'm1' } });
+      tx.authAccount.findUnique.mockResolvedValueOnce({ id: 'a2', memberId: 'x', member: { status: 'ACTIVE' } });
+      await expect(service.redeem(account, '123456')).rejects.toMatchObject({ status: 409 });
+    });
+  });
+
   it('목록: 상태를 나누고, 운영진에게는 관리자의 코드를 비운다', async () => {
     const code = (over = {}) => ({ codeEncrypted: cipher.encrypt('111111'), expiresAt: new Date('2027-01-02'), usedAt: null, revokedAt: null, ...over });
     const row = (id: string, accounts: number, codes: unknown[], role = 'MEMBER') => ({

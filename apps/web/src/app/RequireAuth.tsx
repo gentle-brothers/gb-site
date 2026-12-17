@@ -22,6 +22,7 @@ export function RequireAuth() {
     )
   }
   if (!me) return <Navigate to="/login" replace />
+  if (me.needsInfo && pathname !== '/invite/info') return <Navigate to="/invite/info" replace />
 
   if (me.status === MemberStatus.PENDING && !PENDING_ALLOWED.includes(pathname)) {
     if (signup.isPending) {

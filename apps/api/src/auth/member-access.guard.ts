@@ -79,6 +79,14 @@ export class MemberAccessGuard implements CanActivate {
       });
     }
 
+    // 초대 코드로 연결했지만 남은 정보와 동의를 아직 적지 않은 단원
+    if (member.privacyConsentedAt === null && !flag(ALLOW_PENDING_KEY)) {
+      throw new ForbiddenException({
+        code: ApiErrorCode.INFO_REQUIRED,
+        message: '남은 정보를 적으면 이용할 수 있어요',
+      });
+    }
+
     const isStaff = member.role === Role.STAFF || member.role === Role.ADMIN;
     if (member.memberType === MemberType.NEW && !isStaff && !flag(ALLOW_NEW_MEMBER_KEY)) {
       throw new ForbiddenException({

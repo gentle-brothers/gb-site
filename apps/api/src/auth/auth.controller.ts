@@ -1,25 +1,38 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import {
   ConflictException,
+  BadRequestException,
+  Body,
   Controller,
   Get,
   HttpCode,
   NotFoundException,
   Post,
+  Put,
   Query,
   Req,
   Res,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AuthProvider, MemberStatus } from '@gentle-brothers/shared';
+import {
+  ApiErrorCode,
+  AuthProvider,
+  MemberStatus,
+  onboardingSchema,
+  redeemInviteSchema,
+  type RedeemInviteRequest,
+} from '@gentle-brothers/shared';
 import type { Request, Response } from 'express';
+import type { z } from 'zod';
 import { CurrentUser, type AuthUser } from '../common/current-user.decorator.js';
 import { AllowNewMember, AllowPending } from '../common/member-access.decorator.js';
 import { Public } from '../common/public.decorator.js';
+import { InvitesService } from '../members/invites.service.js';
 import { MembersService } from '../members/members.service.js';
 import { AuthCookieService } from './auth-cookie.service.js';
 import {
+  INVITE_COOKIE,
   OAUTH_LINK_COOKIE,
   OAUTH_STATE_COOKIE,
   REFRESH_COOKIE,
@@ -58,6 +71,7 @@ export class AuthController {
     private readonly cookies: AuthCookieService,
     private readonly members: MembersService,
     private readonly config: ConfigService,
+    private readonly invites: InvitesService,
   ) {}
 
   // ── 로그인 시작 (web이 이 경로로 이동하면 해당 로그인 화면으로 보낸다) ──
@@ -134,6 +148,43 @@ export class AuthController {
     const raw = cookiesOf(req)[REFRESH_COOKIE];
     if (raw) await this.tokens.revoke(raw);
     this.cookies.clearTokens(res);
+    this.cookies.clearInvite(res);
+  }
+
+  /** 초대 코드 확인. 로그인 직후 받은 임시 쿠키의 계정을 코드의 단원에 연결하고 로그인한다. */
+  @Public()
+  @Post('invite')
+  @HttpCode(204)
+  async redeem(
+    @Body({ schema: redeemInviteSchema }) body: RedeemInviteRequest,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const ticket = cookiesOf(req)[INVITE_COOKIE];
+    const account = ticket ? await this.tokens.verifyInviteTicket(ticket) : null;
+    if (!account) {
+      throw new BadRequestException({
+        code: ApiErrorCode.INVITE_SESSION_EXPIRED,
+        message: '시간이 지났어요. 다시 로그인해 주세요',
+      });
+    }
+    const member = await this.invites.redeem(account, body.code);
+    this.cookies.clearInvite(res);
+    this.cookies.setTokens(res, await this.tokens.issue(member));
+  }
+
+  @Get('profile')
+  profile(@CurrentUser() user: AuthUser) {
+    return this.invites.onboardingInfo(user.id);
+  }
+
+  @Put('profile')
+  @HttpCode(204)
+  async completeProfile(
+    @CurrentUser() user: AuthUser,
+    @Body({ schema: onboardingSchema }) body: z.output<typeof onboardingSchema>,
+  ) {
+    await this.invites.completeOnboarding(user.id, body);
   }
 
   @Get('me')
@@ -148,6 +199,7 @@ export class AuthController {
       memberType: member.memberType,
       partId: member.partId,
       isPartLeader: member.isPartLeader,
+      needsInfo: member.status !== MemberStatus.PENDING && member.privacyConsentedAt === null,
     };
   }
 
@@ -214,11 +266,16 @@ export class AuthController {
       return res.redirect(`${webOrigin}/me?linked=${provider.toLowerCase()}`);
     }
 
-    const member = await this.auth.findOrCreateMember(provider, profile);
+    const member = await this.auth.findMember(provider, profile);
+    // 처음 보는 계정(이전 방식의 승인 대기 포함)은 초대 코드를 확인해야 한다.
+    if (!member || member.status === MemberStatus.PENDING) {
+      this.cookies.clearTokens(res);
+      this.cookies.setInvite(res, await this.tokens.signInviteTicket(provider, profile.id));
+      return res.redirect(`${webOrigin}/invite`);
+    }
     if (member.status === MemberStatus.LEFT) return back('left');
 
     this.cookies.setTokens(res, await this.tokens.issue(member));
-    const next = member.status === MemberStatus.PENDING ? '/signup' : '/';
-    return res.redirect(`${webOrigin}${next}`);
+    return res.redirect(`${webOrigin}/`);
   }
 }

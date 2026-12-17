@@ -1,6 +1,5 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { MembersService } from '../members/members.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuthService } from './auth.service.js';
 
@@ -18,7 +17,6 @@ describe('AuthService', () => {
     },
     $transaction: vi.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
   };
-  const members = { createPending: vi.fn() };
   let service: AuthService;
 
   beforeEach(async () => {
@@ -28,45 +26,22 @@ describe('AuthService', () => {
       providers: [
         AuthService,
         { provide: PrismaService, useValue: prisma },
-        { provide: MembersService, useValue: members },
       ],
     }).compile();
     service = module.get(AuthService);
   });
 
-  describe('findOrCreateMember', () => {
+  describe('findMember', () => {
     it('연결된 계정이 있으면 그 단원을 돌려준다', async () => {
       prisma.authAccount.findUnique.mockResolvedValue({ member: { id: 'm1' } });
-      await expect(service.findOrCreateMember('KAKAO', { id: '123', nickname: '홍길동' })).resolves.toEqual({ id: 'm1' });
-      expect(members.createPending).not.toHaveBeenCalled();
+      await expect(service.findMember('KAKAO', { id: '123', nickname: '홍길동' })).resolves.toEqual({ id: 'm1' });
     });
 
-    it('처음이면 가입 대기 단원과 계정을 함께 만든다 (구글도 같다)', async () => {
+    it('처음 보는 계정이면 아무것도 만들지 않고 null', async () => {
       prisma.authAccount.findUnique.mockResolvedValue(null);
-      members.createPending.mockResolvedValue({ id: 'm2' });
-      await service.findOrCreateMember('GOOGLE', { id: 'g1', nickname: 'Kim' });
-      expect(members.createPending).toHaveBeenCalledWith('Kim', tx);
-      expect(tx.authAccount.create).toHaveBeenCalledWith({
-        data: { provider: 'GOOGLE', providerUserId: 'g1', memberId: 'm2' },
-      });
-    });
-
-    it('이름이 없으면 수단별 기본 이름을 쓴다', async () => {
-      prisma.authAccount.findUnique.mockResolvedValue(null);
-      members.createPending.mockResolvedValue({ id: 'm3' });
-      await service.findOrCreateMember('KAKAO', { id: '9', nickname: null });
-      expect(members.createPending).toHaveBeenCalledWith('카카오 사용자', tx);
-      await service.findOrCreateMember('GOOGLE', { id: '8', nickname: null });
-      expect(members.createPending).toHaveBeenCalledWith('구글 사용자', tx);
-    });
-
-    it('동시에 첫 로그인해서 생성이 실패하면 먼저 만들어진 단원을 쓴다', async () => {
-      prisma.authAccount.findUnique
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({ member: { id: 'm4' } });
-      members.createPending.mockResolvedValue({ id: 'dup' });
-      tx.authAccount.create.mockRejectedValue(new Error('unique violation'));
-      await expect(service.findOrCreateMember('KAKAO', { id: '1', nickname: 'a' })).resolves.toEqual({ id: 'm4' });
+      await expect(service.findMember('GOOGLE', { id: 'g1', nickname: 'Kim' })).resolves.toBeNull();
+      expect(prisma.authAccount.create).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
   });
 

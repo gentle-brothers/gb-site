@@ -4,6 +4,8 @@ import { PromotionsPage } from '@/pages/PromotionsPage'
 import { AttendancePage } from '@/pages/AttendancePage'
 import { HomePage } from '@/pages/HomePage'
 import { LoginPage } from '@/pages/LoginPage'
+import { InviteCodePage } from '@/pages/InviteCodePage'
+import { InviteInfoPage } from '@/pages/InviteInfoPage'
 import { MePage } from '@/pages/MePage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
 import { ApprovalsPage } from '@/pages/staff/ApprovalsPage'
@@ -31,9 +33,11 @@ import { RequireStaff } from './RequireStaff'
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/privacy', element: <PrivacyPage /> },
+  { path: '/invite', element: <InviteCodePage /> },
   {
     element: <RequireAuth />,
     children: [
+      { path: '/invite/info', element: <InviteInfoPage /> },
       { path: '/signup', element: <SignupPage /> },
       { path: '/signup/status', element: <SignupStatusPage /> },
       {
