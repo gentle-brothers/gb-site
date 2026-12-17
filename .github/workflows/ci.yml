@@ -45,3 +45,7 @@ jobs:
 
       - name: Test
         run: pnpm test
+
+      # DB에 접속하지 않고 앱 전체(가드, 검증, 오류 형식)를 확인한다.
+      - name: E2E test
+        run: pnpm --filter api test:e2e
