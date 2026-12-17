@@ -19,8 +19,10 @@ describe('ApprovalsService', () => {
   };
   const refreshToken = { updateMany: vi.fn() };
   const memberApprovalLog = { create: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), count: vi.fn() };
+  const pushSubscription = { findMany: vi.fn(), updateMany: vi.fn() };
   const prisma = {
     member,
+    pushSubscription,
     authAccount,
     refreshToken,
     memberApprovalLog,
@@ -56,6 +58,8 @@ describe('ApprovalsService', () => {
     cipher.decrypt.mockImplementation((v: string) => v.replace('enc:', ''));
     member.updateMany.mockResolvedValue({ count: 1 });
     activity.hasRecordsSince.mockResolvedValue(false);
+    memberApprovalLog.create.mockResolvedValue({ id: 'log' });
+    pushSubscription.findMany.mockResolvedValue([{ id: 's1' }]);
   });
 
   describe('approve', () => {
@@ -132,9 +136,11 @@ describe('ApprovalsService', () => {
             accounts: [{ provider: 'KAKAO', providerUserId: 'k-1' }],
             filledKakaoTalkId: true,
             filledPhone: true,
+            pushSubscriptionIds: ['s1'],
           },
         }),
       });
+      expect(pushSubscription.updateMany).toHaveBeenCalledWith({ where: { id: { in: ['s1'] } }, data: { memberId: TARGET } });
     });
 
     it('기존 단원에게 연락처가 없을 때만 신청서 값으로 채운다', async () => {

@@ -275,6 +275,7 @@ isTarget(event, member) =
 - 로컬에는 스케줄러가 없어 `pnpm --filter api jobs:dev`가 20초마다 실행 엔드포인트를 부른다.
 - 투표 알림(`VoteNotificationsService`): `EVENT_CREATED`(등록 직후, 일괄 등록은 한 건), `VOTE_REMINDER`(시작 3일·1일 전, 미투표자). 시작 시각이 바뀌면 사전 알림을 다시 잡는다. 직접 발송은 `POST /events/:id/vote-nudge`로 바로 보내고, `VOTE_NUDGE` 행(일정당 하나, status DONE)으로 1시간 제한(429)을 지킨다. 알림 예약에 실패해도 일정 저장은 성공한다.
 - (M3) 가입 승인, 반려, 되돌림 알림은 신청자 본인에게 보낸다. 신청자는 아직 ACTIVE가 아니므로 `PushSubscription` 등록 API는 PENDING 상태에서도 허용해야 하고, 알림 작업 유형 `SIGNUP_DECIDED`를 추가한다. M1에서는 구현하지 않고, 승인 대기 화면에서 직접 상태를 확인한다.
+- 가입 처리 알림(`SignupNoticeService`): 승인, 병합, 반려, 되돌림의 처리 기록 id로 `SIGNUP_DECIDED`를 예약한다. 병합이면 기존 단원에게 보내고, 병합 때 알림 구독을 옮기며 되돌리면 그 구독만 돌려놓는다. 문구에 반려 사유와 개인정보를 넣지 않는다.
 
 ## 8. 파일 (M5)
 

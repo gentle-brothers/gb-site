@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { PromotionsController } from './promotions.controller.js';
 import { PromotionsService } from './promotions.service.js';
+import { SignupNoticeService } from './signup-notice.service.js';
 import { MembersService } from './members.service.js';
 import { PhoneCipher } from '../common/phone-cipher.js';
 import { ApprovalsController } from './approvals.controller.js';
@@ -40,6 +41,7 @@ import { SignupService } from './signup.service.js';
     MemberActivityService,
     PhoneCipher,
     PromotionsService,
+    SignupNoticeService,
   ],
   exports: [MembersService, PartGroupsService, PromotionsService],
 })

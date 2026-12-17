@@ -65,7 +65,7 @@ function Status({ mine }: { mine: MySignup }) {
           <p className="mt-2 text-label font-normal text-muted-foreground">
             {rejected
               ? '아래 사유를 확인하고 내용을 고쳐서 다시 신청할 수 있어요.'
-              : '운영진이 신청 내용을 확인하고 있어요. 승인되면 바로 쓸 수 있어요.'}
+              : '운영진이 신청 내용을 확인하고 있어요. 알림을 켜 두면 결과를 바로 알려 드려요.'}
           </p>
         </div>
 
