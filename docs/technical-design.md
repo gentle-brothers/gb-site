@@ -254,7 +254,9 @@ isTarget(event, member) =
 - 일정 생성/수정 시 `NotificationJob`을 만든다(10분 전, 지각 기준 시각).
 - Cloud Scheduler가 1분마다 `/internal/jobs/run`(공유 비밀 헤더)을 호출해 `runAt <= now`인 작업을 처리한다.
 - 같은 작업을 두 번 실행해도 알림이 한 번만 가도록 상태를 잠그고 처리한다.
-- 웹 푸시는 VAPID 키를 쓰고, 만료된 구독(410)은 지운다.
+- 웹 푸시는 VAPID 키를 쓰고, 만료된 구독(404, 410)은 지운다. 키(`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`)가 없으면 알림만 꺼지고 앱은 동작한다.
+- 구독 API: `GET /push/public-key`, `PUT`·`DELETE /push/subscription`, `POST /push/test`(내 기기에만). 승인 대기, 신입도 쓴다. endpoint는 브라우저 푸시 서비스의 https 주소만 받는다(서버가 그 주소로 요청을 보내기 때문).
+- 발송 내용은 `PushMessage`(title, body, url)다. service worker는 vite-plugin-pwa(generateSW)가 만들고, 푸시 수신과 클릭 처리는 `apps/web/public/push-sw.js`에 있다. `/api` 이동은 service worker가 가로채지 않는다.
 - (M3) 투표 알림: 일정 등록 직후 대상 전원, 시작 3일 전과 1일 전에는 미투표자만. 운영진의 "미투표자에게 알림 보내기"는 그 시점의 미투표자에게 바로 보낸다.
 - (M3) 가입 승인, 반려, 되돌림 알림은 신청자 본인에게 보낸다. 신청자는 아직 ACTIVE가 아니므로 `PushSubscription` 등록 API는 PENDING 상태에서도 허용해야 하고, 알림 작업 유형 `SIGNUP_DECIDED`를 추가한다. M1에서는 구현하지 않고, 승인 대기 화면에서 직접 상태를 확인한다.
 

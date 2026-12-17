@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AuthProvider } from '@gentle-brothers/shared'
+import { disablePush } from '@/features/notifications/push'
 import { getAccounts, getMe, logout, unlinkAccount } from './api'
 
 export const meQueryKey = ['me'] as const
@@ -16,7 +17,11 @@ export function useMe() {
 export function useLogout() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: logout,
+    mutationFn: async () => {
+      // 알림을 끄지 못해도 로그아웃은 한다.
+      await disablePush().catch(() => undefined)
+      await logout()
+    },
     onSuccess: () => queryClient.clear(),
   })
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate } from 'react-router'
+import { NotificationPrompt } from '@/features/notifications/NotificationPrompt'
 import { MemberStatus, type MySignup } from '@gentle-brothers/shared'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { useMe } from '@/features/auth/hooks'
@@ -73,6 +74,10 @@ function Status({ mine }: { mine: MySignup }) {
             <h2 className="text-caption font-semibold text-destructive">반려 사유</h2>
             <p className="mt-1.5 text-label font-normal">{mine.rejectReason}</p>
           </section>
+        )}
+
+        {!rejected && (
+          <NotificationPrompt title="승인 결과를 알림으로 받기" description="승인이나 반려가 되면 알려 드려요." />
         )}
 
         <section aria-label="내가 낸 신청">
