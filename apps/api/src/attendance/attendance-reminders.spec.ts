@@ -37,23 +37,23 @@ describe('출석 알림', () => {
   const run = (type: string, startsAt: Date) =>
     handlers.get(type)!({ type, eventId: 'e', payload: { startsAt: startsAt.toISOString() } });
 
-  it('부마다 시작 10분 전과 지각 기준 시각에 예약한다', async () => {
+  it('부마다 시작 10·5·1분 전과 지각 기준 시각에 예약한다', async () => {
     await service.created(['e']);
     const jobs = queue.scheduleNew.mock.calls[0]![0] as { dedupeKey: string; runAt: Date }[];
     expect(jobs.map((j) => [j.dedupeKey, (j.runAt.getTime() - start.getTime()) / MIN])).toEqual([
-      ['ATTENDANCE_START:e:1', -10], ['ATTENDANCE_MISSING:e:1', 10],
-      ['ATTENDANCE_START:e:2', 80], ['ATTENDANCE_MISSING:e:2', 100],
+      ['ATTENDANCE_START:e:1:10', -10], ['ATTENDANCE_START:e:1:5', -5], ['ATTENDANCE_START:e:1:1', -1], ['ATTENDANCE_MISSING:e:1', 10],
+      ['ATTENDANCE_START:e:2:10', 80], ['ATTENDANCE_START:e:2:5', 85], ['ATTENDANCE_START:e:2:1', 89], ['ATTENDANCE_MISSING:e:2', 100],
     ]);
   });
 
   it('2부부터 참석하는 단원은 2부 시각에 받고, 이미 입장한 단원은 미입장 알림을 받지 않는다', async () => {
     expect((await run('ATTENDANCE_START', start)).memberIds).toEqual(['a']);
-    expect((await run('ATTENDANCE_START', second)).memberIds).toEqual(['b', 'c']);
+    expect((await run('ATTENDANCE_START', second)).memberIds).toEqual(['b']);
     expect((await run('ATTENDANCE_MISSING', second)).memberIds).toEqual(['b']);
   });
 
   it('출석을 받지 않는 일정이나 지난 알림은 보내지 않고, 수정하면 다시 잡는다', async () => {
-    expect(await run('ATTENDANCE_START', new Date(Date.now() - MIN))).toBeNull();
+    expect(await run('ATTENDANCE_START', new Date(Date.now() - 2 * MIN))).toBeNull();
     prisma.event.findUnique.mockResolvedValue(event({ type: 'MT' }));
     expect(await run('ATTENDANCE_START', start)).toBeNull();
     prisma.event.findMany.mockResolvedValue([event({ type: 'MT' })]);

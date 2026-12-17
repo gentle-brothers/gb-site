@@ -5,6 +5,7 @@ NestJS 12 (ESM) + Prisma 7 + PostgreSQL(Neon). Cloud Run에 Docker 이미지로 
 ## 명령어
 
 - 개발 서버: `pnpm start:dev`
+- 로컬 예약 알림 실행: `pnpm jobs:dev` (api 서버를 켠 채 따로 실행)
 - 빌드: `pnpm build` / 린트: `pnpm lint` (oxlint) / 테스트: `pnpm test` (Vitest)
 - 마이그레이션 생성: `pnpm prisma migrate dev --name <설명>`
 - 마이그레이션 적용(배포): `pnpm prisma migrate deploy`

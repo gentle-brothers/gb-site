@@ -268,7 +268,8 @@ isTarget(event, member) =
 - 웹 푸시는 VAPID 키를 쓰고, 만료된 구독(404, 410)은 지운다. 키(`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`)가 없으면 알림만 꺼지고 앱은 동작한다.
 - 구독 API: `GET /push/public-key`, `PUT`·`DELETE /push/subscription`, `POST /push/test`(내 기기에만). 승인 대기, 신입도 쓴다. endpoint는 브라우저 푸시 서비스의 https 주소만 받는다(서버가 그 주소로 요청을 보내기 때문).
 - 발송 내용은 `PushMessage`(title, body, url)다. service worker는 vite-plugin-pwa(generateSW)가 만들고, 푸시 수신과 클릭 처리는 `apps/web/public/push-sw.js`에 있다. `/api` 이동은 service worker가 가로채지 않는다.
-- 출석 알림(`AttendanceRemindersService`): 출석을 받는 일정만, `ATTENDANCE_START`(시작 10분 전)와 `ATTENDANCE_MISSING`(시작 + 일정의 지각 기준 분, 입장이나 임시 출석 신청이 없는 단원). '참석'에 투표한 단원에게만 보낸다. 1부·2부 연습은 시작 시각마다 예약하고 `memberWindow`의 시작이 같은 단원에게 보낸다.
+- 출석 알림(`AttendanceRemindersService`): 출석을 받는 일정만, `ATTENDANCE_START`(시작 10·5·1분 전)와 `ATTENDANCE_MISSING`(시작 + 일정의 지각 기준 분). '참석'에 투표했고 입장이나 임시 출석 신청이 없는 단원에게만 보낸다. 1부·2부 연습은 시작 시각마다 예약하고 `memberWindow`의 시작이 같은 단원에게 보낸다.
+- 로컬에는 스케줄러가 없어 `pnpm --filter api jobs:dev`가 20초마다 실행 엔드포인트를 부른다.
 - 투표 알림(`VoteNotificationsService`): `EVENT_CREATED`(등록 직후, 일괄 등록은 한 건), `VOTE_REMINDER`(시작 3일·1일 전, 미투표자). 시작 시각이 바뀌면 사전 알림을 다시 잡는다. 직접 발송은 `POST /events/:id/vote-nudge`로 바로 보내고, `VOTE_NUDGE` 행(일정당 하나, status DONE)으로 1시간 제한(429)을 지킨다. 알림 예약에 실패해도 일정 저장은 성공한다.
 - (M3) 가입 승인, 반려, 되돌림 알림은 신청자 본인에게 보낸다. 신청자는 아직 ACTIVE가 아니므로 `PushSubscription` 등록 API는 PENDING 상태에서도 허용해야 하고, 알림 작업 유형 `SIGNUP_DECIDED`를 추가한다. M1에서는 구현하지 않고, 승인 대기 화면에서 직접 상태를 확인한다.
 

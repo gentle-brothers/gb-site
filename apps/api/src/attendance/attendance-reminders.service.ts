@@ -5,7 +5,8 @@ import { NotificationQueue, type NotificationPlan, type ScheduleInput } from '..
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const MIN = 60_000;
-const START_BEFORE_MIN = 10;
+/** 시작 몇 분 전에 알리는지 */
+const BEFORE_MIN = [10, 5, 1];
 const TYPES = ['ATTENDANCE_START', 'ATTENDANCE_MISSING'] as const;
 
 const CLOCK = new Intl.DateTimeFormat('ko-KR', {
@@ -17,7 +18,7 @@ const include = {
   segmentParts: { select: { partId: true, segment: true } },
 } as const;
 
-/** 출석 알림 (#63): 시작 10분 전, 지각 기준 시각에 미입장. 둘 다 '참석'에 투표한 단원에게만 */
+/** 출석 알림 (#63): 시작 10분·5분·1분 전과 지각 기준 시각. '참석'에 투표하고 아직 입장하지 않은 단원에게만 */
 @Injectable()
 export class AttendanceRemindersService implements OnModuleInit {
   private readonly logger = new Logger(AttendanceRemindersService.name);
@@ -50,28 +51,31 @@ export class AttendanceRemindersService implements OnModuleInit {
     const now = new Date();
     return events.filter(recordsAttendance).flatMap((event) => {
       const starts = [event.startsAt, ...(event.secondStartsAt ? [event.secondStartsAt] : [])];
-      return starts.flatMap((start, index) =>
-        TYPES.map((type) => ({
+      return starts.flatMap((start, index) => {
+        const job = (type: (typeof TYPES)[number], offsetMin: number, suffix: string, payload: Record<string, string>) => ({
           type,
-          runAt: new Date(
-            start.getTime() + (type === 'ATTENDANCE_START' ? -START_BEFORE_MIN : event.policy.lateAfterMin) * MIN,
-          ),
-          dedupeKey: `${type}:${event.id}:${index + 1}`,
+          runAt: new Date(start.getTime() + offsetMin * MIN),
+          dedupeKey: `${type}:${event.id}:${index + 1}${suffix}`,
           eventId: event.id,
-          payload: { startsAt: start.toISOString() },
-        })).filter((job) => job.runAt > now),
-      );
+          payload: { startsAt: start.toISOString(), ...payload },
+        });
+        return [
+          ...BEFORE_MIN.map((before) => job('ATTENDANCE_START', -before, `:${before}`, { before: String(before) })),
+          job('ATTENDANCE_MISSING', event.policy.lateAfterMin, '', {}),
+        ].filter((j) => j.runAt > now);
+      });
     });
   }
 
   private async plan(job: NotificationJob): Promise<NotificationPlan> {
     const event = await this.prisma.event.findUnique({ where: { id: job.eventId! }, include });
     if (!event || !recordsAttendance(event)) return null;
-    const { startsAt } = job.payload as { startsAt: string };
+    const { startsAt, before = '10' } = job.payload as { startsAt: string; before?: string };
     const start = new Date(startsAt);
     const missing = job.type === 'ATTENDANCE_MISSING';
     // 늦게 실행돼 의미가 없어졌으면 보내지 않는다.
-    if (new Date() >= (missing ? event.endsAt : start)) return null;
+    // 시작 전 알림은 실행이 조금 늦어도 보내도록 1분의 여유를 둔다.
+    if (Date.now() >= (missing ? event.endsAt.getTime() : start.getTime() + MIN)) return null;
 
     const segment = (no: number) => ({
       partIds: event.segmentParts.filter((p) => p.segment === no).map((p) => p.partId),
@@ -91,20 +95,18 @@ export class AttendanceRemindersService implements OnModuleInit {
       .filter(({ member }) => memberWindow(time, member.partId)?.startsAt === startsAt)
       .map(({ member }) => member.id);
 
-    if (missing) {
-      // 입장했거나 임시 출석을 신청한 단원은 뺀다.
-      const done = await this.prisma.attendance.findMany({
-        where: { eventId: event.id, OR: [{ checkInAt: { not: null } }, { request: { isNot: null } }] },
-        select: { memberId: true },
-      });
-      const arrived = new Set(done.map((a) => a.memberId));
-      memberIds = memberIds.filter((id) => !arrived.has(id));
-    }
+    // 입장했거나 임시 출석을 신청한 단원은 뺀다.
+    const done = await this.prisma.attendance.findMany({
+      where: { eventId: event.id, OR: [{ checkInAt: { not: null } }, { request: { isNot: null } }] },
+      select: { memberId: true },
+    });
+    const arrived = new Set(done.map((a) => a.memberId));
+    memberIds = memberIds.filter((id) => !arrived.has(id));
 
     return {
       memberIds,
       message: {
-        title: missing ? '아직 입장 전이에요' : `${START_BEFORE_MIN}분 뒤에 시작해요`,
+        title: missing ? '아직 입장 전이에요' : `${before}분 뒤에 시작해요`,
         body: `${CLOCK.format(start)} 시작 · ${event.title}. 도착하면 입장해 주세요.`,
         url: `/schedule/${event.id}`,
       },

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { AttendanceDock } from '@/features/attendance/AttendanceDock'
+import { showsDock } from '@/features/attendance/state'
 import { useNow } from '@/features/attendance/hooks'
 import { useMe } from '@/features/auth/hooks'
 import { NotificationPrompt } from '@/features/notifications/NotificationPrompt'
@@ -59,7 +60,7 @@ export function HomePage() {
           <EventGroup title="다른 연습" events={rehearsals} openId={openId} onOpen={setOpenId} />
           <EventGroup title="연주회 · MT" events={others} showType openId={openId} onOpen={setOpenId} />
         </div>
-        {isToday && detail.data && (
+        {detail.data && (isToday || showsDock(detail.data, now)) && (
           <AttendanceDock
             key={detail.data.id}
             event={detail.data}

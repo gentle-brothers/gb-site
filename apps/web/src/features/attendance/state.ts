@@ -14,6 +14,17 @@ const clock = (at: string | number) => toKstParts(new Date(at).toISOString()).ti
 export const myWindow = (event: EventDetailDto) =>
   event.mine?.window ?? { startsAt: event.startsAt, endsAt: event.endsAt }
 
+/**
+ * 입장 버튼 자리를 보여 줄지. 대상인 일정이 끝나기 전이고, '참석'에 투표했거나 입장 기록이 있거나
+ * 입장할 수 있는 시간이면 보여 준다. 시간이 되기 전에는 누를 수 없는 버튼이다.
+ */
+export function showsDock(event: EventDetailDto, now: number) {
+  if (!event.isTarget) return false
+  if (now > Date.parse(event.endsAt) + CHECK_OUT_CLOSE_AFTER_MIN * MIN) return false
+  if (event.myVote === 'ATTEND' || event.myRecord) return true
+  return now >= Date.parse(myWindow(event).startsAt) - CHECK_IN_OPEN_BEFORE_MIN * MIN
+}
+
 /** 지금 위치를 확인해야 하는지. 입장, 퇴장할 수 있는 시간이고 할 일이 남았을 때다. */
 export function needsLocation(event: EventDetailDto, now: number) {
   if (event.myRecord?.checkOutAt) return false

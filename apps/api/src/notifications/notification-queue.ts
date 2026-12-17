@@ -62,10 +62,13 @@ export class NotificationQueue {
     });
   }
 
-  /** 아직 보내지 않은 일정 알림을 취소한다. 일정을 지우면 작업은 함께 지워져 부를 필요가 없다. */
+  /**
+   * 아직 시각이 안 된 일정 알림을 취소한다. 시각이 지나 처리를 기다리는 작업은 그대로 두고, 보낼지는 handler가 판단한다.
+   * 일정을 지우면 작업은 함께 지워져 부를 필요가 없다.
+   */
   async cancelForEvent(eventId: string, types: NotificationJobType[], db: Prisma.TransactionClient = this.prisma) {
     await db.notificationJob.updateMany({
-      where: { eventId, type: { in: types }, status: { in: ['PENDING', 'PROCESSING'] } },
+      where: { eventId, type: { in: types }, status: { in: ['PENDING', 'PROCESSING'] }, runAt: { gt: new Date() } },
       data: { status: 'CANCELED', lockedAt: null, finishedAt: new Date() },
     });
   }

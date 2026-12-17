@@ -1,3 +1,7 @@
+import { SCHEDULE_SEARCH_KEY } from '@/features/events/month'
+import { AttendanceDock } from '@/features/attendance/AttendanceDock'
+import { useNow } from '@/features/attendance/hooks'
+import { showsDock } from '@/features/attendance/state'
 import type { EventDetailDto } from '@gentle-brothers/shared'
 import { Link, useNavigate, useParams } from 'react-router'
 import { isStaffRole } from '@/app/navItems'
@@ -52,14 +56,15 @@ export function EventDetailPage() {
   const { data: me } = useMe()
   const { data: event, isPending, error } = useEvent(id)
   const wide = isStaffRole(me?.role)
+  const now = useNow()
 
   return (
     <div className={cn('mx-auto flex w-full flex-col gap-3 px-5 pt-4 pb-10', wide ? 'max-w-5xl' : 'max-w-xl')}>
-      {/* 목록에서 들어왔으면 보던 달과 탭으로 돌아간다. */}
+      {/* 어디에서 들어왔든 목록으로 간다. 보던 달과 탭은 남겨 둔다. */}
       <Button
         variant="ghost"
         className="self-start"
-        onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/schedule'))}
+        onClick={() => navigate(`/schedule${sessionStorage.getItem(SCHEDULE_SEARCH_KEY) ?? ''}`)}
       >
         ← 일정으로
       </Button>
@@ -130,6 +135,13 @@ export function EventDetailPage() {
             </div>
           </div>
         </>
+      )}
+      {event && showsDock(event, now) && (
+        <AttendanceDock
+          key={event.id}
+          event={event}
+          className="sticky bottom-[calc(4rem+1px+env(safe-area-inset-bottom))] z-10 -mx-5 -mb-10"
+        />
       )}
     </div>
   )
