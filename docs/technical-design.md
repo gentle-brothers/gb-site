@@ -75,10 +75,10 @@ erDiagram
 | EventTargetPart | eventId, partId | targetScope=PARTS일 때 대상 파트. 파트 묶음을 고르면 저장할 때 개별 파트로 펼친다 |
 | Vote | eventId, memberId, response, respondedAt | (eventId, memberId) 유니크 |
 | Attendance | eventId, memberId, checkInAt, checkOutAt, checkInDistanceM, checkOutDistanceM, status, score, createdAt | (eventId, memberId) 유니크. 점수는 결석, 대기, 반려이면 비어 있다 |
-| AttendanceRequest | attendanceId, reason, memo, decidedBy, decidedAt, decision | |
-| AttendanceLog | attendanceId, changedBy, fromStatus, toStatus, reason, createdAt | 모든 수정 기록 |
-| PushSubscription | memberId, endpoint, keys, userAgent | |
-| NotificationJob | type, runAt, payload, status, attempts | 예약 알림 큐 |
+| AttendanceRequest | attendanceId, reason, memo, decision, decidedById, decidedAt | 출석 한 건에 한 번(attendanceId 유니크). decision이 비어 있으면 승인 대기. 사유는 LOCATION_UNAVAILABLE, PERMISSION_DENIED, OTHER |
+| AttendanceLog | attendanceId, changedById, from/toStatus, from/toCheckInAt, from/toCheckOutAt, reason, createdAt | 모든 수정 기록. 새로 만든 기록은 from 값이 비어 있다 |
+| PushSubscription | memberId, endpoint, p256dh, auth, userAgent | endpoint 유니크 |
+| NotificationJob | type, runAt, payload, dedupeKey, eventId, status, attempts, lockedAt, finishedAt, lastError | 예약 알림 큐. dedupeKey 유니크(같은 알림을 두 번 예약하지 않는다). 일정을 지우면 그 일정의 작업도 지워진다. status: PENDING, PROCESSING, DONE, FAILED, CANCELED |
 | MemberStateLog | memberId, from/toStatus, from/toMemberType, changedById, createdAt | 상태와 신분 변경 이력. 지난 모임의 대상이었는지 판단한다 |
 | Concert | name, date, isCurrent | 준비 중인 공연(isCurrent)은 부분 유니크 인덱스로 한 건. 삭제 API 없음 |
 | Piece | concertId, title, composer, half, sortOrder | half는 1부(1), 2부(2). 더 나뉘게 되면 구조를 바꾼다. 일정에서 고른 곡은 삭제하지 않는다(409 `PIECE_IN_USE`) |

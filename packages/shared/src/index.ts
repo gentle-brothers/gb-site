@@ -80,6 +80,44 @@ export const AttendanceStatus = {
 export type AttendanceStatus =
   (typeof AttendanceStatus)[keyof typeof AttendanceStatus];
 
+/** 임시 출석 사유 */
+export const AttendanceRequestReason = {
+  LOCATION_UNAVAILABLE: 'LOCATION_UNAVAILABLE',
+  PERMISSION_DENIED: 'PERMISSION_DENIED',
+  OTHER: 'OTHER',
+} as const;
+export type AttendanceRequestReason = (typeof AttendanceRequestReason)[keyof typeof AttendanceRequestReason];
+
+/** 임시 출석 처리 결과. 처리 전에는 값이 없다 */
+export const AttendanceRequestDecision = {
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+} as const;
+export type AttendanceRequestDecision = (typeof AttendanceRequestDecision)[keyof typeof AttendanceRequestDecision];
+
+/** 알림 작업 유형 */
+export const NotificationJobType = {
+  EVENT_CREATED: 'EVENT_CREATED',
+  VOTE_REMINDER: 'VOTE_REMINDER',
+  VOTE_NUDGE: 'VOTE_NUDGE',
+  ATTENDANCE_START: 'ATTENDANCE_START',
+  ATTENDANCE_MISSING: 'ATTENDANCE_MISSING',
+  ATTENDANCE_REQUESTED: 'ATTENDANCE_REQUESTED',
+  PROMOTION_SUGGESTED: 'PROMOTION_SUGGESTED',
+  SIGNUP_DECIDED: 'SIGNUP_DECIDED',
+} as const;
+export type NotificationJobType = (typeof NotificationJobType)[keyof typeof NotificationJobType];
+
+/** 알림 작업 상태 */
+export const NotificationJobStatus = {
+  PENDING: 'PENDING',
+  PROCESSING: 'PROCESSING',
+  DONE: 'DONE',
+  FAILED: 'FAILED',
+  CANCELED: 'CANCELED',
+} as const;
+export type NotificationJobStatus = (typeof NotificationJobStatus)[keyof typeof NotificationJobStatus];
+
 export * from './errors.js';
 export * from './signup.js';
 export * from './parts.js';
