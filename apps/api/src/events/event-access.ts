@@ -42,6 +42,20 @@ export function canManage(user: Subject, event: Target) {
 }
 
 /**
+ * 출석 현황을 볼 수 있는 범위 (ST-05, 2026-12-17 결정). 볼 수 없으면 null.
+ * 운영진은 모두 본다. 파트 일정은 만든 사람이 그 일정 전체를, 대상 파트의 다른 파트 담당은 자기 파트만 본다.
+ */
+export function attendanceViewScope(
+  user: Subject & Pick<AuthUser, 'id'>,
+  event: Target & { createdById: string },
+): 'ALL' | 'MY_PART' | null {
+  if (isStaff(user)) return 'ALL';
+  if (event.targetScope !== 'PARTS') return null;
+  if (event.createdById === user.id) return 'ALL';
+  return canManage(user, event) ? 'MY_PART' : null;
+}
+
+/**
  * 수정 결과(next)를 저장해도 되는지. canManage를 먼저 통과해야 한다.
  * 전체 일정을 파트 일정으로 바꾸는 것은 파트 일정을 만드는 것이므로 만들기 권한이 필요하고,
  * 운영진은 이미 있는 파트 일정의 대상은 바꿀 수 있다.

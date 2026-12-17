@@ -255,6 +255,8 @@ export interface EventDetailDto extends EventDto, MyEventState {
   venue: { id: string; name: string; address: string; lat: number; lng: number; radiusM: number };
   /** 수정, 삭제할 수 있는지 */
   canManage: boolean;
+  /** 출석 현황을 볼 수 있다. 입장을 받지 않는 일정은 false */
+  canViewAttendance: boolean;
   /** 1부·2부의 참석 대상을 부르는 이름(예: '현악기', '전체'). 나누지 않았으면 null */
   segmentLabels: { first: string; second: string } | null;
   /** 1부·2부로 나눈 연습에서 내가 대상일 때의 출석 기준. 그 밖에는 null */
