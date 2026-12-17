@@ -104,7 +104,7 @@ describe('EventsService', () => {
   const venue = { findUnique: vi.fn() };
   const part = { count: vi.fn(), findMany: vi.fn() };
   const policy = { findCurrentRow: vi.fn() };
-  const venues = { options: vi.fn() };
+  const venues = { options: vi.fn(), create: vi.fn() };
   const groups = { options: vi.fn() };
   const concerts = { current: vi.fn(), get: vi.fn() };
   const transaction = vi.fn();
@@ -159,6 +159,19 @@ describe('EventsService', () => {
   it('파트 일정은 연습과 기타만 만들 수 있다', async () => {
     const input = { type: 'CONCERT', targetScope: 'PARTS', partIds: [FLUTE] } as never;
     await expect(service.create(principal as never, input)).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('파트 담당은 일괄 등록을 못 한다', async () => {
+    const own = { type: 'REHEARSAL', targetScope: 'PARTS', partIds: [FLUTE] } as never;
+    await expect(service.createMany(principal as never, [own])).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('일정에서 입력한 장소는 운영진이 남기기를 골라야만 목록에 남는다', async () => {
+    venues.create.mockResolvedValue({ id: 'v9' });
+    await service.createVenue(principal as never, { keep: true } as never);
+    await service.createVenue(staff as never, { keep: true } as never);
+    expect(venues.create.mock.calls.map((call) => call[1])).toEqual([true, false]);
+    await expect(service.createVenue(user() as never, { keep: false } as never)).rejects.toMatchObject({ status: 403 });
   });
 
   it('비활성 장소, 비공개 파트는 400', async () => {

@@ -201,6 +201,8 @@ erDiagram
 
 ### 6.0.1 장소 관리 (ST-03)
 
+- 일정 화면에서 입력한 장소는 일정 저장 때 `POST /events/venue`로 먼저 만든다(일정을 만들 수 있는 사람). `venue.isOneOff`이면 선택지에서 빠진다.
+
 - `GET /venues`(비활성 포함, 일정 수 포함), `GET /venues/options`(사용 중인 장소만, 일정 등록 선택지), `POST /venues`, `PATCH /venues/:id`. 모두 `@Roles(STAFF)`이고 파트장과 신입에게는 열지 않는다.
 - **삭제 API는 없다.** 일정이 장소를 가리키므로 `PATCH`로 `isActive=false`를 보내 끈다. 꺼진 장소는 `options`에서 빠지고, 이미 만든 일정은 그대로 유지된다.
 - 반경(`radiusM`)은 기본 500, 100~2000 정수. 위도와 경도는 함께 보낸다. 검증은 `packages/shared`의 `createVenueSchema`, `updateVenueSchema`.

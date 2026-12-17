@@ -11,7 +11,6 @@ import {
 import { dayKey } from '@/components/PickerCalendar'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/components/ui/toast'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -25,6 +24,8 @@ import { useSaveEvent } from './hooks'
 import { EVENT_TYPE_LABEL, toKstParts } from './labels'
 import { AttendancePreview } from './AttendancePreview'
 import { RehearsalStructure } from './RehearsalStructure'
+import { useVenueChoice } from './useVenueChoice'
+import { VenueField } from './VenueField'
 import {
   emptySchedule,
   scheduleFrom,
@@ -74,7 +75,7 @@ export function EventForm({
   const [title, setTitle] = useState(source?.title ?? '')
   const [chosenType, setType] = useState<EventType>(source?.type ?? 'REHEARSAL')
   const [date, setDate] = useState(start?.date ?? dayKey(now))
-  const [venueId, setVenueId] = useState(
+  const venue = useVenueChoice(
     source?.venue.id && (event || options.venues.some((v) => v.id === source.venue.id)) ? source.venue.id : '',
   )
   const [scope, setScope] = useState<EventTargetScope>(
@@ -108,7 +109,7 @@ export function EventForm({
   const venues = [
     ...options.venues.map((v) => ({ value: v.id, label: v.name })),
     ...(event && !options.venues.some((v) => v.id === event.venue.id)
-      ? [{ value: event.venue.id, label: `${event.venue.name} (사용 중지)` }]
+      ? [{ value: event.venue.id, label: `${event.venue.name} (${'isOneOff' in event.venue && event.venue.isOneOff ? '일회성' : '사용 중지'})` }]
       : []),
   ]
 
@@ -135,7 +136,7 @@ export function EventForm({
     const parsed = eventInputSchema.safeParse({
       title,
       type,
-      venueId,
+      venueId: venue.forValidation,
       targetScope: scope,
       partIds: scope === 'PARTS' ? partIds : [],
       memo,
@@ -159,7 +160,8 @@ export function EventForm({
     if (!parsed.success || next.partIds || Object.keys(nextTime).length > 0) {
       return setMessage('입력을 확인해 주세요.')
     }
-    save.mutate(parsed.data, {
+    venue.resolve().then(
+      (venueId) => save.mutate({ ...parsed.data, venueId }, {
       onSuccess: (saved) => {
         if (!event) return onCreated(saved)
         toast.add({ title: '수정 완료했어요' })
@@ -172,7 +174,9 @@ export function EventForm({
             ? error.message
             : '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
         ),
-    })
+      }),
+      () => setMessage('장소를 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
+    )
   }
 
   const info = (
@@ -237,30 +241,13 @@ export function EventForm({
         }}
         onChange={changeSchedule}
       />
-      <Field data-invalid={errors.venueId ? true : undefined}>
-        <FieldLabel>장소</FieldLabel>
-        <Select
-          value={venueId || null}
-          items={venues}
-          onValueChange={(value) => {
-            setVenueId(value ?? '')
-            clear('venueId')
-          }}
-        >
-          <SelectTrigger aria-label="장소" aria-invalid={errors.venueId ? true : undefined} className="w-full data-[size=default]:h-11">
-            <SelectValue placeholder="장소를 골라 주세요" />
-          </SelectTrigger>
-          <SelectContent>
-            {venues.map((venue) => (
-              <SelectItem key={venue.value} value={venue.value}>
-                {venue.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <FieldDescription>사용 중인 장소만 나와요.</FieldDescription>
-        {errors.venueId && <FieldError>{errors.venueId}</FieldError>}
-      </Field>
+      <VenueField
+        options={venues}
+        choice={venue}
+        canKeep={allowAll}
+        error={errors.venueId}
+        onChange={() => clear('venueId')}
+      />
       <Field data-invalid={errors.memo ? true : undefined}>
         <FieldLabel htmlFor="event-memo">
           메모<span className="font-normal text-muted-foreground">(선택)</span>
@@ -304,7 +291,7 @@ export function EventForm({
 
   return (
     <form id="event-form" noValidate onSubmit={submit} className="flex flex-col gap-4">
-      {onBulk && type === 'REHEARSAL' && (
+      {onBulk && allowAll && type === 'REHEARSAL' && (
         <div className="flex flex-col gap-2.5 border border-highlight bg-card px-4 py-3 md:flex-row md:items-center md:justify-between">
           <div>
             <p className="text-label font-bold">여러 회차를 한 번에 만들 수 있어요</p>
@@ -313,7 +300,7 @@ export function EventForm({
           <Button
             type="button"
             variant="outline"
-            onClick={() => onBulk({ venueId, scope, partIds, schedule: { ...schedule, endDays: 0, allDay: false } })}
+            onClick={() => onBulk({ venueId: venue.venueId, scope, partIds, schedule: { ...schedule, endDays: 0, allDay: false } })}
           >
             일괄 등록하기
           </Button>

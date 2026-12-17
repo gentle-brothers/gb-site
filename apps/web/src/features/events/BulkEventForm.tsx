@@ -12,7 +12,6 @@ import { dayKey } from '@/components/PickerCalendar'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { FormCard } from '@/features/registration/FormCard'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -20,6 +19,8 @@ import { BulkSession } from './BulkSession'
 import { DateMultiCalendar } from './DateMultiCalendar'
 import { useCreateEvents } from './hooks'
 import { RehearsalStructure } from './RehearsalStructure'
+import { useVenueChoice } from './useVenueChoice'
+import { VenueField } from './VenueField'
 import {
   emptySchedule,
   scheduleInput,
@@ -60,7 +61,7 @@ export function BulkEventForm({
   const allowParts = options.canCreateParts
 
   const [common, setCommon] = useState<Schedule>(() => preset?.schedule ?? emptySchedule())
-  const [venueId, setVenueId] = useState(preset?.venueId ?? '')
+  const venue = useVenueChoice(preset?.venueId ?? '')
   const [scope, setScope] = useState<EventTargetScope>(preset?.scope ?? (allowAll ? 'ALL' : 'PARTS'))
   const [partIds, setPartIds] = useState<string[]>(
     preset?.partIds.length ? preset.partIds : options.requiredPart ? [options.requiredPart.id] : [],
@@ -126,7 +127,7 @@ export function BulkEventForm({
     const events = sessions.map((session) => ({
       title: session.title,
       type: 'REHEARSAL' as const,
-      venueId,
+      venueId: venue.forValidation,
       targetScope: scope,
       partIds: scope === 'PARTS' ? partIds : [],
       memo: '',
@@ -137,7 +138,7 @@ export function BulkEventForm({
     if (dates.length === 0) form.dates = '날짜를 하나 이상 골라 주세요'
     if (dates.length > BULK_EVENT_MAX) form.dates = `한 번에 ${BULK_EVENT_MAX}개까지 만들 수 있어요`
     if (!template.trim()) form.template = '제목을 입력해 주세요'
-    if (!venueId) form.venueId = '장소를 골라 주세요'
+    if (!venue.forValidation) form.venueId = '장소를 골라 주세요'
     if (scope === 'PARTS') {
       if (partIds.length === 0) form.partIds = '대상 파트를 하나 이상 골라 주세요'
       else if (options.requiredPart && !partIds.includes(options.requiredPart.id)) {
@@ -175,15 +176,22 @@ export function BulkEventForm({
           : '입력을 확인해 주세요.',
       )
     }
-    create.mutate(parsed.data, {
-      onSuccess: (created) => onCreated(created.items.length),
-      onError: (error) =>
-        setMessage(
-          error instanceof ApiError && error.status < 500
-            ? error.message
-            : '만들지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+    venue.resolve().then(
+      (venueId) =>
+        create.mutate(
+          { events: parsed.data.events.map((event) => ({ ...event, venueId })) },
+          {
+            onSuccess: (created) => onCreated(created.items.length),
+            onError: (error) =>
+              setMessage(
+                error instanceof ApiError && error.status < 500
+                  ? error.message
+                  : '만들지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+              ),
+          },
         ),
-    })
+      () => setMessage('장소를 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
+    )
   }
 
   const venues = options.venues.map((v) => ({ value: v.id, label: v.name }))
@@ -204,22 +212,7 @@ export function BulkEventForm({
         <div className={column}>
           <FormCard title="공통 정보">
             <TimeRange value={common} onChange={changeCommon} errors={commonErrors} />
-            <Field data-invalid={errors.venueId ? true : undefined}>
-              <FieldLabel>장소</FieldLabel>
-              <Select value={venueId || null} items={venues} onValueChange={(value) => { setVenueId(value ?? ''); reset() }}>
-                <SelectTrigger aria-label="장소" aria-invalid={errors.venueId ? true : undefined} className="w-full data-[size=default]:h-11">
-                  <SelectValue placeholder="장소를 골라 주세요" />
-                </SelectTrigger>
-                <SelectContent>
-                  {venues.map((venue) => (
-                    <SelectItem key={venue.value} value={venue.value}>
-                      {venue.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {errors.venueId && <FieldError>{errors.venueId}</FieldError>}
-            </Field>
+            <VenueField options={venues} choice={venue} canKeep={options.canCreateAll} error={errors.venueId} onChange={reset} />
           </FormCard>
 
           <TargetCard

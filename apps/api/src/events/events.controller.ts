@@ -1,5 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import {
+  eventVenueSchema,
+  type EventVenueRequest,
   eventBulkSchema,
   eventInputSchema,
   eventListQuerySchema,
@@ -75,6 +77,11 @@ export class EventsController {
   }
 
   /** 연습 일괄 등록 */
+  @Post('venue')
+  createVenue(@CurrentUser() user: AuthUser, @Body({ schema: eventVenueSchema }) body: EventVenueRequest) {
+    return this.events.createVenue(user, body);
+  }
+
   @Post('bulk')
   async createMany(
     @CurrentUser() user: AuthUser,

@@ -310,6 +310,8 @@ model Venue {
   /// 입장 허용 반경(미터). 장소마다 운영진이 바꾼다.
   radiusM   Int      @default(500) @map("radius_m")
   isActive  Boolean  @default(true) @map("is_active")
+  /// 일정을 만들며 입력한 한 번 쓰는 장소. 일정 선택지에는 나오지 않고, 운영진이 목록에 올릴 수 있다.
+  isOneOff  Boolean  @default(false) @map("is_one_off")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 

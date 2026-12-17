@@ -45,6 +45,10 @@ export const createVenueSchema = z.object({
 });
 export type CreateVenueRequest = z.infer<typeof createVenueSchema>;
 
+/** 일정 화면에서 바로 입력하는 장소. keep은 장소 목록에 남길지이고 운영진만 쓸 수 있다. */
+export const eventVenueSchema = createVenueSchema.extend({ keep: z.boolean().default(false) });
+export type EventVenueRequest = z.infer<typeof eventVenueSchema>;
+
 /** 장소 수정. 보낸 항목만 바꾼다. 장소는 지우지 않고 isActive=false로 끈다. */
 export const updateVenueSchema = z
   .object({
@@ -54,6 +58,7 @@ export const updateVenueSchema = z
     lng: lngSchema,
     radiusM: radiusSchema,
     isActive: z.boolean(),
+    isOneOff: z.boolean(),
   })
   .partial()
   .refine((value) => Object.keys(value).length > 0, { error: '바꿀 항목이 없어요' })
@@ -73,6 +78,10 @@ export interface VenueSummary {
   lng: number;
   radiusM: number;
   isActive: boolean;
+  /** 일정에서 한 번 쓰려고 입력한 장소 */
+  isOneOff: boolean;
+  /** 이 장소를 가장 최근에 쓴 일정의 제목 */
+  lastEventTitle: string | null;
   /** 이 장소를 쓰는 일정 수(취소된 일정 포함). 0이 아니면 비활성화만 할 수 있다 */
   eventCount: number;
 }

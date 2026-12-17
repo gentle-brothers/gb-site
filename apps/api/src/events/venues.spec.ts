@@ -62,7 +62,7 @@ describe('VenuesService', () => {
   const service = new VenuesService({ venue } as never);
   const row = (over: Record<string, unknown> = {}) => ({
     id: 'v1', name: '합주실', address: '서울', lat: 37.5, lng: 127, radiusM: 500, isActive: true,
-    createdAt: new Date(), updatedAt: new Date(), _count: { events: 2 }, ...over,
+    createdAt: new Date(), updatedAt: new Date(), _count: { events: 2 }, events: [], isOneOff: false, ...over,
   });
   beforeEach(() => vi.resetAllMocks());
 
@@ -78,7 +78,7 @@ describe('VenuesService', () => {
   it('일정 선택지에는 비활성 장소가 나오지 않는다', async () => {
     venue.findMany.mockResolvedValue([row()]);
     const items = await service.options();
-    expect(venue.findMany.mock.calls[0]![0].where).toEqual({ isActive: true });
+    expect(venue.findMany.mock.calls[0]![0].where).toEqual({ isActive: true, isOneOff: false });
     expect(items[0]).toEqual({ id: 'v1', name: '합주실', address: '서울', lat: 37.5, lng: 127, radiusM: 500 });
   });
 
@@ -86,7 +86,7 @@ describe('VenuesService', () => {
     venue.create.mockResolvedValue(row({ lat: 37.5665, lng: 126.978, radiusM: 700, _count: { events: 0 } }));
     const saved = await service.create({ ...valid, radiusM: 700 });
     expect(venue.create.mock.calls[0]![0].data).toEqual({
-      name: '합주실', address: valid.address, lat: 37.5665, lng: 126.978, radiusM: 700,
+      name: '합주실', address: valid.address, lat: 37.5665, lng: 126.978, radiusM: 700, isOneOff: false,
     });
     expect(saved).toMatchObject({ lat: 37.5665, lng: 126.978, radiusM: 700, eventCount: 0 });
   });

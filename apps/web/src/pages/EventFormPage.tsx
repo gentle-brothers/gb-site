@@ -29,7 +29,7 @@ export function EventFormPage() {
     <div className={cn('mx-auto w-full', wide ? 'max-w-5xl' : 'max-w-xl')}>
       <PageHeader
         title={id ? '일정 수정' : '일정 만들기'}
-        description={id ? '바꾼 내용은 저장해야 반영돼요.' : '연습, 공연, MT 일정을 올려요.'}
+        description={id ? '바꾼 내용은 저장해야 반영돼요.' : options.data?.canCreateAll === false ? '파트 연습 일정을 올려요.' : '연습, 공연, MT 일정을 올려요.'}
         action={
           loaded && allowed ? (
             <div className="hidden md:block">

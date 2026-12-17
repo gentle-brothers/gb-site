@@ -8,6 +8,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  type EventVenueRequest,
   PART_EVENT_TYPES,
   ApiErrorCode,
   type ConcertDto,
@@ -210,7 +211,7 @@ export class EventsService {
     const [venue, myVote, myAttendance, total, responses, segmentInfo, rules] = await Promise.all([
       this.prisma.venue.findUniqueOrThrow({
         where: { id: row.venueId },
-        select: { id: true, name: true, address: true, lat: true, lng: true, radiusM: true },
+        select: { id: true, name: true, address: true, lat: true, lng: true, radiusM: true, isOneOff: true },
       }),
       this.prisma.vote.findUnique({
         where: { eventId_memberId: { eventId: id, memberId: user.id } },
@@ -287,6 +288,13 @@ export class EventsService {
     };
   }
 
+  /** 일정 화면에서 입력한 장소. 일정을 만들 수 있는 사람만, 목록에 남기기는 운영진만 */
+  async createVenue(user: AuthUser, { keep, ...input }: EventVenueRequest): Promise<{ id: string }> {
+    if (!isStaff(user) && leadingPartId(user) === null) throw forbidden('일정을 만들 수 있는 사람만 장소를 입력할 수 있어요');
+    const venue = await this.venues.create(input, !(keep && isStaff(user)));
+    return { id: venue.id };
+  }
+
   async create(user: AuthUser, input: EventInput): Promise<EventDto> {
     const partIds = this.assertCreate(user, input);
     this.assertPartType(input);
@@ -312,6 +320,7 @@ export class EventsService {
 
   /** 연습 일괄 등록. 모두 검사한 뒤 한 트랜잭션으로 만든다. */
   async createMany(user: AuthUser, inputs: EventInput[]): Promise<EventDto[]> {
+    if (!isStaff(user)) throw forbidden('일괄 등록은 운영진만 할 수 있어요');
     const concert = await this.concerts.current();
     const policy = await this.policy.findCurrentRow();
     const venueIds = new Set<string>();

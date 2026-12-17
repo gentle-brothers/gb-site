@@ -15,7 +15,7 @@ export function BulkEventPage() {
   const { data: me } = useMe()
   const options = useEventFormOptions()
   const wide = isStaffRole(me?.role)
-  const allowed = options.data && (options.data.canCreateAll || options.data.canCreateParts)
+  const allowed = options.data?.canCreateAll
 
   return (
     <div className={cn('mx-auto w-full', wide ? 'max-w-5xl' : 'max-w-xl')}>
@@ -26,7 +26,7 @@ export function BulkEventPage() {
         </Button>
         {options.isPending && <p className="text-label text-muted-foreground">불러오는 중이에요</p>}
         {(options.isError || (options.data && !allowed)) && (
-          <p role="alert" className="text-label text-destructive">일정을 만들 수 없어요. 권한을 확인해 주세요.</p>
+          <p role="alert" className="text-label text-destructive">일괄 등록은 운영진만 할 수 있어요.</p>
         )}
         {allowed && (
           <BulkEventForm
