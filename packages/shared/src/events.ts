@@ -276,6 +276,8 @@ export interface EventDetailDto extends EventDto, MyEventState {
   votes: { attend: number; absent: number; undecided: number; none: number };
   /** 내 입장, 퇴장 시각. 출석 기록이 없으면 null */
   myRecord: { checkInAt: string | null; checkOutAt: string | null } | null;
+  /** 내 임시 출석이 승인 대기일 때, 알림을 받을 파트장이 있는지. 대기가 아니면 null */
+  myRequest: { hasLeader: boolean } | null;
   /** 이 일정에 적용되는 지각, 조퇴 기준(분) */
   rules: { lateAfterMin: number; earlyLeaveBeforeMin: number };
 }

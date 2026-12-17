@@ -168,7 +168,7 @@ erDiagram
 - 입장/퇴장을 받는 일정은 `recordsAttendance`(연습, 또는 `Event.countsAttendance`를 켠 전체 대상 일정), 점수와 출석률에 반영하는 일정은 `countsForAttendance`(전체 대상인 연습, 또는 반영을 켠 일정)로 판단한다. 임시 출석, 출석 알림, 통계도 이 두 함수를 쓴다. 받지 않는 일정의 입장/퇴장은 403이다. 파트 일정의 `Attendance.score`는 저장돼 있어도 합산하지 않는다.
 - 모임별 출석 현황은 `GET /events/:id/attendance`. 볼 수 있는 범위는 `attendanceViewScope`로 판단하고 권한이 없으면 403 `ROLE_REQUIRED`다.
 - 내 출석 기록은 `GET /attendance/me?year=`(신입 허용). 결석은 행을 만들지 않고, 끝난 모임 중 그때 대상이었는데 기록이 없는 것으로 계산한다(`memberStateAt`).
-- 임시 출석은 status=PENDING, 점수 없음. 승인되면 입장 시각 기준으로 다시 계산한다.
+- 임시 출석은 status=PENDING, 점수 없음. 승인되면 입장 시각 기준으로 다시 계산한다. 신청은 `POST /events/:id/attendance-request`(사유, 메모)이고 `checkInAt`에 신청 시각을 남긴다. 승인할 때는 `calculateApprovedRequest`를 쓴다(퇴장 기록이 없으면 정상 퇴장). 파트장 알림은 `ATTENDANCE_REQUESTED` 작업으로 보낸다.
 - 운영진이 출석 상태를 수정하면 재계산하고 `AttendanceLog`를 남긴다.
 
 ### 6.0.3 일정 (ST-04)

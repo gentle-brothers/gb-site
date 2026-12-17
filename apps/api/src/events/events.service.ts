@@ -40,6 +40,7 @@ import {
   targetMembersWhere,
 } from './event-access.js';
 import { VenuesService } from './venues.service.js';
+import { countPartLeaders } from '../attendance/part-leaders.js';
 import { AttendanceRemindersService } from '../attendance/attendance-reminders.service.js';
 import { VoteNotificationsService } from './vote-notifications.service.js';
 
@@ -246,6 +247,10 @@ export class EventsService {
             checkOutAt: myAttendance.checkOutAt?.toISOString() ?? null,
           }
         : null,
+      myRequest:
+        myAttendance?.status === 'PENDING'
+          ? { hasLeader: (await countPartLeaders(this.prisma, user)) > 0 }
+          : null,
       rules,
       canManage: canManage(user, targetOf(row)),
       voteNudge: await this.notices.status(user, row),

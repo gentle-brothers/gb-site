@@ -22,6 +22,24 @@ export const checkLocationSchema = z.object({
 });
 export type CheckLocationInput = z.infer<typeof checkLocationSchema>;
 
+export const ATTENDANCE_REQUEST_REASON_LABEL = {
+  LOCATION_UNAVAILABLE: '위치 확인이 안 돼요',
+  PERMISSION_DENIED: '위치 권한이 없어요',
+  OTHER: '기타',
+} as const;
+export const ATTENDANCE_REQUEST_MEMO_MAX_LENGTH = 200;
+
+/** 임시 출석 신청. 위치를 확인하지 않는다. */
+export const attendanceRequestSchema = z.object({
+  reason: z.enum(['LOCATION_UNAVAILABLE', 'PERMISSION_DENIED', 'OTHER'], { error: '사유를 골라 주세요' }),
+  memo: z
+    .string()
+    .trim()
+    .max(ATTENDANCE_REQUEST_MEMO_MAX_LENGTH, { error: `메모는 ${ATTENDANCE_REQUEST_MEMO_MAX_LENGTH}자까지 쓸 수 있어요` })
+    .optional(),
+});
+export type AttendanceRequestInput = z.infer<typeof attendanceRequestSchema>;
+
 /** 입장, 퇴장 결과 */
 export interface AttendanceDto {
   eventId: string;

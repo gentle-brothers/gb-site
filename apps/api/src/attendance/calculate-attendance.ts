@@ -43,3 +43,14 @@ export function calculateAttendance(
   if (early) return { status: AttendanceStatus.EARLY_LEAVE, score: policy.scoreEarlyLeave };
   return { status: AttendanceStatus.PRESENT, score: policy.scorePresent };
 }
+
+/**
+ * 임시 출석을 승인할 때의 상태와 점수. 위치를 확인할 수 없는 단원은 퇴장도 누를 수 없어,
+ * 퇴장 기록이 없으면 정상 퇴장으로 보고 신청 시각으로 지각만 판정한다. (2026-12-18 결정)
+ */
+export const calculateApprovedRequest = (
+  window: AttendanceWindow,
+  policy: ScoringPolicy,
+  checkInAt: Date,
+  checkOutAt: Date | null,
+) => calculateAttendance(window, policy, checkInAt, checkOutAt ?? new Date(window.endsAt));

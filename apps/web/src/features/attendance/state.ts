@@ -43,6 +43,8 @@ export interface DockState {
   button: string
   /** check-in, check-out은 서버 요청, temp는 임시 출석 안내. 없으면 누를 수 없다. */
   action?: 'check-in' | 'check-out' | 'temp'
+  /** 장소 밖으로 나오지만 장소에 있는 단원을 위한 임시 출석 링크 */
+  tempLink?: boolean
   /** 위치를 다시 확인할 수 있는 상태 */
   retry?: boolean
   /** 지금 퇴장하면 조퇴일 때, 정상 퇴장이 되는 시각 */
@@ -56,7 +58,29 @@ export function dockState(event: EventDetailDto, location: LocationState, now: n
   const checkedIn = record?.checkInAt ?? null
   const status = event.myAttendance
   const late = status === 'LATE' || status === 'LATE_AND_EARLY_LEAVE'
-  const undecided = status === 'PENDING' || status === 'REJECTED'
+
+  if (checkedIn && status === 'REJECTED') {
+    return {
+      label: ATTENDANCE_LABEL.REJECTED,
+      note: `${clock(checkedIn)} 신청 · 운영진에게 말씀해 주세요`,
+      tone: 'bad',
+      button: '임시 출석 반려됨',
+    }
+  }
+
+  if (checkedIn && status === 'PENDING') {
+    // 승인 대기 중에도 퇴장은 남길 수 있다. 남기지 못해도 승인하면 정상 퇴장으로 본다.
+    const inRange =
+      location.kind === 'ok' && distanceMeters(event.venue, location.position) <= event.venue.radiusM
+    const open = now <= Date.parse(event.endsAt) + CHECK_OUT_CLOSE_AFTER_MIN * MIN
+    return {
+      label: ATTENDANCE_LABEL.PENDING,
+      note: `${clock(checkedIn)} 신청 · ${event.myRequest?.hasLeader ? '파트장에게 알렸어요' : '운영진에게 말씀해 주세요'}`,
+      tone: 'muted',
+      button: record?.checkOutAt ? '퇴장 완료' : '퇴장하기',
+      action: !record?.checkOutAt && open && inRange ? 'check-out' : undefined,
+    }
+  }
 
   if (checkedIn && record?.checkOutAt) {
     return {
@@ -94,18 +118,22 @@ export function dockState(event: EventDetailDto, location: LocationState, now: n
 
   const distance = Math.round(distanceMeters(event.venue, location.position))
   if (distance > event.venue.radiusM) {
-    return { note: `모임 장소에서 ${distance.toLocaleString('ko-KR')}m 떨어져 있어요`, tone: 'muted', button, retry: true }
+    return {
+      note: `모임 장소에서 ${distance.toLocaleString('ko-KR')}m 떨어져 있어요`,
+      tone: 'muted',
+      button,
+      retry: true,
+      tempLink: !checkedIn,
+    }
   }
   if (!checkedIn) return { note: `장소에 도착했어요 · ${distance}m`, tone: 'muted', button, action: 'check-in' }
 
-  const early = !undecided && now < earlyAt
+  const early = now < earlyAt
   return {
-    label: undecided ? ATTENDANCE_LABEL[status] : late ? '지각' : '출석 중',
-    note: undecided
-      ? `${clock(checkedIn)} 입장`
-      : late
-        ? `${clock(checkedIn)} 입장 · ${clock(earlyAt)} 이후에 퇴장해 주세요`
-        : `${clock(checkedIn)} 입장 · ${clock(earlyAt)}부터 퇴장하면 출석`,
+    label: late ? '지각' : '출석 중',
+    note: late
+      ? `${clock(checkedIn)} 입장 · ${clock(earlyAt)} 이후에 퇴장해 주세요`
+      : `${clock(checkedIn)} 입장 · ${clock(earlyAt)}부터 퇴장하면 출석`,
     tone: late ? 'bad' : 'good',
     button,
     action: 'check-out',

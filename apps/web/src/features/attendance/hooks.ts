@@ -1,13 +1,25 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { CheckLocationInput } from '@gentle-brothers/shared'
-import { getEventAttendance, getMyAttendance, postCheck } from './api'
+import { getEventAttendance, getMyAttendance, postAttendanceRequest, postCheck } from './api'
 
 /** 입장, 퇴장. 결과와 상관없이 일정의 내 기록을 새로 받는다. */
 export function useCheck() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: postCheck,
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['attendance'] })
+      return queryClient.invalidateQueries({ queryKey: ['events'] })
+    },
+  })
+}
+
+/** 임시 출석 신청 */
+export function useAttendanceRequest() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: postAttendanceRequest,
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['attendance'] })
       return queryClient.invalidateQueries({ queryKey: ['events'] })
@@ -31,7 +43,7 @@ export type LocationState =
   | { kind: 'locating' }
   | { kind: 'ok'; position: CheckLocationInput }
   /** 권한이 없거나 위치를 얻지 못했다 */
-  | { kind: 'unavailable' }
+  | { kind: 'unavailable'; denied?: boolean }
 
 /** 현재 위치. enabled일 때만 묻는다(입장할 수 있는 시간에만 위치를 확인한다). */
 export function useLocation(enabled: boolean) {
@@ -43,7 +55,7 @@ export function useLocation(enabled: boolean) {
     navigator.geolocation.getCurrentPosition(
       ({ coords }) =>
         setState({ kind: 'ok', position: { lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy } }),
-      () => setState({ kind: 'unavailable' }),
+      (error) => setState({ kind: 'unavailable', denied: error.code === error.PERMISSION_DENIED }),
       { enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 },
     )
   }, [])
