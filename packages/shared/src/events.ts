@@ -45,6 +45,67 @@ const splitSchema = z.object({
 export type EventSplit = z.infer<typeof splitSchema>;
 export type EventSegment = EventSplit['first'];
 
+/** 뒤풀이 채팅방 링크로 받는 카카오톡 주소. 오픈채팅방과 팀채팅 */
+export const CHAT_URL_HOSTS = ['open.kakao.com', 'invite.kakao.com'] as const;
+
+/** 카카오톡 채팅방(오픈채팅방, 팀채팅) 주소인지 */
+export const isChatUrl = (value: string) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && (CHAT_URL_HOSTS as readonly string[]).includes(url.hostname) && url.pathname.length > 1;
+  } catch {
+    return false;
+  }
+};
+
+/** 뒤풀이를 둘 수 있는 일정 종류 */
+export const AFTER_PARTY_TYPES: readonly EventType[] = ['REHEARSAL', 'ETC'];
+
+/** 뒤풀이. 종료 시각은 없고, 장소는 나중에 채울 수 있다. 장소 목록에는 남기지 않는다. */
+const afterPartySchema = z.object({
+  startsAt: dateTime('뒤풀이 시작 시각을 입력해 주세요'),
+  place: z
+    .object({
+      name: z.string().trim().min(1, { error: '뒤풀이 장소 이름을 입력해 주세요' }).max(100),
+      address: z.string().trim().min(1, { error: '뒤풀이 장소 주소를 검색해 주세요' }).max(200),
+      lat: z.number().min(-90).max(90),
+      lng: z.number().min(-180).max(180),
+    })
+    .nullable()
+    .default(null),
+  /** 참석으로 응답한 단원에게만 보인다. */
+  chatUrl: z
+    .string()
+    .trim()
+    .max(300)
+    .refine(isChatUrl, { error: '카카오톡 오픈채팅방(open.kakao.com)이나 팀채팅(invite.kakao.com) 주소만 넣을 수 있어요' })
+    .nullable()
+    .default(null),
+});
+export type AfterPartyInput = z.infer<typeof afterPartySchema>;
+
+/** 뒤풀이 참석 응답 */
+export const afterPartyResponseSchema = z.object({ attending: z.boolean() });
+export type AfterPartyResponseInput = z.infer<typeof afterPartyResponseSchema>;
+
+/** 일정 상세의 뒤풀이 응답 현황 */
+export interface AfterPartyStatus {
+  myResponse: boolean | null;
+  /** 지금 내가 응답할 수 있는지(대상이고 당일이 지나지 않음) */
+  canRespond: boolean;
+  /** 참석한 단원. 신청한 순서 */
+  attendees: { name: string; partName: string | null; isMe: boolean }[];
+  absent: number;
+  /** 미응답자에게 알림을 보낼 수 있는 사람에게만. waiting은 미응답 대상 수 */
+  nudge: { last: VoteNudgeResult | null; waiting: number } | null;
+  /** 채팅방 링크를 눌렀는지. 알림을 보낼 수 있는 사람에게만, 링크가 있을 때만 */
+  chat: {
+    clicked: number;
+    notClicked: { name: string; partName: string | null }[];
+    last: VoteNudgeResult | null;
+  } | null;
+}
+
 /**
  * 일정 입력 (ST-04). 만들기와 수정이 같은 모양이다(수정은 전체를 다시 보낸다).
  * 시각은 시간대를 붙인 ISO 문자열로 주고받는다. 화면은 Asia/Seoul(+09:00)로 입력한다.
@@ -82,7 +143,21 @@ export const eventInputSchema = z
       .refine((ids) => new Set(ids).size === ids.length, { error: '같은 곡을 두 번 고를 수 없어요' }),
     /** 연습을 1부·2부로 나눈다. 있으면 runThrough, pieceIds 대신 부별 값을 쓴다. */
     split: splitSchema.nullable().default(null),
+    /** 연습, 기타만 쓴다. */
+    afterParty: afterPartySchema.nullable().default(null),
   })
+  .refine((v) => !v.afterParty || AFTER_PARTY_TYPES.includes(v.type), {
+    error: '연습과 기타 일정에만 뒤풀이를 둘 수 있어요',
+    path: ['afterParty'],
+  })
+  .refine(
+    (v) => {
+      if (!v.afterParty) return true;
+      const after = Date.parse(v.afterParty.startsAt) - Date.parse(v.startsAt);
+      return after >= 0 && after < 36 * 3600_000;
+    },
+    { error: '뒤풀이는 일정이 시작한 뒤여야 해요', path: ['afterParty'] },
+  )
   .refine((v) => Date.parse(v.endsAt) > Date.parse(v.startsAt), {
     error: '종료 시각은 시작 시각보다 늦어야 해요',
     path: ['endsAt'],
@@ -160,6 +235,8 @@ export interface EventDto {
   pieceIds: string[];
   /** 1부·2부로 나눈 연습이면 부별 구성 */
   split: EventSplit | null;
+  /** 뒤풀이가 없으면 null */
+  afterParty: AfterPartyInput | null;
 }
 
 /** 일정 화면에서 쓸 선택지와 내가 할 수 있는 일 */
@@ -175,6 +252,8 @@ export interface EventFormOptions {
   groups: PartGroupOption[];
   /** 새 연습의 곡을 고를 준비 중인 공연. 없으면 null */
   concert: { id: string; name: string; pieces: PieceDto[] } | null;
+  /** 지난 뒤풀이의 채팅방 링크(최근 순). 다시 고를 수 있다. */
+  afterPartyLinks: { url: string; label: string }[];
 }
 
 /**
@@ -268,6 +347,8 @@ export interface EventDetailDto extends EventDto, MyEventState {
   canViewAttendance: boolean;
   /** 미투표자에게 알림을 보낼 수 있으면 마지막으로 보낸 결과, 보낼 수 없는 사람에게는 null */
   voteNudge: { last: VoteNudgeResult | null } | null;
+  /** 뒤풀이가 없으면 null */
+  afterPartyStatus: AfterPartyStatus | null;
   /** 1부·2부의 참석 대상을 부르는 이름(예: '현악기', '전체'). 나누지 않았으면 null */
   segmentLabels: { first: string; second: string } | null;
   /** 1부·2부로 나눈 연습에서 내가 대상일 때의 출석 기준. 그 밖에는 null */

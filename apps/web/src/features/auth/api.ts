@@ -13,7 +13,10 @@ export interface Me {
   status: MemberStatus
   memberType: MemberType
   partId: string | null
+  partName: string | null
   isPartLeader: boolean
+  /** 초대 코드로 연결한 뒤 남은 정보와 동의를 아직 적지 않았다. */
+  needsInfo: boolean
 }
 
 export interface LinkedAccount {

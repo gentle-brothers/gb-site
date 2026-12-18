@@ -1,12 +1,11 @@
 import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { ALLOW_NEW_MEMBER_KEY, ALLOW_PENDING_KEY } from '../common/member-access.decorator.js';
+import { ALLOW_NEW_MEMBER_KEY, ALLOW_BEFORE_INFO_KEY } from '../common/member-access.decorator.js';
 import { IS_PUBLIC_KEY } from '../common/public.decorator.js';
-import { AccountsController } from './accounts.controller.js';
 import { AuthController } from './auth.controller.js';
 import { MemberAccessGuard } from './member-access.guard.js';
 
-type State = { id: string; role: string; status: string; memberType: string };
+type State = { id: string; role: string; status: string; memberType: string; privacyConsentedAt: Date | null };
 
 describe('MemberAccessGuard', () => {
   const members = { findAccessState: vi.fn() };
@@ -34,6 +33,7 @@ describe('MemberAccessGuard', () => {
     role: 'MEMBER',
     status: 'ACTIVE',
     memberType: 'REGULAR',
+    privacyConsentedAt: new Date(),
     ...over,
   });
   const forbidden = async (state: State, code: string) => {
@@ -73,31 +73,24 @@ describe('MemberAccessGuard', () => {
     it('모든 엔드포인트에서 거절한다', async () => {
       await forbidden(member({ status: 'LEFT' }), 'MEMBER_LEFT');
     });
-    it('@AllowPending()이어도 거절한다', async () => {
-      marks([ALLOW_PENDING_KEY, ALLOW_NEW_MEMBER_KEY]);
+    it('@AllowBeforeInfo()이어도 거절한다', async () => {
+      marks([ALLOW_BEFORE_INFO_KEY, ALLOW_NEW_MEMBER_KEY]);
       await forbidden(member({ status: 'LEFT' }), 'MEMBER_LEFT');
     });
   });
 
-  describe('승인 대기(PENDING)', () => {
-    const pending = member({ status: 'PENDING', memberType: 'NEW' });
-    it('기본은 막고 신분 대신 상태를 알려 준다', async () => {
-      const { result } = await run(pending);
-      await expect(result).rejects.toMatchObject({
-        status: 403,
-        response: expect.objectContaining({
-          code: 'MEMBER_NOT_ACTIVE',
-          details: { memberStatus: 'PENDING' },
-        }),
-      });
+  describe('남은 정보 작성 전', () => {
+    const incomplete = member({ privacyConsentedAt: null });
+    it('기본은 막는다', async () => {
+      await forbidden(incomplete, 'INFO_REQUIRED');
     });
     it('@AllowNewMember()만으로는 열리지 않는다', async () => {
       marks([ALLOW_NEW_MEMBER_KEY]);
-      await forbidden(pending, 'MEMBER_NOT_ACTIVE');
+      await forbidden(incomplete, 'INFO_REQUIRED');
     });
-    it('@AllowPending()이면 통과한다', async () => {
-      marks([ALLOW_PENDING_KEY]);
-      const { result } = await run(pending);
+    it('@AllowBeforeInfo()면 통과한다', async () => {
+      marks([ALLOW_BEFORE_INFO_KEY]);
+      const { result } = await run(incomplete);
       await expect(result).resolves.toBe(true);
     });
   });
@@ -131,12 +124,9 @@ describe('MemberAccessGuard', () => {
   });
 });
 
-describe('승인 전, 신입도 써야 하는 컨트롤러 표시', () => {
-  it.each([
-    ['AuthController', AuthController],
-    ['AccountsController', AccountsController],
-  ])('%s에 @AllowPending()과 @AllowNewMember()가 붙어 있다', (_name, controller) => {
-    expect(Reflect.getMetadata(ALLOW_PENDING_KEY, controller)).toBe(true);
-    expect(Reflect.getMetadata(ALLOW_NEW_MEMBER_KEY, controller)).toBe(true);
+describe('남은 정보 작성 전에도, 신입도 써야 하는 컨트롤러 표시', () => {
+  it('AuthController에 @AllowBeforeInfo()와 @AllowNewMember()가 붙어 있다', () => {
+    expect(Reflect.getMetadata(ALLOW_BEFORE_INFO_KEY, AuthController)).toBe(true);
+    expect(Reflect.getMetadata(ALLOW_NEW_MEMBER_KEY, AuthController)).toBe(true);
   });
 });

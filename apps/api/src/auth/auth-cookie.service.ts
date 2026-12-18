@@ -5,6 +5,8 @@ import {
   ACCESS_COOKIE,
   ACCESS_TTL_SEC,
   AUTH_COOKIE_PATH,
+  INVITE_COOKIE,
+  INVITE_TICKET_TTL_MS,
   OAUTH_LINK_COOKIE,
   OAUTH_STATE_COOKIE,
   OAUTH_STATE_TTL_MS,
@@ -54,6 +56,14 @@ export class AuthCookieService {
       path: AUTH_COOKIE_PATH,
       maxAge: OAUTH_STATE_TTL_MS,
     });
+  }
+
+  setInvite(res: Response, ticket: string) {
+    res.cookie(INVITE_COOKIE, ticket, { ...this.base(), path: AUTH_COOKIE_PATH, maxAge: INVITE_TICKET_TTL_MS });
+  }
+
+  clearInvite(res: Response) {
+    res.clearCookie(INVITE_COOKIE, { ...this.base(), path: AUTH_COOKIE_PATH });
   }
 
   private base(): CookieOptions {

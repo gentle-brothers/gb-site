@@ -1,5 +1,4 @@
 import { Outlet } from 'react-router'
-import { MemberStatus } from '@gentle-brothers/shared'
 import { useMe } from '@/features/auth/hooks'
 import { cn } from '@/lib/utils'
 import { BottomTabs } from './BottomTabs'
@@ -14,8 +13,7 @@ import { StaffSidebar } from './StaffSidebar'
 export function AppShell() {
   const { data: me } = useMe()
   const items = navItemsFor(me?.role, isNewMember(me))
-  const pending = me?.status === MemberStatus.PENDING
-  const staff = !pending && isStaffRole(me?.role)
+  const staff = isStaffRole(me?.role)
 
   return (
     <div className={cn('min-h-dvh', staff && 'md:flex')}>
@@ -30,9 +28,7 @@ export function AppShell() {
         <main className={cn('w-full flex-1', staff && 'md:px-4')}>
           <Outlet />
         </main>
-        {!pending && (
-          <BottomTabs items={items} className={cn(staff && 'md:hidden')} />
-        )}
+        <BottomTabs items={items} className={cn(staff && 'md:hidden')} />
       </div>
     </div>
   )

@@ -15,9 +15,9 @@ export const manageGroups: ManageGroup[] = [
     label: '단원',
     items: [
       {
-        label: '가입 승인',
-        to: '/staff/approvals',
-        description: '신청 확인, 승인, 병합, 반려',
+        label: '초대 코드',
+        to: '/staff/invites',
+        description: '단원 초대, 가입 현황, 재발급',
       },
       {
         label: '단원 목록',

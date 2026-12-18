@@ -4,52 +4,22 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { AuthProvider } from '@gentle-brothers/shared';
-import { MembersService } from '../members/members.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { OAuthProfile } from './oauth.types.js';
-
-const DEFAULT_NAMES: Record<AuthProvider, string> = {
-  KAKAO: '카카오 사용자',
-  GOOGLE: '구글 사용자',
-};
 
 @Injectable()
 export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly members: MembersService,
   ) {}
 
-  /** 로그인 계정으로 단원을 찾는다. 없으면 가입 대기 단원과 로그인 계정을 함께 만든다. */
-  async findOrCreateMember(provider: AuthProvider, profile: OAuthProfile) {
-    const find = () =>
-      this.prisma.authAccount.findUnique({
-        where: {
-          provider_providerUserId: { provider, providerUserId: profile.id },
-        },
-        include: { member: true },
-      });
-
-    const existing = await find();
-    if (existing) return existing.member;
-
-    try {
-      return await this.prisma.$transaction(async (tx) => {
-        const member = await this.members.createPending(
-          profile.nickname ?? DEFAULT_NAMES[provider],
-          tx,
-        );
-        await tx.authAccount.create({
-          data: { provider, providerUserId: profile.id, memberId: member.id },
-        });
-        return member;
-      });
-    } catch (error) {
-      // 같은 계정으로 동시에 첫 로그인하면 유니크 제약에 걸린다. 먼저 만들어진 쪽을 쓴다.
-      const raced = await find();
-      if (raced) return raced.member;
-      throw error;
-    }
+  /** 로그인 계정에 연결된 단원. 처음 보는 계정이면 null이고, 초대 코드를 확인하기 전에는 아무것도 만들지 않는다. */
+  async findMember(provider: AuthProvider, profile: OAuthProfile) {
+    const account = await this.prisma.authAccount.findUnique({
+      where: { provider_providerUserId: { provider, providerUserId: profile.id } },
+      include: { member: true },
+    });
+    return account?.member ?? null;
   }
 
   /** 로그인한 단원에게 다른 로그인 수단을 연결한다. */

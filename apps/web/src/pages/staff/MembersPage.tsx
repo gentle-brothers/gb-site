@@ -26,6 +26,7 @@ import { useMember, useMembers } from '@/features/members/hooks'
 import { joinedLabel, memberTags } from '@/features/members/labels'
 import { useParts } from '@/features/parts/hooks'
 import { groupParts } from '@/features/registration/PartChips'
+import { useMediaQuery } from '@/lib/useMediaQuery'
 import { cn } from '@/lib/utils'
 
 const ALL = 'ALL'
@@ -34,24 +35,11 @@ const STATUS_ITEMS: Record<string, string> = {
   ACTIVE: '활동',
   ON_LEAVE: '휴단',
   LEFT: '탈단',
-  PENDING: '승인 대기',
 }
 const TYPE_ITEMS: Record<string, string> = { [ALL]: '신분 전체', ...MEMBER_TYPE_LABEL }
 
 const positionText = (m: MemberListItem) =>
   m.isPartLeader ? '파트장' : POSITION_LABEL[m.position]
-
-/** 화면 폭 조건이 맞는지. 맞을 때만 크기 조절 패널을 쓴다. */
-function useMediaQuery(query: string) {
-  const [matches, setMatches] = useState(() => window.matchMedia(query).matches)
-  useEffect(() => {
-    const media = window.matchMedia(query)
-    const update = () => setMatches(media.matches)
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [query])
-  return matches
-}
 
 /**
  * 단원 목록과 상세 (ST-02).
@@ -133,7 +121,7 @@ export function MembersPage() {
           title="단원 목록"
           description={
             counts
-              ? `${counts.active + counts.onLeave + counts.left + counts.pending}명 · 활동 ${counts.active} · 휴단 ${counts.onLeave} · 승인 대기 ${counts.pending}`
+              ? `${counts.active + counts.onLeave + counts.left}명 · 활동 ${counts.active} · 휴단 ${counts.onLeave}`
               : undefined
           }
           action={

@@ -122,13 +122,6 @@ describe('가드 체인 (로그인 → 상태와 신분 → 권한 → 파트장
     it('탈단 단원은 토큰이 남아 있어도 403 MEMBER_LEFT', async () => {
       expect(await call('membersOnly', who({ status: 'LEFT' }))).toEqual({ status: 403, code: 'MEMBER_LEFT' });
     });
-
-    it('승인 대기 단원은 403 MEMBER_NOT_ACTIVE', async () => {
-      expect(await call('membersOnly', who({ status: 'PENDING' }))).toEqual({
-        status: 403,
-        code: 'MEMBER_NOT_ACTIVE',
-      });
-    });
   });
 
   describe('권한 (단원 < 운영진 < 관리자)', () => {

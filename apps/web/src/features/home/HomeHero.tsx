@@ -2,6 +2,7 @@ import { isAllDay } from '@gentle-brothers/shared'
 import type { EventDetailDto, EventListItem } from '@gentle-brothers/shared'
 import { Link } from 'react-router'
 import { formatDay, formatTimeRange, toKstParts, VOTE_LABEL } from '@/features/events/labels'
+import { AfterPartyChoice } from '@/features/events/AfterPartyChoice'
 import { VoteSegment } from '@/features/events/VoteSegment'
 import { EVENT_NOUN } from './pick'
 
@@ -19,6 +20,8 @@ export function HomeHero({
   const noun = EVENT_NOUN[event.type]
   const mine = detail?.mine?.window
   const vote = event.myVote ? VOTE_LABEL[event.myVote] : null
+  const party = detail?.afterParty
+  const status = detail?.afterPartyStatus
   return (
     <>
       <div className="mt-2 flex flex-col gap-1.5">
@@ -60,6 +63,30 @@ export function HomeHero({
               )}
             </p>
           </>
+        )}
+        {party && status && (status.canRespond || status.myResponse !== null) && (
+          <div className="mt-2 flex flex-col gap-1.5 border-t border-hero-muted/30 pt-3">
+            <p className="text-label font-bold">뒤풀이({toKstParts(party.startsAt).time})에도 오시나요?</p>
+            {status.canRespond ? (
+              <>
+                <AfterPartyChoice eventId={event.id} value={status.myResponse} onHero />
+                <p className="text-caption text-hero-muted">
+                  {status.myResponse === null ? (
+                    <b className="text-hero-accent">아직 응답하지 않았어요.</b>
+                  ) : (
+                    <>
+                      <b className="text-hero-foreground">{status.myResponse ? '참석' : '불참'}</b>
+                      으로 응답했어요. 당일까지 바꿀 수 있어요.
+                    </>
+                  )}
+                </p>
+              </>
+            ) : (
+              <p className="text-label font-normal">
+                내 응답: <b>{status.myResponse ? '참석' : '불참'}</b>
+              </p>
+            )}
+          </div>
         )}
       </div>
     </>

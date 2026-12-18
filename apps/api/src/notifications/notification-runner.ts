@@ -89,7 +89,8 @@ export class NotificationRunner {
   }
 
   private async process(job: NotificationJob): Promise<Result> {
-    const plan = await this.queue.handler(job.type)!(job);
+    // 없앤 알림 종류(SIGNUP_DECIDED)의 지난 작업은 보내지 않는다.
+    const plan = await this.queue.handler(job.type as NotificationJobType)?.(job);
     if (!plan) return { status: 'CANCELED' };
     const delivered = deliveredOf(job);
     const results = await this.deliver(job, plan, delivered);
@@ -119,15 +120,10 @@ export class NotificationRunner {
 
   /**
    * 보내는 시점에 받을 수 있는 단원만 남긴다. 휴단, 탈단은 빼고, 일정 알림은 대상이 아닌 단원도 뺀다.
-   * 가입 처리 알림만 승인 전 신청자(와 병합된 휴단 단원)에게도 간다.
    */
   private async recipients(job: Target, memberIds: string[]) {
-    const statuses =
-      job.type === NotificationJobType.SIGNUP_DECIDED
-        ? [MemberStatus.PENDING, MemberStatus.ACTIVE, MemberStatus.ON_LEAVE]
-        : [MemberStatus.ACTIVE];
     const members = await this.prisma.member.findMany({
-      where: { id: { in: memberIds }, mergedIntoId: null, status: { in: statuses } },
+      where: { id: { in: memberIds }, mergedIntoId: null, status: MemberStatus.ACTIVE },
       select: { id: true, partId: true, status: true, memberType: true },
     });
     if (!job.eventId) return members.map((m) => m.id);

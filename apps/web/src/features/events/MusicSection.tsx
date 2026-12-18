@@ -1,7 +1,5 @@
 import type { EventDetailDto, PieceDto } from '@gentle-brothers/shared'
-import { FormCard } from '@/features/registration/FormCard'
 import { cn } from '@/lib/utils'
-import { EventBadge } from './EventBadge'
 import { toKstParts } from './labels'
 
 interface Music {
@@ -9,35 +7,34 @@ interface Music {
   pieceIds: string[]
 }
 
-/** 고른 곡을 공연의 1부, 2부로 묶어 보여 준다. */
+/** 연습할 곡. 부로 묶지 않고 순서대로 보여 주며, 곡 옆에 공연의 몇 부 곡인지 적는다. */
 function Pieces({ all, music }: { all: PieceDto[]; music: Music }) {
-  const chosen = music.runThrough ? all : all.filter((p) => music.pieceIds.includes(p.id))
+  const chosen = music.runThrough ? all : music.pieceIds.flatMap((id) => all.find((p) => p.id === id) ?? [])
   return (
     <div className="flex flex-col gap-2">
-      {music.runThrough && <EventBadge tone="highlight">런쓰루</EventBadge>}
       {chosen.length === 0 && <p className="text-label font-normal text-muted-foreground">아직 등록된 곡이 없어요.</p>}
-      {[1, 2].map((half) => {
-        const pieces = chosen.filter((p) => p.half === half)
-        if (pieces.length === 0) return null
-        return (
-          <div key={half} className="flex flex-col gap-1">
-            <span className="text-caption font-semibold text-muted-foreground">공연 {half}부</span>
-            <ul className="border border-border">
-              {pieces.map((piece) => (
-                <li key={piece.id} className="flex justify-between gap-3 border-b border-border px-3 py-2 last:border-b-0">
-                  <span className="text-label">{piece.title}</span>
-                  <span className="text-caption whitespace-nowrap text-muted-foreground">{piece.composer}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )
-      })}
+      {chosen.length > 0 && (
+        <ol className="border border-border">
+          {chosen.map((piece, index) => (
+            <li key={piece.id} className="flex gap-3 border-b border-border px-3 py-2 last:border-b-0">
+              <span className="w-4 shrink-0 text-caption text-muted-foreground">{index + 1}</span>
+              <span className="min-w-0 text-label">
+                {piece.title}
+                <span className="font-normal text-muted-foreground"> · {piece.half}부곡</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   )
 }
 
-export function MusicSection({ event }: { event: EventDetailDto }) {
+/** 연습곡이 있는 일정인지 */
+export const hasMusic = ({ concert, split }: EventDetailDto) => Boolean(concert || split)
+
+/** 연습곡. 안내 카드 안에 들어간다. */
+export function MusicBody({ event }: { event: EventDetailDto }) {
   const { concert, split, segmentLabels, mine } = event
   if (!concert && !split) return null
   const at = (iso: string) => toKstParts(iso).time
@@ -51,7 +48,8 @@ export function MusicSection({ event }: { event: EventDetailDto }) {
     Boolean(mine?.window && Date.parse(mine.window.startsAt) < Date.parse(to) && Date.parse(mine.window.endsAt) > Date.parse(from))
 
   return (
-    <FormCard title="연습곡">
+    <div className="flex flex-col gap-3">
+      <h3 className="text-caption font-bold text-highlight-text">연습곡</h3>
       {concert && <p className="text-caption text-muted-foreground">{concert.name}</p>}
       {segments ? (
         segments.map((segment) => (
@@ -73,6 +71,6 @@ export function MusicSection({ event }: { event: EventDetailDto }) {
       ) : (
         <Pieces all={concert!.pieces} music={event} />
       )}
-    </FormCard>
+    </div>
   )
 }

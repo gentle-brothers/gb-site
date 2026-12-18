@@ -5,7 +5,7 @@ import {
 } from '@gentle-brothers/shared';
 import {
   ALLOW_NEW_MEMBER_KEY,
-  ALLOW_PENDING_KEY,
+  ALLOW_BEFORE_INFO_KEY,
 } from '../common/member-access.decorator.js';
 import { ROLES_KEY } from '../common/roles.decorator.js';
 import { PartsController } from './parts.controller.js';
@@ -19,16 +19,15 @@ describe('PartsController 권한 표시', () => {
     expect(meta(ROLES_KEY, method)).toBe('STAFF');
   });
 
-  it('가입 신청 선택지는 로그인만 하면 되고 승인 전 신청자와 신입도 부를 수 있다', () => {
+  it('파트 선택지는 로그인만 하면 되고 신입도 부를 수 있다', () => {
     expect(meta(ROLES_KEY, 'options')).toBeUndefined();
-    expect(meta(ALLOW_PENDING_KEY, 'options')).toBe(true);
     expect(meta(ALLOW_NEW_MEMBER_KEY, 'options')).toBe(true);
   });
 
   it('운영진 전용 엔드포인트는 신입에게 열지 않는다는 기본값을 유지한다', () => {
     for (const method of ['list', 'create', 'reorder', 'update']) {
       expect(meta(ALLOW_NEW_MEMBER_KEY, method)).toBeUndefined();
-      expect(meta(ALLOW_PENDING_KEY, method)).toBeUndefined();
+      expect(meta(ALLOW_BEFORE_INFO_KEY, method)).toBeUndefined();
     }
   });
 });

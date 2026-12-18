@@ -14,9 +14,9 @@ const WEB = 'http://localhost:5173';
 
 describe('AuthController 콜백', () => {
   const google = { fetchProfile: vi.fn(), buildAuthorizeUrl: vi.fn() };
-  const auth = { findOrCreateMember: vi.fn(), linkAccount: vi.fn() };
-  const tokens = { issue: vi.fn(), verifyLinkToken: vi.fn(), signLinkToken: vi.fn() };
-  const cookies = { setTokens: vi.fn(), clearOAuthState: vi.fn(), setOAuthState: vi.fn(), setOAuthLink: vi.fn() };
+  const auth = { findMember: vi.fn(), linkAccount: vi.fn() };
+  const tokens = { issue: vi.fn(), verifyLinkToken: vi.fn(), signLinkToken: vi.fn(), signInviteTicket: vi.fn() };
+  const cookies = { setTokens: vi.fn(), clearOAuthState: vi.fn(), setOAuthState: vi.fn(), setOAuthLink: vi.fn(), setInvite: vi.fn(), clearTokens: vi.fn() };
   const res = { redirect: vi.fn() };
   let controller: AuthController;
 
@@ -36,6 +36,7 @@ describe('AuthController 콜백', () => {
       cookies as unknown as AuthCookieService,
       {} as MembersService,
       { getOrThrow: () => WEB } as unknown as ConfigService,
+      {} as never,
     );
     google.fetchProfile.mockResolvedValue({ id: 'g1', nickname: 'Kim' });
   });
@@ -77,23 +78,25 @@ describe('AuthController 콜백', () => {
   describe('로그인 흐름', () => {
     const jar = { [OAUTH_STATE_COOKIE]: 's' };
 
-    it('가입 대기 단원이면 세션을 만들고 /signup으로 보낸다', async () => {
-      auth.findOrCreateMember.mockResolvedValue({ id: 'm9', status: 'PENDING' });
-      tokens.issue.mockResolvedValue({ accessToken: 'a', refreshToken: 'r' });
+    it('연결된 단원이 없으면 세션 없이 코드 입력 화면으로', async () => {
+      auth.findMember.mockResolvedValue(null);
+      tokens.signInviteTicket.mockResolvedValue('ticket');
       await call(jar);
-      expect(cookies.setTokens).toHaveBeenCalled();
-      expect(res.redirect).toHaveBeenCalledWith(`${WEB}/signup`);
+      expect(tokens.signInviteTicket).toHaveBeenCalledWith('GOOGLE', 'g1');
+      expect(cookies.setInvite).toHaveBeenCalledWith(res, 'ticket');
+      expect(tokens.issue).not.toHaveBeenCalled();
+      expect(res.redirect).toHaveBeenCalledWith(`${WEB}/invite`);
     });
 
     it('승인된 단원이면 홈으로 보낸다', async () => {
-      auth.findOrCreateMember.mockResolvedValue({ id: 'm9', status: 'ACTIVE' });
+      auth.findMember.mockResolvedValue({ id: 'm9', status: 'ACTIVE' });
       tokens.issue.mockResolvedValue({ accessToken: 'a', refreshToken: 'r' });
       await call(jar);
       expect(res.redirect).toHaveBeenCalledWith(`${WEB}/`);
     });
 
     it('탈단한 단원은 세션 없이 로그인 화면으로', async () => {
-      auth.findOrCreateMember.mockResolvedValue({ id: 'm9', status: 'LEFT' });
+      auth.findMember.mockResolvedValue({ id: 'm9', status: 'LEFT' });
       await call(jar);
       expect(cookies.setTokens).not.toHaveBeenCalled();
       expect(res.redirect).toHaveBeenCalledWith(`${WEB}/login?error=left`);

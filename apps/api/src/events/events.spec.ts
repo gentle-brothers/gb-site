@@ -112,6 +112,8 @@ describe('EventsService', () => {
     { event, venue, part, eventTargetPart, eventPiece, eventSegmentPart, attendance, vote, $transaction: transaction } as never, policy as never, venues as never, groups as never, concerts as any,
     { created: vi.fn(), rescheduled: vi.fn(), status: vi.fn() } as never,
     { created: vi.fn(), updated: vi.fn() } as never,
+    { status: vi.fn(), recentLinks: vi.fn().mockResolvedValue([]) } as never,
+    { sync: vi.fn() } as never,
   );
 
   const row = (over: Record<string, unknown> = {}) => ({
@@ -282,6 +284,26 @@ describe('EventsService', () => {
     expect(event.update.mock.calls[0]![0].data).toMatchObject({ concertId: 'c0', runThrough: false });
   });
 
+  it('고른 곡은 담은 순서대로 position을 매겨 저장한다', async () => {
+    event.findUnique.mockResolvedValue(row({ concertId: 'c0' }));
+    event.update.mockResolvedValue(row());
+    concerts.get.mockResolvedValue({
+      ...concert,
+      id: 'c0',
+      pieces: [
+        { id: 'p1', title: 'a', composer: '', half: 1 },
+        { id: 'p2', title: 'b', composer: '', half: 2 },
+        { id: 'p3', title: 'c', composer: '', half: 2 },
+      ],
+    });
+    await service.update(staff, 'e1', input({ runThrough: false, pieceIds: ['p3', 'p1', 'p2'] }));
+    expect(event.update.mock.calls[0]![0].data.pieces.create).toEqual([
+      { pieceId: 'p3', segment: 1, position: 0 },
+      { pieceId: 'p1', segment: 1, position: 1 },
+      { pieceId: 'p2', segment: 1, position: 2 },
+    ]);
+  });
+
   it('일괄 등록은 연습만, 1개 이상', () => {
     expect(eventBulkSchema.safeParse({ events: [input()] }).success).toBe(true);
     expect(eventBulkSchema.safeParse({ events: [] }).success).toBe(false);
@@ -309,7 +331,7 @@ describe('EventsService', () => {
     expect(events).toHaveLength(2);
     expect(events[0].id).not.toBe(events[1].id);
     expect(eventTargetPart.createMany.mock.calls[0]![0].data).toEqual([{ eventId: events[0].id, partId: FLUTE }]);
-    expect(eventPiece.createMany.mock.calls[0]![0].data).toEqual([{ eventId: events[1].id, pieceId: 'p1', segment: 1 }]);
+    expect(eventPiece.createMany.mock.calls[0]![0].data).toEqual([{ eventId: events[1].id, pieceId: 'p1', segment: 1, position: 0 }]);
     expect(venue.findUnique).toHaveBeenCalledTimes(1);
   });
 

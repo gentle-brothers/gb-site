@@ -97,7 +97,6 @@ export class MemberManagementService {
     const counts: MemberCounts = {
       active: count(MemberStatus.ACTIVE),
       onLeave: count(MemberStatus.ON_LEAVE),
-      pending: count(MemberStatus.PENDING),
       left: count(MemberStatus.LEFT),
     };
     return { items, counts };
@@ -226,7 +225,6 @@ export class MemberManagementService {
   /**
    * 활동, 휴단, 탈단으로 바꾼다. 탈단으로 바꾸면 로그인 세션(리프레시 토큰)을 모두 끊는다.
    * 인증 가드가 매 요청 DB 상태를 보므로 탈단 단원은 액세스 토큰이 남아 있어도 바로 막힌다.
-   * 승인 대기 단원은 가입 승인에서 처리한다.
    */
   async changeStatus(id: string, actorId: string, { status }: ChangeMemberStatusRequest) {
     await this.prisma.$transaction(async (tx) => {
@@ -235,12 +233,6 @@ export class MemberManagementService {
         select: { status: true, memberType: true },
       });
       if (!current) throw notFound();
-      if (current.status === MemberStatus.PENDING) {
-        throw new ConflictException({
-          code: ApiErrorCode.MEMBER_STATE_INVALID,
-          message: '승인 대기 단원은 가입 승인에서 처리해 주세요',
-        });
-      }
       if (current.status === status) return;
       await tx.member.update({ where: { id }, data: { status } });
       await recordMemberState(tx, id, current, { status }, actorId);

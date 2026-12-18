@@ -6,11 +6,10 @@ import {
   type PushSubscriptionInput,
 } from '@gentle-brothers/shared';
 import { CurrentUser, type AuthUser } from '../common/current-user.decorator.js';
-import { AllowNewMember, AllowPending } from '../common/member-access.decorator.js';
+import { AllowNewMember } from '../common/member-access.decorator.js';
 import { PushService } from './push.service.js';
 
 /** 내 기기의 알림 (ME-02). 가입 승인 알림을 받으려면 승인 전에도 구독해야 한다. */
-@AllowPending()
 @AllowNewMember()
 @Controller('push')
 export class PushController {

@@ -14,7 +14,7 @@ export function MemberNewPage() {
     <div className={cn('mx-auto w-full', mode === 'bulk' ? 'max-w-3xl' : 'max-w-xl')}>
       <PageHeader
         title="단원 등록"
-        description="앱을 쓰기 전부터 있던 단원을 명단에 등록해요. 본인이 로그인해 가입 신청하면 이 단원에 병합해서 연결해요."
+        description="앱을 쓰기 전부터 있던 단원을 명단에 등록해요. 초대 코드로 가입하면 이 단원에 연결돼요."
       />
       <Tabs
         value={mode}

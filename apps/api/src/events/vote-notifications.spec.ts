@@ -69,4 +69,13 @@ describe('참석 투표 알림', () => {
     await expect(service.nudge(user({ role: 'STAFF' }), 'e')).rejects.toMatchObject({ status: 422 });
     expect(runner.deliver).not.toHaveBeenCalled();
   });
+
+  it('뒤풀이 알림은 모임 대상 중 미응답자에게 따로 보낸다', async () => {
+    prisma.event.findUnique.mockResolvedValue({ ...event(), afterParty: { startsAt: new Date(Date.now() + 3600_000) } });
+    push.isConfigured.mockReturnValue(true);
+    runner.deliver.mockResolvedValue([{ memberId: 'a', result: 'sent' }]);
+    await expect(service.partyNudge(user({ role: 'STAFF' }), 'e')).resolves.toMatchObject({ total: 2, reached: 1 });
+    expect(prisma.member.findMany.mock.calls[0]![0].where.afterPartyResponses).toEqual({ none: { eventId: expect.any(String) } });
+    expect(prisma.notificationJob.createMany.mock.calls[0]![0].data[0].dedupeKey).toMatch(/^AFTER_PARTY_NUDGE:/);
+  });
 });

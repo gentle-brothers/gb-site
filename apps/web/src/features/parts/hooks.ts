@@ -3,7 +3,7 @@ import type { UpdatePartRequest } from '@gentle-brothers/shared'
 import { createPart, deletePart, getPartOptions, getParts, reorderParts, updatePart } from './api'
 
 export const partsQueryKey = ['parts'] as const
-/** 가입 신청의 파트 선택지도 파트가 바뀌면 다시 불러오도록 함께 무효화한다. */
+/** 파트 선택창의 선택지도 파트가 바뀌면 다시 불러오도록 함께 무효화한다. */
 const partOptionsQueryKey = ['parts', 'options'] as const
 
 export function usePartOptions() {

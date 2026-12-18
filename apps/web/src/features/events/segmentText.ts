@@ -8,7 +8,7 @@ export function scheduleSummary(options: EventFormOptions, schedule: Schedule): 
       ? ''
       : music.runThrough
         ? '런쓰루'
-        : options.concert.pieces.filter((p) => music.pieceIds.includes(p.id)).map((p) => p.title).join(', ') ||
+        : music.pieceIds.flatMap((id) => options.concert?.pieces.find((p) => p.id === id)?.title ?? []).join(', ') ||
           '곡 미선택'
   const join = (...items: string[]) => items.filter(Boolean).join(' · ')
   const time = `${schedule.startTime} ~ ${schedule.endTime}`

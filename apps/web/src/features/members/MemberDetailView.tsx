@@ -16,7 +16,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { FormCard } from '@/features/registration/FormCard'
-import { formatKst, formatPhone } from '@/features/approvals/labels'
+import { formatKst, formatPhone } from './format'
 import { useChangeMemberStatus, useUnlinkAccount } from './hooks'
 import { joinedLabel, memberErrorMessage, memberTags, statusLabel } from './labels'
 
@@ -45,7 +45,6 @@ export function MemberDetailView({ member, onEdit }: { member: MemberDetail; onE
     )
   }
   const tags = memberTags(member)
-  const pending = member.status === 'PENDING'
 
   return (
     <div className="flex flex-col gap-4">
@@ -57,18 +56,10 @@ export function MemberDetailView({ member, onEdit }: { member: MemberDetail; onE
             {tags.length > 0 && ` · ${tags.join(' · ')}`}
           </p>
         </div>
-        {!pending && (
-          <Button variant="outline" onClick={onEdit}>
-            수정하기
-          </Button>
-        )}
+        <Button variant="outline" onClick={onEdit}>
+          수정하기
+        </Button>
       </div>
-
-      {pending && (
-        <p role="status" className="border border-border p-3 text-label font-normal">
-          가입 승인을 기다리는 단원이에요. 승인, 병합, 반려는 가입 승인에서 처리해 주세요.
-        </p>
-      )}
 
       <FormCard title="기본 정보">
         <dl className="flex flex-col">
@@ -111,7 +102,7 @@ export function MemberDetailView({ member, onEdit }: { member: MemberDetail; onE
       <FormCard title="로그인 수단">
         {member.authAccounts.length === 0 ? (
           <p className="text-label font-normal text-muted-foreground">
-            연결된 로그인 수단이 없어요. 본인이 가입 신청하면 병합 승인으로 연결해요.
+            연결된 로그인 수단이 없어요. 초대 코드로 가입하면 연결돼요.
           </p>
         ) : (
           <ul className="flex flex-col">
@@ -142,8 +133,7 @@ export function MemberDetailView({ member, onEdit }: { member: MemberDetail; onE
         )}
       </FormCard>
 
-      {!pending && (
-        <FormCard title="상태 관리">
+      <FormCard title="상태 관리">
           <div className="flex flex-wrap gap-2">
             {member.status !== 'ACTIVE' && (
               <Button variant="outline" disabled={changeStatus.isPending} onClick={() => setStatus('ACTIVE')}>
@@ -167,7 +157,6 @@ export function MemberDetailView({ member, onEdit }: { member: MemberDetail; onE
             </p>
           )}
         </FormCard>
-      )}
 
       <Dialog open={leaving} onOpenChange={(open) => !open && setLeaving(false)}>
         <DialogContent>
@@ -201,7 +190,7 @@ export function MemberDetailView({ member, onEdit }: { member: MemberDetail; onE
           <DialogTitle>{unlinking && AUTH_PROVIDER_LABEL[unlinking.provider]} 로그인을 해제할까요?</DialogTitle>
           <DialogDescription>
             {member.authAccounts.length === 1
-              ? `마지막 로그인 수단이라 ${member.name} 단원이 더 로그인할 수 없어요. 본인이 다시 가입 신청하면 병합 승인으로 연결해요. `
+              ? `마지막 로그인 수단이라 ${member.name} 단원이 더 로그인할 수 없어요. 초대 코드를 다시 발급하면 새 계정으로 연결할 수 있어요. `
               : ''}
             이미 로그인한 기기도 모두 로그아웃돼요.
           </DialogDescription>

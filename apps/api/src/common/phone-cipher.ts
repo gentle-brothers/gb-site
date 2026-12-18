@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
@@ -37,6 +37,11 @@ export class PhoneCipher {
       decipher.update(Buffer.from(body, 'base64url')),
       decipher.final(),
     ]).toString('utf8');
+  }
+
+  /** 암호화한 값을 찾을 때 쓰는 결정적 해시. 같은 입력은 같은 값이 된다. */
+  digest(plain: string): string {
+    return createHmac('sha256', this.key()).update(`digest:${plain}`).digest('base64url');
   }
 
   private key(): Buffer {

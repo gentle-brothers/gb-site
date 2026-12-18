@@ -8,13 +8,12 @@ import {
   nameSchema,
   yearScoreSchema,
 } from './registration.js';
-import { KAKAO_TALK_ID_MAX_LENGTH, phoneSchema } from './signup.js';
+import { KAKAO_TALK_ID_MAX_LENGTH, phoneSchema } from './member-fields.js';
 
 export const MEMBER_STATUS_LABEL: Record<MemberStatus, string> = {
   ACTIVE: '활동',
   ON_LEAVE: '휴단',
   LEFT: '탈단',
-  PENDING: '승인 대기',
 };
 export const ROLE_LABEL: Record<Role, string> = {
   MEMBER: '단원',
@@ -29,7 +28,7 @@ export const AUTH_PROVIDER_LABEL: Record<AuthProvider, string> = {
 /** 목록에서 상태를 고르지 않았을 때 보여 주는 상태. 탈단과 승인 대기는 필터로 본다. */
 export const DEFAULT_LIST_STATUSES: MemberStatus[] = ['ACTIVE', 'ON_LEAVE'];
 
-const STATUS_VALUES = ['PENDING', 'ACTIVE', 'ON_LEAVE', 'LEFT'] as const satisfies readonly MemberStatus[];
+const STATUS_VALUES = ['ACTIVE', 'ON_LEAVE', 'LEFT'] as const satisfies readonly MemberStatus[];
 
 /** 단원 목록 (ST-02). status는 쉼표로 여러 개를 보낸다(ACTIVE,ON_LEAVE). 비우면 활동과 휴단. */
 export const memberListQuerySchema = z.object({
@@ -70,7 +69,6 @@ export interface MemberListItem {
 export interface MemberCounts {
   active: number;
   onLeave: number;
-  pending: number;
   left: number;
 }
 

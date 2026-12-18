@@ -1,56 +1,22 @@
 import {
-  AudioLines,
-  BadgeCheck,
-  CalendarDays,
   ChevronDown,
   ChevronUp,
   ChevronsLeft,
   ChevronsRight,
-  CircleUserRound,
-  ClipboardCheck,
-  FileMusic,
-  House,
-  Layers,
-  ListMusic,
   LogOut,
-  MapPin,
-  Settings2,
-  SlidersHorizontal,
-  UserCheck,
-  UserPlus,
-  Users,
-  type LucideIcon,
 } from 'lucide-react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
-import { useWaitingCount } from '@/features/approvals/hooks'
 import { useLogout } from '@/features/auth/hooks'
 import { useManageMenuOpen, useSidebarCollapsed } from '@/features/layout/useSidebarCollapsed'
 import { cn } from '@/lib/utils'
 import type { NavItem } from './navItems'
+import { NAV_ICONS } from './navIcons'
 import { manageGroups, manageItems } from './staffNav'
 
 const MANAGE_PATH = '/staff'
 
-const ICONS: Record<string, LucideIcon> = {
-  '/': House,
-  '/schedule': CalendarDays,
-  '/scores': FileMusic,
-  '/staff': Settings2,
-  '/me': CircleUserRound,
-  '/staff/approvals': UserCheck,
-  '/staff/members': Users,
-  '/staff/members/new': UserPlus,
-  '/staff/promotions': BadgeCheck,
-  '/staff/parts': AudioLines,
-  '/attendance-requests': ClipboardCheck,
-  '/staff/rules': SlidersHorizontal,
-  '/staff/venues': MapPin,
-  '/staff/part-groups': Layers,
-  '/staff/concerts': ListMusic,
-}
-
 function Icon({ to, className }: { to: string; className?: string }) {
-  const Glyph = ICONS[to]!
+  const Glyph = NAV_ICONS[to]!
   return <Glyph aria-hidden strokeWidth={1.5} className={cn('size-5 shrink-0', className)} />
 }
 
@@ -68,15 +34,10 @@ export function StaffSidebar({ items }: { items: NavItem[] }) {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const logout = useLogout()
-  const waiting = useWaitingCount()
   const inManage = pathname === MANAGE_PATH || manageItems.some((item) => pathname.startsWith(item.to))
 
   const top = (extra: string) =>
     cn(ITEM, CURRENT, collapsed ? 'h-16 flex-col justify-center gap-1 text-caption' : 'h-12 gap-3 px-5 text-label', extra)
-
-  const badge = !!waiting && (
-    <span className="bg-primary px-1.5 text-caption font-semibold text-primary-foreground">{waiting}</span>
-  )
 
   return (
     <aside
@@ -130,7 +91,6 @@ export function StaffSidebar({ items }: { items: NavItem[] }) {
                 >
                   <Icon to={item.to} />
                   <span className="flex-1">{item.label}</span>
-                  {!manageOpen && badge}
                   <Chevron aria-hidden className="size-4 shrink-0" />
                 </button>
                 {manageOpen && (
@@ -144,7 +104,6 @@ export function StaffSidebar({ items }: { items: NavItem[] }) {
                           <NavLink key={sub.to} to={sub.to} end className={cn(ITEM, CURRENT, 'h-10 gap-3 pr-5 pl-8 text-label font-medium')}>
                             <Icon to={sub.to} className="size-4.5" />
                             <span className="flex-1">{sub.label}</span>
-                            {sub.to === '/staff/approvals' && badge}
                           </NavLink>
                         ))}
                       </div>

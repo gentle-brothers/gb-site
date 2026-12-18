@@ -42,6 +42,8 @@ import {
   targetMembersWhere,
 } from './event-access.js';
 import { VenuesService } from './venues.service.js';
+import { AfterPartyService, withChatUrl } from './after-party.service.js';
+import { AfterPartyNoticeService } from './after-party-notice.service.js';
 import { countPartLeaders } from '../attendance/part-leaders.js';
 import { AttendanceRemindersService } from '../attendance/attendance-reminders.service.js';
 import { VoteNotificationsService } from './vote-notifications.service.js';
@@ -50,8 +52,9 @@ const include = {
   venue: { select: { id: true, name: true } },
   targetParts: { include: { part: { select: { id: true, name: true, sortOrder: true } } } },
   concert: { include: { pieces: { orderBy: pieceOrderBy } } },
-  pieces: { select: { pieceId: true, segment: true } },
+  pieces: { select: { pieceId: true, segment: true }, orderBy: { position: 'asc' } },
   segmentParts: { select: { partId: true, segment: true } },
+  afterParty: true,
 } as const;
 
 type EventRow = Prisma.EventGetPayload<{ include: typeof include }>;
@@ -76,6 +79,28 @@ const toDto = (row: EventRow): EventDto => ({
   runThrough: row.runThrough,
   pieceIds: row.secondStartsAt ? [] : row.pieces.map((p) => p.pieceId),
   split: splitOf(row),
+  afterParty: afterPartyOf(row),
+});
+
+const afterPartyOf = ({ afterParty: party }: EventRow): EventDto['afterParty'] =>
+  party
+    ? {
+        startsAt: party.startsAt.toISOString(),
+        chatUrl: party.chatUrl,
+        place:
+          party.placeName === null
+            ? null
+            : { name: party.placeName, address: party.address!, lat: party.lat!, lng: party.lng! },
+      }
+    : null;
+
+const afterPartyData = ({ startsAt, place, chatUrl }: NonNullable<EventInput['afterParty']>) => ({
+  startsAt: new Date(startsAt),
+  chatUrl: chatUrl ?? null,
+  placeName: place?.name ?? null,
+  address: place?.address ?? null,
+  lat: place?.lat ?? null,
+  lng: place?.lng ?? null,
 });
 
 const splitOf = (row: EventRow): EventDto['split'] => {
@@ -118,6 +143,8 @@ export class EventsService {
     private readonly concerts: ConcertsService,
     private readonly notices: VoteNotificationsService,
     private readonly reminders: AttendanceRemindersService,
+    private readonly parties: AfterPartyService,
+    private readonly partyNotice: AfterPartyNoticeService,
   ) {}
 
   async formOptions(user: AuthUser): Promise<EventFormOptions> {
@@ -134,9 +161,10 @@ export class EventsService {
         parts: [],
         groups: [],
         concert: null,
+        afterPartyLinks: [],
       };
     }
-    const [venues, parts, groups, concert] = await Promise.all([
+    const [venues, parts, groups, concert, afterPartyLinks] = await Promise.all([
       this.venues.options(),
       this.prisma.part.findMany({
         orderBy: { sortOrder: 'asc' },
@@ -144,6 +172,7 @@ export class EventsService {
       }),
       this.partGroups.options(),
       this.concerts.current(),
+      this.parties.recentLinks(),
     ]);
     const required = !isAdmin(user) && mine ? parts.find((p) => p.id === mine) : undefined;
     return {
@@ -154,6 +183,7 @@ export class EventsService {
       parts: parts.map((p) => ({ ...p, section: p.section as PartSection | null })),
       groups,
       concert: concert && { id: concert.id, name: concert.name, pieces: concert.pieces },
+      afterPartyLinks,
     };
   }
 
@@ -205,6 +235,7 @@ export class EventsService {
       });
     }
     const dto = toDto(row);
+    const manage = canManage(user, targetOf(row));
     const target = { type: row.type, ...targetOf(row) };
     const isTarget = isEventTarget(target, user);
     const members = targetMembersWhere(target);
@@ -237,8 +268,11 @@ export class EventsService {
     const attend = count('ATTEND');
     const absent = count('ABSENT');
     const undecided = count('UNDECIDED');
+    const afterPartyStatus = row.afterParty ? await this.parties.status(user, row, isTarget) : null;
     return {
       ...dto,
+      // 오픈채팅방 링크는 참석으로 응답한 단원과 일정 담당에게만 내려준다.
+      afterParty: withChatUrl(dto.afterParty, manage || (isTarget && afterPartyStatus?.myResponse === true)),
       venue,
       isTarget,
       myVote: myVote?.response ?? null,
@@ -254,8 +288,9 @@ export class EventsService {
           ? { hasLeader: (await countPartLeaders(this.prisma, user)) > 0 }
           : null,
       rules,
-      canManage: canManage(user, targetOf(row)),
+      canManage: manage,
       voteNudge: await this.notices.status(user, row),
+      afterPartyStatus,
       canViewAttendance:
         recordsAttendance(row) &&
         attendanceViewScope(user, { ...targetOf(row), createdById: row.createdById }) !== null,
@@ -310,11 +345,13 @@ export class EventsService {
         targetParts: { create: partIds.map((partId) => ({ partId })) },
         pieces: { create: pieces },
         segmentParts: { create: segmentParts },
+        ...(input.afterParty ? { afterParty: { create: afterPartyData(input.afterParty) } } : {}),
       },
       include,
     });
     await this.notices.created([row]);
     await this.reminders.created([row.id]);
+    await this.partyNotice.sync(row.id, row.afterParty?.startsAt ?? null);
     return toDto(row);
   }
 
@@ -403,11 +440,18 @@ export class EventsService {
         secondRunThrough: music.secondRunThrough,
         pieces: { deleteMany: {}, create: music.pieces },
         segmentParts: { deleteMany: {}, create: segmentPartsOf(input) },
+        // 뒤풀이를 고치면 받은 응답은 남고, 없애면 응답도 함께 지워진다.
+        ...(input.afterParty
+          ? { afterParty: { upsert: { create: afterPartyData(input.afterParty), update: afterPartyData(input.afterParty) } } }
+          : current.afterParty
+            ? { afterParty: { delete: true } }
+            : {}),
       },
       include,
     });
     if (row.startsAt.getTime() !== current.startsAt.getTime() || row.endsAt.getTime() !== current.endsAt.getTime()) await this.notices.rescheduled(row);
     await this.reminders.updated(row.id);
+    await this.partyNotice.sync(row.id, row.afterParty?.startsAt ?? null);
     return toDto(row);
   }
 
@@ -474,7 +518,7 @@ export class EventsService {
       concertId: null,
       runThrough: false,
       secondRunThrough: false,
-      pieces: [] as { pieceId: string; segment: number }[],
+      pieces: [] as { pieceId: string; segment: number; position: number }[],
     };
     if (input.type !== 'REHEARSAL') return none;
     const segments = input.split ? [input.split.first, input.split.second] : [input];
@@ -490,7 +534,7 @@ export class EventsService {
       if (!segment.pieceIds.every((id) => known.has(id))) {
         throw new BadRequestException('공연에 없는 곡이 있어요. 새로고침한 뒤 다시 골라 주세요');
       }
-      return segment.pieceIds.map((pieceId) => ({ pieceId, segment: index + 1 }));
+      return segment.pieceIds.map((pieceId, position) => ({ pieceId, segment: index + 1, position }));
     });
     return {
       concertId: concert.id,

@@ -38,7 +38,6 @@ enum Role {
 }
 
 enum MemberStatus {
-  PENDING
   ACTIVE
   ON_LEAVE
   LEFT
@@ -102,6 +101,10 @@ enum NotificationJobType {
   ATTENDANCE_REQUESTED
   PROMOTION_SUGGESTED
   SIGNUP_DECIDED
+  MEMBER_JOINED
+  AFTER_PARTY_NUDGE
+  AFTER_PARTY_START
+  AFTER_PARTY_CHAT_NUDGE
 }
 
 enum NotificationJobStatus {
@@ -154,7 +157,7 @@ model Member {
   position     Position     @default(TUTTI)
   isPartLeader Boolean      @default(false) @map("is_part_leader")
   role         Role         @default(MEMBER)
-  status       MemberStatus @default(PENDING)
+  status       MemberStatus @default(ACTIVE)
 
   kakaoTalkId    String? @map("kakao_talk_id")
   /// AES-GCM으로 암호화한 값. 운영진 이상 권한의 API에서만 복호화한다.
@@ -180,6 +183,8 @@ model Member {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   authAccounts  AuthAccount[]
+  inviteCodes   InviteCode[]   @relation("InviteMember")
+  invitesMade   InviteCode[]   @relation("InviteCreator")
   refreshTokens RefreshToken[]
 
   legacyAttendances    LegacyAttendance[]     @relation("LegacyAttendanceMember")
@@ -199,6 +204,8 @@ model Member {
   unlinkLogs           AuthAccountUnlinkLog[] @relation("UnlinkLogMember")
   unlinkLogsActed      AuthAccountUnlinkLog[] @relation("UnlinkLogActor")
 
+  afterPartyResponses AfterPartyResponse[]
+  afterPartyChatClicks AfterPartyChatClick[]
   @@index([partId])
   @@index([status])
   @@index([mergedIntoId])
@@ -266,6 +273,41 @@ model AuthAccount {
   @@unique([memberId, provider])
   @@index([memberId])
   @@map("auth_account")
+}
+
+/// 단원 초대 코드. 지우지 않고 남겨 발급과 사용 이력으로 쓴다.
+model InviteCode {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  memberId      String    @map("member_id") @db.Uuid
+  member        Member    @relation("InviteMember", fields: [memberId], references: [id])
+  /// 입력한 코드로 찾기 위한 HMAC
+  codeHash      String    @map("code_hash")
+  /// 운영진에게 다시 보여 주기 위한 AES-GCM 암호문
+  codeEncrypted String    @map("code_encrypted")
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt        DateTime? @map("used_at") @db.Timestamptz(3)
+  /// 재발급으로 못 쓰게 된 시각
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(3)
+  /// 운영 스크립트로 만들면 비어 있다.
+  createdById   String?   @map("created_by_id") @db.Uuid
+  createdBy     Member?   @relation("InviteCreator", fields: [createdById], references: [id])
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([codeHash])
+  @@index([memberId, createdAt])
+  @@map("invite_code")
+}
+
+/// 틀린 초대 코드 입력. 입력 제한에 쓰고 1시간이 지난 기록은 지운다.
+model InviteAttempt {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  /// 로그인 계정 식별자의 HMAC
+  accountKey String   @map("account_key")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([accountKey, createdAt])
+  @@index([createdAt])
+  @@map("invite_attempt")
 }
 
 /// 운영진이 단원의 로그인 수단을 해제한 이력(계정 정지, 분실 대응). 해제한 계정의 식별자는 남기지 않는다.
@@ -378,6 +420,7 @@ model Event {
   votes            Vote[]
   attendances      Attendance[]
   notificationJobs NotificationJob[]
+  afterParty       AfterParty?
 
   @@index([startsAt])
   @@index([venueId])
@@ -442,6 +485,8 @@ model EventPiece {
   piece   Piece  @relation(fields: [pieceId], references: [id])
   /// 1부(1), 2부(2). 나누지 않은 연습은 1
   segment Int    @default(1)
+  /// 연습하는 순서. 부(segment) 안에서 0부터
+  position Int   @default(0)
 
   @@id([eventId, pieceId, segment])
   @@index([pieceId])
@@ -485,6 +530,52 @@ model PartGroupPart {
 }
 
 /// 참석 투표. 단원은 일정마다 한 번만 응답하고 바꿀 수 있다.
+/// 연습, 기타 일정의 뒤풀이. 장소는 장소 목록(venue)에 넣지 않고 여기에만 둔다.
+model AfterParty {
+  eventId  String   @id @map("event_id") @db.Uuid
+  event    Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  startsAt DateTime @map("starts_at") @db.Timestamptz(3)
+  /// 장소를 아직 정하지 않았으면 네 칸이 모두 비어 있다.
+  placeName String? @map("place_name")
+  address   String?
+  lat       Float?
+  lng       Float?
+  /// 채팅방(오픈채팅방, 팀채팅) 링크. 참석으로 응답한 단원과 일정 담당에게만 내려준다.
+  chatUrl   String? @map("chat_url")
+
+  responses AfterPartyResponse[]
+  chatClicks AfterPartyChatClick[]
+
+  @@map("after_party")
+}
+
+/// 뒤풀이 참석 응답. respondedAt은 지금 응답을 고른 시각이며 명단 순서가 된다.
+model AfterPartyResponse {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  eventId     String     @map("event_id") @db.Uuid
+  party       AfterParty @relation(fields: [eventId], references: [eventId], onDelete: Cascade)
+  memberId    String     @map("member_id") @db.Uuid
+  member      Member     @relation(fields: [memberId], references: [id])
+  attending   Boolean
+  respondedAt DateTime   @default(now()) @map("responded_at") @db.Timestamptz(3)
+
+  @@unique([eventId, memberId])
+  @@map("after_party_response")
+}
+
+/// 채팅방 링크를 누른 기록. 단원마다 처음 누른 시각 한 건이다. 실제 입장 여부는 알 수 없다.
+model AfterPartyChatClick {
+  id        String     @id @default(uuid(7)) @db.Uuid
+  eventId   String     @map("event_id") @db.Uuid
+  party     AfterParty @relation(fields: [eventId], references: [eventId], onDelete: Cascade)
+  memberId  String     @map("member_id") @db.Uuid
+  member    Member     @relation(fields: [memberId], references: [id])
+  clickedAt DateTime   @default(now()) @map("clicked_at") @db.Timestamptz(3)
+
+  @@unique([eventId, memberId])
+  @@map("after_party_chat_click")
+}
+
 model Vote {
   id          String       @id @default(uuid(7)) @db.Uuid
   eventId     String       @map("event_id") @db.Uuid

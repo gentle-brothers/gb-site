@@ -1,11 +1,71 @@
-import { PIECE_HALVES, type EventFormOptions } from '@gentle-brothers/shared'
-import { Checkbox } from '@/components/ui/checkbox'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core'
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import type { EventFormOptions, PieceDto } from '@gentle-brothers/shared'
+import { GripVerticalIcon, XIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import type { Music } from './schedule'
 
 type Concert = NonNullable<EventFormOptions['concert']>
 
-/** 런쓰루(공연의 전체 곡)와 곡 골라서 중 고르는 부분. 곡은 1부와 2부로 나눠 보여 준다. */
+const label = (piece: PieceDto) => (
+  <>
+    {piece.title}
+    <span className="font-normal text-muted-foreground"> · {piece.half}부곡</span>
+  </>
+)
+
+function Chosen({ piece, index, onRemove }: { piece: PieceDto; index: number; onRemove: () => void }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
+    useSortable({ id: piece.id })
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={cn(
+        'flex items-center border-b border-border bg-card last:border-b-0',
+        isDragging && 'relative z-10 border-y border-highlight',
+      )}
+    >
+      <button
+        type="button"
+        ref={setActivatorNodeRef}
+        {...attributes}
+        {...listeners}
+        aria-label={`${piece.title} 순서 바꾸기`}
+        // 손잡이를 끄는 동안 화면이 스크롤되지 않게 한다.
+        className="flex size-11 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground active:cursor-grabbing"
+      >
+        <GripVerticalIcon aria-hidden className="size-5" />
+      </button>
+      <span className="w-4 shrink-0 text-caption text-muted-foreground">{index + 1}</span>
+      <span className="min-w-0 flex-1 py-2 pl-2 text-label">{label(piece)}</span>
+      <Button type="button" variant="ghost" size="icon" aria-label={`${piece.title} 빼기`} onClick={onRemove}>
+        <XIcon aria-hidden />
+      </Button>
+    </li>
+  )
+}
+
+/**
+ * 연습곡 고르기. 등록된 곡에서 담으면 선택한 곡에 쌓이고, 손잡이를 끌어 순서를 바꾼다.
+ * 런쓰루였던 일정은 공연의 전체 곡이 담긴 것으로 보여 주고, 고치면 곡 목록으로 저장한다.
+ */
 export function PieceChoice({
   concert,
   value,
@@ -15,62 +75,89 @@ export function PieceChoice({
   value: Music
   onChange: (next: Music) => void
 }) {
-  const { runThrough, pieceIds } = value
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
+  const { pieces } = concert
+  const ids = value.runThrough ? pieces.map((p) => p.id) : value.pieceIds.filter((id) => pieces.some((p) => p.id === id))
+  const chosen = ids.flatMap((id) => pieces.find((p) => p.id === id) ?? [])
+  const set = (next: string[]) => onChange({ runThrough: false, pieceIds: next })
+
+  const drop = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return
+    set(arrayMove(ids, ids.indexOf(String(active.id)), ids.indexOf(String(over.id))))
+  }
+
   return (
-    <>
-      <ToggleGroup
-        variant="outline"
-        spacing={2}
-        aria-label="연습곡 범위"
-        className="grid w-full grid-cols-2"
-        value={[runThrough ? 'all' : 'pick']}
-        onValueChange={(next) => next[0] && onChange({ runThrough: next[0] === 'all', pieceIds })}
-      >
-        <ToggleGroupItem value="all">런쓰루 (전체 곡)</ToggleGroupItem>
-        <ToggleGroupItem value="pick">곡 골라서</ToggleGroupItem>
-      </ToggleGroup>
-      {runThrough ? (
-        <p className="text-caption text-muted-foreground">
-          이 공연의 {concert.pieces.length}곡을 모두 연습해요.
-        </p>
-      ) : (
-        <>
-          {PIECE_HALVES.map((half) => {
-            const pieces = concert.pieces.filter((piece) => piece.half === half)
-            if (pieces.length === 0) return null
-            return (
-              <div key={half} role="group" aria-label={`공연 ${half}부`} className="flex flex-col gap-1.5">
-                <span className="text-caption font-semibold text-highlight-text">공연 {half}부</span>
-                <ul className="flex flex-col border border-border">
-                  {pieces.map((piece) => (
-                    <li key={piece.id} className="border-b border-border last:border-b-0">
-                      <label className="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-1.5">
-                        <Checkbox
-                          checked={pieceIds.includes(piece.id)}
-                          onCheckedChange={(checked) =>
-                            onChange({
-                              runThrough,
-                              pieceIds: checked
-                                ? [...pieceIds, piece.id]
-                                : pieceIds.filter((id) => id !== piece.id),
-                            })
-                          }
-                        />
-                        <span className="text-label font-normal">
-                          {piece.composer ? `${piece.composer} · ${piece.title}` : piece.title}
-                        </span>
-                      </label>
-                    </li>
+    <div className="@container">
+      <div className="grid gap-4 @lg:grid-cols-2 @lg:items-start">
+        <div role="group" aria-label="등록된 곡" className="flex flex-col gap-1.5">
+          <div className="flex min-h-9 items-center justify-between">
+            <span className="text-caption font-semibold text-highlight-text">등록된 곡 {pieces.length}곡</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => set([...ids, ...pieces.map((p) => p.id).filter((id) => !ids.includes(id))])}
+            >
+              전체 담기
+            </Button>
+          </div>
+          <ul className="border border-border">
+            {pieces.map((piece) => {
+              const added = ids.includes(piece.id)
+              return (
+                <li key={piece.id} className="flex items-center gap-2 border-b border-border py-1 pr-1 pl-3 last:border-b-0">
+                  <span className={cn('min-w-0 flex-1 text-label', added && 'text-muted-foreground')}>{label(piece)}</span>
+                  <Button
+                    type="button"
+                    variant={added ? 'outline' : 'default'}
+                    className="min-w-15"
+                    disabled={added}
+                    aria-label={`${piece.title} ${added ? '담음' : '담기'}`}
+                    onClick={() => set([...ids, piece.id])}
+                  >
+                    {added ? '담음' : '담기'}
+                  </Button>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+        <div role="group" aria-label="선택한 곡" className="flex flex-col gap-1.5">
+          <div className="flex min-h-9 items-center gap-2">
+            <span className="text-caption font-semibold text-highlight-text" aria-live="polite">
+              선택한 곡 {chosen.length}곡
+            </span>
+            <span className="text-caption text-muted-foreground">순서대로 연습해요</span>
+          </div>
+          {chosen.length === 0 ? (
+            <p className="border border-dashed border-border px-3 py-5 text-center text-caption text-muted-foreground">
+              곡을 담으면 여기에 쌓여요. 담은 순서대로 일정에 보여요.
+            </p>
+          ) : (
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={drop}
+              accessibility={{
+                screenReaderInstructions: {
+                  draggable: '스페이스를 눌러 곡을 잡고, 위아래 화살표로 옮긴 뒤 스페이스를 눌러 놓아요. 취소는 Esc.',
+                },
+              }}
+            >
+              <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+                <ol className="border border-border">
+                  {chosen.map((piece, index) => (
+                    <Chosen key={piece.id} piece={piece} index={index} onRemove={() => set(ids.filter((id) => id !== piece.id))} />
                   ))}
-                </ul>
-              </div>
-            )
-          })}
-          <p className="text-caption text-muted-foreground" aria-live="polite">
-            {pieceIds.length}곡 선택
-          </p>
-        </>
-      )}
-    </>
+                </ol>
+              </SortableContext>
+            </DndContext>
+          )}
+        </div>
+      </div>
+    </div>
   )
 }

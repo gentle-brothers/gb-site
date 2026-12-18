@@ -29,7 +29,6 @@ export type Role = (typeof Role)[keyof typeof Role];
 
 /** 단원 활동 상태. 단원은 삭제하지 않고 상태만 바꾼다. */
 export const MemberStatus = {
-  PENDING: 'PENDING',
   ACTIVE: 'ACTIVE',
   ON_LEAVE: 'ON_LEAVE',
   LEFT: 'LEFT',
@@ -108,7 +107,10 @@ export const NotificationJobType = {
   CHECK_OUT_MISSING: 'CHECK_OUT_MISSING',
   ATTENDANCE_REQUESTED: 'ATTENDANCE_REQUESTED',
   PROMOTION_SUGGESTED: 'PROMOTION_SUGGESTED',
-  SIGNUP_DECIDED: 'SIGNUP_DECIDED',
+  MEMBER_JOINED: 'MEMBER_JOINED',
+  AFTER_PARTY_NUDGE: 'AFTER_PARTY_NUDGE',
+  AFTER_PARTY_START: 'AFTER_PARTY_START',
+  AFTER_PARTY_CHAT_NUDGE: 'AFTER_PARTY_CHAT_NUDGE',
 } as const;
 export type NotificationJobType = (typeof NotificationJobType)[keyof typeof NotificationJobType];
 
@@ -123,7 +125,7 @@ export const NotificationJobStatus = {
 export type NotificationJobStatus = (typeof NotificationJobStatus)[keyof typeof NotificationJobStatus];
 
 export * from './errors.js';
-export * from './signup.js';
+export * from './member-fields.js';
 export * from './parts.js';
 export * from './hangul-search.js';
 export * from './registration.js';
@@ -138,3 +140,4 @@ export * from './votes.js';
 export { distanceMeters, type Coordinates } from './geo.js';
 export * from './push.js';
 export * from './promotion.js';
+export * from './invite.js';
