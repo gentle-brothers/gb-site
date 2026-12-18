@@ -1,5 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import {
+  afterPartyResponseSchema,
+  type AfterPartyResponseInput,
   eventVenueSchema,
   type EventVenueRequest,
   eventBulkSchema,
@@ -13,6 +15,7 @@ import {
 } from '@gentle-brothers/shared';
 import { CurrentUser, type AuthUser } from '../common/current-user.decorator.js';
 import { AllowNewMember } from '../common/member-access.decorator.js';
+import { AfterPartyService } from './after-party.service.js';
 import { EventsService } from './events.service.js';
 import { VoteNotificationsService } from './vote-notifications.service.js';
 import { VotesService } from './votes.service.js';
@@ -27,6 +30,7 @@ export class EventsController {
     private readonly events: EventsService,
     private readonly votes: VotesService,
     private readonly notices: VoteNotificationsService,
+    private readonly parties: AfterPartyService,
   ) {}
 
   @Get('form-options')
@@ -69,6 +73,24 @@ export class EventsController {
   @Post(':id/vote-nudge')
   nudge(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.notices.nudge(user, id);
+  }
+
+  /** 뒤풀이 참석 응답. 당일까지 바꿀 수 있다. */
+  @Put(':id/after-party/me')
+  @HttpCode(204)
+  @AllowNewMember()
+  respondAfterParty(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body({ schema: afterPartyResponseSchema }) body: AfterPartyResponseInput,
+  ) {
+    return this.parties.respond(user, id, body.attending);
+  }
+
+  /** 뒤풀이 미응답자에게 알림 보내기. 권한은 참석 투표 알림과 같다. */
+  @Post(':id/after-party/nudge')
+  nudgeAfterParty(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.notices.partyNudge(user, id);
   }
 
   @Post()

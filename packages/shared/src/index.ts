@@ -108,6 +108,7 @@ export const NotificationJobType = {
   ATTENDANCE_REQUESTED: 'ATTENDANCE_REQUESTED',
   PROMOTION_SUGGESTED: 'PROMOTION_SUGGESTED',
   MEMBER_JOINED: 'MEMBER_JOINED',
+  AFTER_PARTY_NUDGE: 'AFTER_PARTY_NUDGE',
 } as const;
 export type NotificationJobType = (typeof NotificationJobType)[keyof typeof NotificationJobType];
 

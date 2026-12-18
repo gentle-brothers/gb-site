@@ -21,6 +21,7 @@ import { NotificationQueue, type NotificationPlan, type ScheduleInput } from '..
 import { NotificationRunner } from '../notifications/notification-runner.js';
 import { PushService } from '../notifications/push.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { responseDeadline } from './after-party.deadline.js';
 import { isStaff, leadingPartId, targetMembersWhere } from './event-access.js';
 
 const DAY = 24 * 3600_000;
@@ -51,6 +52,15 @@ interface Scheduled {
 
 const allDay = (event: { startsAt: Date; endsAt: Date }) =>
   isAllDay({ startsAt: event.startsAt.toISOString(), endsAt: event.endsAt.toISOString() });
+
+type NudgeType = 'VOTE_NUDGE' | 'AFTER_PARTY_NUDGE';
+
+interface PartyTarget {
+  id: string;
+  type: EventType;
+  targetScope: 'ALL' | 'PARTS';
+  targetParts: { partId: string }[];
+}
 
 interface Nudgeable {
   id: string;
@@ -133,12 +143,64 @@ export class VoteNotificationsService implements OnModuleInit {
     }
     if (!this.push.isConfigured()) throw new ServiceUnavailableException('아직 알림을 보낼 수 없어요');
 
-    const memberIds = await this.nonVoters(event);
-    const job = await this.claim(eventId, now);
-    const results = await this.runner.deliver(job, {
-      memberIds,
-      message: { title: '참석 투표를 기다리고 있어요', body: this.describe(event), url: `/schedule/${eventId}` },
+    return this.sendNudge('VOTE_NUDGE', eventId, now, await this.nonVoters(event), {
+      title: '참석 투표를 기다리고 있어요',
+      body: this.describe(event),
+      url: `/schedule/${eventId}`,
     });
+  }
+
+  /** 뒤풀이 알림 버튼의 상태. 자동 알림은 없고 직접 보내기만 한다. */
+  async partyStatus(user: AuthUser, event: Nudgeable & PartyTarget & { afterParty: { startsAt: Date } | null }) {
+    if (!canNudge(user, event) || !event.afterParty || new Date() >= responseDeadline(event.afterParty.startsAt)) {
+      return null;
+    }
+    const [job, waiting] = await Promise.all([
+      this.prisma.notificationJob.findUnique({ where: { dedupeKey: `AFTER_PARTY_NUDGE:${event.id}` } }),
+      this.partyWaiting(event),
+    ]);
+    const { total = 0, reached = 0 } = (job?.payload ?? {}) as { total?: number; reached?: number };
+    return { last: job ? { sentAt: job.runAt.toISOString(), total, reached } : null, waiting: waiting.length };
+  }
+
+  /** 모임 대상 중 뒤풀이에 아직 응답하지 않은 단원에게 보낸다. */
+  async partyNudge(user: AuthUser, eventId: string): Promise<VoteNudgeResult> {
+    const event = await this.prisma.event.findUnique({
+      where: { id: eventId },
+      include: { targetParts: { select: { partId: true } }, afterParty: true },
+    });
+    if (!event?.afterParty) throw new NotFoundException('뒤풀이를 찾을 수 없어요');
+    if (!canNudge(user, event)) {
+      throw new ForbiddenException({ code: ApiErrorCode.ROLE_REQUIRED, message: '알림을 보낼 권한이 없어요' });
+    }
+    const now = new Date();
+    if (now >= responseDeadline(event.afterParty.startsAt)) {
+      throw new UnprocessableEntityException({ code: ApiErrorCode.VOTE_CLOSED, message: '뒤풀이 날이 지났어요' });
+    }
+    return this.sendNudge('AFTER_PARTY_NUDGE', event.id, now, await this.partyWaiting(event), {
+      title: '뒤풀이에 오시나요?',
+      body: this.describe(event),
+      url: `/schedule/${eventId}`,
+    });
+  }
+
+  private async partyWaiting(event: PartyTarget) {
+    const members = await this.prisma.member.findMany({
+      where: { ...targetMembersWhere(this.target(event)), afterPartyResponses: { none: { eventId: event.id } } },
+      select: { id: true },
+    });
+    return members.map((m) => m.id);
+  }
+
+  private async sendNudge(
+    type: NudgeType,
+    eventId: string,
+    now: Date,
+    memberIds: string[],
+    message: { title: string; body: string; url: string },
+  ): Promise<VoteNudgeResult> {
+    const job = await this.claim(type, eventId, now);
+    const results = await this.runner.deliver(job, { memberIds, message });
     const reached = new Set(results.filter((r) => r.result === 'sent').map((r) => r.memberId)).size;
     const total = memberIds.length;
     await this.prisma.notificationJob.update({ where: { id: job.id }, data: { payload: { total, reached } } });
@@ -146,8 +208,8 @@ export class VoteNotificationsService implements OnModuleInit {
   }
 
   /** 일정당 한 행을 두고 시각을 옮긴다. 동시에 눌러도 한 번만 통과한다. */
-  private async claim(eventId: string, now: Date): Promise<NotificationJob> {
-    const dedupeKey = `VOTE_NUDGE:${eventId}`;
+  private async claim(type: NudgeType, eventId: string, now: Date): Promise<NotificationJob> {
+    const dedupeKey = `${type}:${eventId}`;
     const { count } = await this.prisma.notificationJob.updateMany({
       where: { dedupeKey, runAt: { lte: new Date(now.getTime() - VOTE_NUDGE_COOLDOWN_MIN * 60_000) } },
       data: { runAt: now, finishedAt: now, payload: {} },
@@ -155,7 +217,7 @@ export class VoteNotificationsService implements OnModuleInit {
     if (count === 0) {
       const created = await this.prisma.notificationJob.createMany({
         // DONE이라 실행기가 가져가지 않는다.
-        data: [{ type: 'VOTE_NUDGE', dedupeKey, eventId, runAt: now, finishedAt: now, status: 'DONE', payload: {} }],
+        data: [{ type, dedupeKey, eventId, runAt: now, finishedAt: now, status: 'DONE', payload: {} }],
         skipDuplicates: true,
       });
       if (created.count === 0) {

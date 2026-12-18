@@ -102,6 +102,7 @@ enum NotificationJobType {
   PROMOTION_SUGGESTED
   SIGNUP_DECIDED
   MEMBER_JOINED
+  AFTER_PARTY_NUDGE
 }
 
 enum NotificationJobStatus {
@@ -201,6 +202,7 @@ model Member {
   unlinkLogs           AuthAccountUnlinkLog[] @relation("UnlinkLogMember")
   unlinkLogsActed      AuthAccountUnlinkLog[] @relation("UnlinkLogActor")
 
+  afterPartyResponses AfterPartyResponse[]
   @@index([partId])
   @@index([status])
   @@index([mergedIntoId])
@@ -415,6 +417,7 @@ model Event {
   votes            Vote[]
   attendances      Attendance[]
   notificationJobs NotificationJob[]
+  afterParty       AfterParty?
 
   @@index([startsAt])
   @@index([venueId])
@@ -522,6 +525,36 @@ model PartGroupPart {
 }
 
 /// 참석 투표. 단원은 일정마다 한 번만 응답하고 바꿀 수 있다.
+/// 연습, 기타 일정의 뒤풀이. 장소는 장소 목록(venue)에 넣지 않고 여기에만 둔다.
+model AfterParty {
+  eventId  String   @id @map("event_id") @db.Uuid
+  event    Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  startsAt DateTime @map("starts_at") @db.Timestamptz(3)
+  /// 장소를 아직 정하지 않았으면 네 칸이 모두 비어 있다.
+  placeName String? @map("place_name")
+  address   String?
+  lat       Float?
+  lng       Float?
+
+  responses AfterPartyResponse[]
+
+  @@map("after_party")
+}
+
+/// 뒤풀이 참석 응답. respondedAt은 지금 응답을 고른 시각이며 명단 순서가 된다.
+model AfterPartyResponse {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  eventId     String     @map("event_id") @db.Uuid
+  party       AfterParty @relation(fields: [eventId], references: [eventId], onDelete: Cascade)
+  memberId    String     @map("member_id") @db.Uuid
+  member      Member     @relation(fields: [memberId], references: [id])
+  attending   Boolean
+  respondedAt DateTime   @default(now()) @map("responded_at") @db.Timestamptz(3)
+
+  @@unique([eventId, memberId])
+  @@map("after_party_response")
+}
+
 model Vote {
   id          String       @id @default(uuid(7)) @db.Uuid
   eventId     String       @map("event_id") @db.Uuid

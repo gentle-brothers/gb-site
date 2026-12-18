@@ -7,6 +7,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { isStaffRole } from '@/app/navItems'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/features/auth/hooks'
+import { AfterPartyCard } from '@/features/events/AfterPartyCard'
 import { EventBadge } from '@/features/events/EventBadge'
 import { useEvent } from '@/features/events/hooks'
 import { attendanceLabel, EVENT_TYPE_LABEL, formatEventTime, toKstParts } from '@/features/events/labels'
@@ -131,6 +132,7 @@ export function EventDetailPage() {
               )}
             </div>
             <div className="flex min-w-0 flex-col gap-3">
+              <AfterPartyCard key={event.id} event={event} />
               <MusicSection event={event} />
             </div>
           </div>

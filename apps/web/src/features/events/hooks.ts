@@ -10,6 +10,7 @@ import {
   getEvents,
   getVoteRoster,
   updateEvent,
+  putAfterPartyResponse,
 } from './api'
 
 const eventsKey = ['events'] as const
@@ -62,6 +63,11 @@ export const useVoteRoster = (id: string) =>
   useQuery({ queryKey: [...eventsKey, 'votes', id], queryFn: () => getVoteRoster(id) })
 
 /** 투표하면 목록, 상세, 명단의 숫자를 모두 새로 받는다. */
+export function useAfterPartyResponse() {
+  const invalidate = useInvalidateEvents()
+  return useMutation({ mutationFn: putAfterPartyResponse, onSettled: invalidate })
+}
+
 export function useVote() {
   const invalidate = useInvalidateEvents()
   return useMutation({ mutationFn: castVote, onSettled: invalidate })

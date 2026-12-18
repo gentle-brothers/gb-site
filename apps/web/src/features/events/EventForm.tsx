@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import {
+  AFTER_PARTY_TYPES,
   PART_EVENT_TYPES,
   EVENT_MEMO_MAX_LENGTH,
   eventInputSchema,
@@ -35,9 +36,11 @@ import {
   type ScheduleErrors,
 } from './schedule'
 import { TargetCard } from './TargetCard'
+import { AfterPartyFields } from './AfterPartyFields'
+import { partyFrom, partyInput } from './afterPartyForm'
 import { DateTimeRange } from './DateTimeRange'
 
-type ErrorKey = 'title' | 'venueId' | 'partIds' | 'memo'
+type ErrorKey = 'title' | 'venueId' | 'partIds' | 'memo' | 'afterParty'
 type Errors = Partial<Record<ErrorKey, string>>
 
 /** 일정 만들기와 수정(ST-04). event가 있으면 수정이고, template은 복제해서 만들 때 채울 내용이다. */
@@ -92,6 +95,7 @@ export function EventForm({
     source?.parts.length ? source.parts.map((p) => p.id) : options.requiredPart ? [options.requiredPart.id] : [],
   )
   const [memo, setMemo] = useState(source?.memo ?? '')
+  const [party, setParty] = useState(() => partyFrom(source))
   const [countsAttendance, setCountsAttendance] = useState(source?.countsAttendance ?? false)
   // 수정할 때는 일정에 연결된 공연을, 새 연습은 준비 중인 공연을 쓴다.
   const concert = event?.concert ?? options.concert
@@ -124,6 +128,7 @@ export function EventForm({
     setMessage(null)
   }
   const rehearsal = type === 'REHEARSAL'
+  const partyAllowed = AFTER_PARTY_TYPES.includes(type)
   // 종일은 출석을 받지 않는 일정에서만 쓴다.
   const allDayAllowed = !rehearsal && !(scope === 'ALL' && countsAttendance)
   const effective = { ...schedule, allDay: allDayAllowed && schedule.allDay }
@@ -142,6 +147,7 @@ export function EventForm({
       memo,
       countsAttendance: !rehearsal && scope === 'ALL' && countsAttendance,
       ...scheduleInput(effective, date, rehearsal, Boolean(concert)),
+      afterParty: partyAllowed ? partyInput(party, date, effective.allDay ? '00:00' : effective.startTime) : null,
     })
     const nextTime = validateSchedule(effective, {
       rehearsal,
@@ -313,6 +319,16 @@ export function EventForm({
         {info}
         <div className="flex min-w-0 flex-col gap-4">
           {target}
+          {partyAllowed && (
+            <AfterPartyFields
+              value={party}
+              error={errors.afterParty}
+              onChange={(next) => {
+                setParty(next)
+                clear('afterParty')
+              }}
+            />
+          )}
           {rehearsal && (
             <FormCard title="연습 구성">
               <RehearsalStructure

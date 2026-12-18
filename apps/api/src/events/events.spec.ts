@@ -112,6 +112,7 @@ describe('EventsService', () => {
     { event, venue, part, eventTargetPart, eventPiece, eventSegmentPart, attendance, vote, $transaction: transaction } as never, policy as never, venues as never, groups as never, concerts as any,
     { created: vi.fn(), rescheduled: vi.fn(), status: vi.fn() } as never,
     { created: vi.fn(), updated: vi.fn() } as never,
+    { status: vi.fn() } as never,
   );
 
   const row = (over: Record<string, unknown> = {}) => ({

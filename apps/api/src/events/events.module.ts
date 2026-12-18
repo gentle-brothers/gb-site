@@ -7,13 +7,14 @@ import { VoteNotificationsService } from './vote-notifications.service.js';
 import { EventsController } from './events.controller.js';
 import { EventsService } from './events.service.js';
 import { VotesService } from './votes.service.js';
+import { AfterPartyService } from './after-party.service.js';
 import { VenuesController } from './venues.controller.js';
 import { VenuesService } from './venues.service.js';
 
 @Module({
   imports: [AttendanceModule, MembersModule, NotificationsModule, ScoresModule],
   controllers: [VenuesController, EventsController],
-  providers: [VenuesService, EventsService, VotesService, VoteNotificationsService],
+  providers: [VenuesService, EventsService, VotesService, VoteNotificationsService, AfterPartyService],
   exports: [VenuesService, EventsService],
 })
 export class EventsModule {}

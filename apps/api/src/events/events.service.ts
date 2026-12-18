@@ -42,6 +42,7 @@ import {
   targetMembersWhere,
 } from './event-access.js';
 import { VenuesService } from './venues.service.js';
+import { AfterPartyService } from './after-party.service.js';
 import { countPartLeaders } from '../attendance/part-leaders.js';
 import { AttendanceRemindersService } from '../attendance/attendance-reminders.service.js';
 import { VoteNotificationsService } from './vote-notifications.service.js';
@@ -52,6 +53,7 @@ const include = {
   concert: { include: { pieces: { orderBy: pieceOrderBy } } },
   pieces: { select: { pieceId: true, segment: true } },
   segmentParts: { select: { partId: true, segment: true } },
+  afterParty: true,
 } as const;
 
 type EventRow = Prisma.EventGetPayload<{ include: typeof include }>;
@@ -76,6 +78,26 @@ const toDto = (row: EventRow): EventDto => ({
   runThrough: row.runThrough,
   pieceIds: row.secondStartsAt ? [] : row.pieces.map((p) => p.pieceId),
   split: splitOf(row),
+  afterParty: afterPartyOf(row),
+});
+
+const afterPartyOf = ({ afterParty: party }: EventRow): EventDto['afterParty'] =>
+  party
+    ? {
+        startsAt: party.startsAt.toISOString(),
+        place:
+          party.placeName === null
+            ? null
+            : { name: party.placeName, address: party.address!, lat: party.lat!, lng: party.lng! },
+      }
+    : null;
+
+const afterPartyData = ({ startsAt, place }: NonNullable<EventInput['afterParty']>) => ({
+  startsAt: new Date(startsAt),
+  placeName: place?.name ?? null,
+  address: place?.address ?? null,
+  lat: place?.lat ?? null,
+  lng: place?.lng ?? null,
 });
 
 const splitOf = (row: EventRow): EventDto['split'] => {
@@ -118,6 +140,7 @@ export class EventsService {
     private readonly concerts: ConcertsService,
     private readonly notices: VoteNotificationsService,
     private readonly reminders: AttendanceRemindersService,
+    private readonly parties: AfterPartyService,
   ) {}
 
   async formOptions(user: AuthUser): Promise<EventFormOptions> {
@@ -256,6 +279,7 @@ export class EventsService {
       rules,
       canManage: canManage(user, targetOf(row)),
       voteNudge: await this.notices.status(user, row),
+      afterPartyStatus: row.afterParty ? await this.parties.status(user, row, isTarget) : null,
       canViewAttendance:
         recordsAttendance(row) &&
         attendanceViewScope(user, { ...targetOf(row), createdById: row.createdById }) !== null,
@@ -310,6 +334,7 @@ export class EventsService {
         targetParts: { create: partIds.map((partId) => ({ partId })) },
         pieces: { create: pieces },
         segmentParts: { create: segmentParts },
+        ...(input.afterParty ? { afterParty: { create: afterPartyData(input.afterParty) } } : {}),
       },
       include,
     });
@@ -403,6 +428,12 @@ export class EventsService {
         secondRunThrough: music.secondRunThrough,
         pieces: { deleteMany: {}, create: music.pieces },
         segmentParts: { deleteMany: {}, create: segmentPartsOf(input) },
+        // 뒤풀이를 고치면 받은 응답은 남고, 없애면 응답도 함께 지워진다.
+        ...(input.afterParty
+          ? { afterParty: { upsert: { create: afterPartyData(input.afterParty), update: afterPartyData(input.afterParty) } } }
+          : current.afterParty
+            ? { afterParty: { delete: true } }
+            : {}),
       },
       include,
     });

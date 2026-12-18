@@ -109,6 +109,11 @@ erDiagram
 | 409 | 중복(이미 입장함 등) |
 | 422 | 규칙 위반(시간 밖, 반경 밖) |
 
+### 4.1 뒤풀이
+
+- `after_party`(일정당 하나: 시작 시각, 장소 이름·주소·좌표), `after_party_response`(일정·단원 유니크, `attending`, `respondedAt`이 명단 순서). 일정이나 뒤풀이를 지우면 함께 지워진다.
+- 일정 저장의 `afterParty`(null이면 없앰), `PUT /events/:id/after-party/me`, `POST /events/:id/after-party/nudge`(`AFTER_PARTY_NUDGE`, 1시간 제한).
+
 ## 5. 인증
 
 1. web이 `/api/v1/auth/kakao`(또는 google)로 이동한다.
