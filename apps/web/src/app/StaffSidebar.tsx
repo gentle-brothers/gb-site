@@ -1,55 +1,22 @@
 import {
-  AudioLines,
-  BadgeCheck,
-  CalendarDays,
   ChevronDown,
   ChevronUp,
   ChevronsLeft,
   ChevronsRight,
-  CircleUserRound,
-  ClipboardCheck,
-  FileMusic,
-  House,
-  Layers,
-  ListMusic,
   LogOut,
-  MapPin,
-  Settings2,
-  SlidersHorizontal,
-  Ticket,
-  UserPlus,
-  Users,
-  type LucideIcon,
 } from 'lucide-react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
 import { useLogout } from '@/features/auth/hooks'
 import { useManageMenuOpen, useSidebarCollapsed } from '@/features/layout/useSidebarCollapsed'
 import { cn } from '@/lib/utils'
 import type { NavItem } from './navItems'
+import { NAV_ICONS } from './navIcons'
 import { manageGroups, manageItems } from './staffNav'
 
 const MANAGE_PATH = '/staff'
 
-const ICONS: Record<string, LucideIcon> = {
-  '/': House,
-  '/schedule': CalendarDays,
-  '/scores': FileMusic,
-  '/staff': Settings2,
-  '/me': CircleUserRound,
-  '/staff/invites': Ticket,
-  '/staff/members': Users,
-  '/staff/members/new': UserPlus,
-  '/staff/promotions': BadgeCheck,
-  '/staff/parts': AudioLines,
-  '/attendance-requests': ClipboardCheck,
-  '/staff/rules': SlidersHorizontal,
-  '/staff/venues': MapPin,
-  '/staff/part-groups': Layers,
-  '/staff/concerts': ListMusic,
-}
-
 function Icon({ to, className }: { to: string; className?: string }) {
-  const Glyph = ICONS[to]!
+  const Glyph = NAV_ICONS[to]!
   return <Glyph aria-hidden strokeWidth={1.5} className={cn('size-5 shrink-0', className)} />
 }
 

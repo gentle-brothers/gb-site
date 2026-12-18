@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router'
 import { cn } from '@/lib/utils'
+import { NAV_ICONS } from './navIcons'
 import type { NavItem } from './navItems'
 
 /** 모바일 하단 탭. 활성 탭은 위쪽 표시선(포인트색)과 굵은 글자로 구분한다. */
@@ -23,9 +24,11 @@ export function BottomTabs({
           key={item.to}
           to={item.to}
           end={item.to === '/'}
-          className="relative flex h-16 flex-1 items-center justify-center text-caption text-muted-foreground aria-[current=page]:font-bold aria-[current=page]:text-foreground"
+          className="relative flex h-16 flex-1 flex-col items-center justify-center gap-1 text-caption text-muted-foreground aria-[current=page]:font-bold aria-[current=page]:text-foreground"
         >
-          {({ isActive }) => (
+          {({ isActive }) => {
+            const Glyph = NAV_ICONS[item.to]!
+            return (
             <>
               <span
                 aria-hidden
@@ -34,9 +37,11 @@ export function BottomTabs({
                   isActive ? 'bg-highlight' : 'bg-transparent',
                 )}
               />
+              <Glyph aria-hidden strokeWidth={isActive ? 2 : 1.5} className="size-6" />
               {item.label}
             </>
-          )}
+            )
+          }}
         </NavLink>
       ))}
     </nav>
