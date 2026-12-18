@@ -132,6 +132,15 @@ describe('InvitesService', () => {
     expect(queue.schedule).not.toHaveBeenCalled();
   });
 
+  it('내 연락처는 카카오톡 ID를 바꾸고, 전화번호를 비우면 그대로 둔다', async () => {
+    const update = vi.fn().mockResolvedValue({});
+    Object.assign(member, { update });
+    await service.updateContact('m1', { kakaoTalkId: 'sky', phone: '' } as never);
+    expect(update.mock.calls[0]![0]).toEqual({ where: { id: 'm1' }, data: { kakaoTalkId: 'sky' } });
+    await service.updateContact('m1', { kakaoTalkId: 'sky', phone: '01012345678' } as never);
+    expect(update.mock.calls[1]![0].data.phoneEncrypted).toMatch(/^v1\./);
+  });
+
   it('목록: 상태를 나누고, 운영진에게는 관리자의 코드를 비운다', async () => {
     const code = (over = {}) => ({ codeEncrypted: cipher.encrypt('111111'), expiresAt: new Date('2027-01-02'), usedAt: null, revokedAt: null, ...over });
     const row = (id: string, accounts: number, codes: unknown[], role = 'MEMBER') => ({

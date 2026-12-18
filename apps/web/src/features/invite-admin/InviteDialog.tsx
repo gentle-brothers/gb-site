@@ -9,10 +9,10 @@ import { CodeView } from './CodeView'
 import { SHEET_ON_MOBILE } from './dialogClass'
 import { useInviteMember } from './hooks'
 import { MemberTypeToggle } from './MemberTypeToggle'
-import { PartSelect } from './PartSelect'
+import { PartSelect, type PartSelectItem } from './PartSelect'
 
 /** 한 명 초대 */
-export function InviteDialog({ parts, onClose }: { parts: { id: string; name: string }[]; onClose: () => void }) {
+export function InviteDialog({ parts, onClose }: { parts: PartSelectItem[]; onClose: () => void }) {
   const invite = useInviteMember()
   const [name, setName] = useState('')
   const [partId, setPartId] = useState('')

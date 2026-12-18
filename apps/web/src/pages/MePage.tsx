@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { AuthProvider } from '@gentle-brothers/shared'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/PageHeader'
+import { ContactSection } from '@/features/me/ContactSection'
 import { MyAttendanceCard } from '@/features/attendance/MyAttendanceCard'
 import { NotificationSettings } from '@/features/notifications/NotificationSettings'
 import { ApiError } from '@/lib/api'
@@ -84,6 +85,8 @@ export function MePage() {
           )}
 
           <NotificationSettings />
+
+          {me && <ContactSection />}
         </div>
 
         <div className="flex flex-col gap-10">
