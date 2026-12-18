@@ -1,5 +1,22 @@
-import { useState, type FormEvent } from 'react'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { createContext, useContext, useState, type FormEvent, type ReactNode } from 'react'
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core'
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import { GripVerticalIcon } from 'lucide-react'
 import {
   ApiErrorCode,
   createPartSchema,
@@ -62,13 +79,11 @@ export function PartsPage() {
   const busy = update.isPending || reorder.isPending
   const actionError = update.error ?? reorder.error
 
-  const move = (index: number, delta: -1 | 1) => {
-    if (!parts) return
+  const drop = ({ active, over }: DragEndEvent) => {
+    if (!parts || !over || active.id === over.id) return
     const ids = parts.map((part) => part.id)
-    const target = index + delta
-    ;[ids[index], ids[target]] = [ids[target]!, ids[index]!]
     update.reset()
-    reorder.mutate(ids)
+    reorder.mutate(arrayMove(ids, ids.indexOf(String(active.id)), ids.indexOf(String(over.id))))
   }
 
   const toggle = (part: PartSummary, isActive: boolean) => {
@@ -114,21 +129,16 @@ export function PartsPage() {
 
       {parts && (
         <>
+          <SortableArea parts={parts} onDrop={drop}>
           <ul aria-label="파트 목록" className="border-t border-border md:hidden">
-            {parts.map((part, index) => (
-              <li
+            {parts.map((part) => (
+              <SortableItem
+                as="li"
                 key={part.id}
-                className="flex min-h-16 items-center border-b border-border pr-5 pl-2"
+                part={part}
+                disabled={busy}
+                className="flex min-h-16 items-center border-b border-border pr-5 pl-1"
               >
-                <div className="flex shrink-0">
-                  <MoveButtons
-                    index={index}
-                    last={parts.length - 1}
-                    name={part.name}
-                    disabled={busy}
-                    onMove={move}
-                  />
-                </div>
                 <button
                   type="button"
                   onClick={() => setDialog({ part })}
@@ -154,11 +164,13 @@ export function PartsPage() {
                   disabled={busy}
                   onCheckedChange={(checked) => toggle(part, checked)}
                 />
-              </li>
+              </SortableItem>
             ))}
           </ul>
+          </SortableArea>
 
           <div className="hidden md:block">
+            <SortableArea parts={parts} onDrop={drop}>
             <table className="w-full border-collapse border-t border-border">
               <thead>
                 <tr className="text-left text-caption font-semibold text-muted-foreground">
@@ -184,16 +196,10 @@ export function PartsPage() {
               </thead>
               <tbody>
                 {parts.map((part, index) => (
-                  <tr key={part.id}>
+                  <SortableItem as="tr" key={part.id} part={part} disabled={busy} cell>
                     <td className="border-b border-border px-4 py-1">
                       <span className="flex items-center gap-1">
-                        <MoveButtons
-                          index={index}
-                          last={parts.length - 1}
-                          name={part.name}
-                          disabled={busy}
-                          onMove={move}
-                        />
+                        <Handle part={part} />
                         <span className="w-5 text-center text-caption text-muted-foreground">
                           {index + 1}
                         </span>
@@ -236,10 +242,11 @@ export function PartsPage() {
                         수정
                       </Button>
                     </td>
-                  </tr>
+                  </SortableItem>
                 ))}
               </tbody>
             </table>
+            </SortableArea>
             <QuickAdd />
           </div>
         </>
@@ -256,40 +263,93 @@ export function PartsPage() {
   )
 }
 
-function MoveButtons({
-  index,
-  last,
-  name,
-  disabled,
-  onMove,
+/** 모바일 목록과 PC 표가 각자 쓰는 끌어서 순서 바꾸기 영역. */
+function SortableArea({
+  parts,
+  onDrop,
+  children,
 }: {
-  index: number
-  last: number
-  name: string
-  disabled: boolean
-  onMove: (index: number, delta: -1 | 1) => void
+  parts: PartSummary[]
+  onDrop: (event: DragEndEvent) => void
+  children: ReactNode
 }) {
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
+  const nameOf = (id: string | number) => parts.find((part) => part.id === id)?.name ?? '파트'
   return (
-    <>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={`${name} 위로 옮기기`}
-        disabled={disabled || index === 0}
-        onClick={() => onMove(index, -1)}
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragEnd={onDrop}
+      accessibility={{
+        screenReaderInstructions: {
+          draggable: '스페이스를 눌러 파트를 잡고, 위아래 화살표로 옮긴 뒤 스페이스를 눌러 놓아요. 취소는 Esc.',
+        },
+        announcements: {
+          onDragStart: ({ active }) => `${nameOf(active.id)} 잡음`,
+          onDragOver: ({ active, over }) => (over ? `${nameOf(active.id)}, ${nameOf(over.id)} 자리` : undefined),
+          onDragEnd: ({ active }) => `${nameOf(active.id)} 놓음`,
+          onDragCancel: ({ active }) => `${nameOf(active.id)} 옮기기 취소`,
+        },
+      }}
+    >
+      <SortableContext items={parts.map((part) => part.id)} strategy={verticalListSortingStrategy}>
+        {children}
+      </SortableContext>
+    </DndContext>
+  )
+}
+
+const HandleContext = createContext<ReturnType<typeof useSortable> | null>(null)
+
+/** 끌 수 있는 한 줄. li(모바일)나 tr(PC 표)로 그린다. */
+function SortableItem({
+  as: Tag,
+  part,
+  disabled,
+  className,
+  cell,
+  children,
+}: {
+  as: 'li' | 'tr'
+  part: PartSummary
+  disabled: boolean
+  className?: string
+  cell?: boolean
+  children: ReactNode
+}) {
+  const sortable = useSortable({ id: part.id, disabled })
+  const style = { transform: CSS.Translate.toString(sortable.transform), transition: sortable.transition }
+  return (
+    <HandleContext.Provider value={sortable}>
+      <Tag
+        ref={sortable.setNodeRef as never}
+        style={style}
+        className={cn(className, sortable.isDragging && 'relative z-10 bg-card outline outline-1 outline-highlight')}
       >
-        <ChevronUp aria-hidden />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={`${name} 아래로 옮기기`}
-        disabled={disabled || index === last}
-        onClick={() => onMove(index, 1)}
-      >
-        <ChevronDown aria-hidden />
-      </Button>
-    </>
+        {!cell && <Handle part={part} />}
+        {children}
+      </Tag>
+    </HandleContext.Provider>
+  )
+}
+
+/** 끌어서 순서를 바꾸는 손잡이. 끄는 동안 화면이 스크롤되지 않게 한다. */
+function Handle({ part }: { part: PartSummary }) {
+  const sortable = useContext(HandleContext)!
+  return (
+    <button
+      type="button"
+      ref={sortable.setActivatorNodeRef}
+      {...sortable.attributes}
+      {...sortable.listeners}
+      aria-label={`${part.name} 순서 바꾸기`}
+      className="flex size-11 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground active:cursor-grabbing"
+    >
+      <GripVerticalIcon aria-hidden className="size-5" />
+    </button>
   )
 }
 

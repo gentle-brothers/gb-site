@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { UpdatePartRequest } from '@gentle-brothers/shared'
+import type { PartSummary, UpdatePartRequest } from '@gentle-brothers/shared'
 import { createPart, deletePart, getPartOptions, getParts, reorderParts, updatePart } from './api'
 
 export const partsQueryKey = ['parts'] as const
@@ -44,9 +44,17 @@ export function useDeletePart() {
 }
 
 export function useReorderParts() {
+  const queryClient = useQueryClient()
   const invalidate = useInvalidateParts()
   return useMutation({
     mutationFn: reorderParts,
+    // 놓은 자리에 바로 보이도록 먼저 바꿔 둔다.
+    onMutate: async (ids: string[]) => {
+      await queryClient.cancelQueries({ queryKey: partsQueryKey, exact: true })
+      queryClient.setQueryData<PartSummary[]>(partsQueryKey, (parts) =>
+        parts && ids.map((id) => parts.find((part) => part.id === id)!).filter(Boolean),
+      )
+    },
     // 실패해도(목록이 바뀐 경우 등) 서버 기준으로 다시 맞춘다.
     onSettled: invalidate,
   })
