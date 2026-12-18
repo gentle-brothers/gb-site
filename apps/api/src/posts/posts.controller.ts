@@ -35,6 +35,17 @@ export class PostsController {
     return this.posts.detail(user, id);
   }
 
+  @Post(':id/read')
+  @HttpCode(204)
+  markRead(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.posts.markRead(user, id);
+  }
+
+  @Get(':id/reads')
+  reads(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.posts.reads(user, id);
+  }
+
   @Post()
   create(@CurrentUser() user: AuthUser, @Body({ schema: createPostSchema }) body: CreatePostRequest) {
     return this.posts.create(user, body);

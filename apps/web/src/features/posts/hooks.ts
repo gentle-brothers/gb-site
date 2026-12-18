@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { PostKind, UpdatePostRequest } from '@gentle-brothers/shared'
-import { createPost, deletePost, getPost, getPostFormOptions, getPosts, updatePost } from './api'
+import { createPost, deletePost, getPost, getPostFormOptions, getPostReads, getPosts, markPostRead, updatePost } from './api'
 
 export const postsQueryKey = ['posts'] as const
 
@@ -46,4 +46,26 @@ export function useUpdatePost() {
 export function useDeletePost() {
   const invalidate = useInvalidatePosts()
   return useMutation({ mutationFn: deletePost, onSuccess: invalidate })
+}
+
+/** 공지 읽은 사람 명단(PO-05) */
+export function usePostReads(id: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: [...postsQueryKey, 'reads', id],
+    queryFn: () => getPostReads(id!),
+    enabled: !!id && enabled,
+  })
+}
+
+/** 공지를 열면 읽음을 남기고 목록의 안 읽음 표시를 갱신한다. 여러 번 불러도 결과는 같다. */
+export function useMarkRead() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: markPostRead,
+    onSuccess: (_, id) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: [...postsQueryKey, 'list'] }),
+        queryClient.invalidateQueries({ queryKey: [...postsQueryKey, 'reads', id] }),
+      ]),
+  })
 }

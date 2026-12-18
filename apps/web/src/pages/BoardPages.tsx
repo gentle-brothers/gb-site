@@ -9,6 +9,7 @@ import { useMe } from '@/features/auth/hooks'
 import { PostDetailView } from '@/features/posts/PostDetailView'
 import { PostForm } from '@/features/posts/PostForm'
 import { usePost, usePosts } from '@/features/posts/hooks'
+import { PostReaders } from '@/features/posts/PostReaders'
 import { PostList } from '@/features/posts/PostList'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { cn } from '@/lib/utils'
@@ -127,7 +128,7 @@ export function PostsPage() {
           <Button variant="outline" onClick={backToList}>목록으로</Button>
         </div>
       )}
-      {id && detail.data && <PostDetailView key={detail.data.id} post={detail.data} onDeleted={backToList} />}
+      {id && detail.data && <PostDetailView key={detail.data.id} post={detail.data} onDeleted={backToList} inlineReaders={split} />}
     </section>
   )
 
@@ -159,6 +160,21 @@ export function PostsPage() {
           {detailPane}
         </>
       )}
+    </>
+  )
+}
+
+/** 공지 읽은 사람(PO-05). 휴대폰에서 글 보기의 "읽은 사람 보기"로 온다. */
+export function PostReadsPage() {
+  const { id } = useParams()
+  const detail = usePost(id)
+  return (
+    <>
+      <PageHeader title="읽은 사람" description={detail.data?.title} />
+      <div className="flex flex-col gap-3 px-5 pb-6">
+        <Link to={`/board/posts/${id}`} className="-ml-2 flex min-h-11 items-center px-2 text-label">← 공지로</Link>
+        {id && <PostReaders postId={id} />}
+      </div>
     </>
   )
 }

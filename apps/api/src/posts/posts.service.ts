@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   ApiErrorCode,
+  MemberStatus,
   POST_BODY_MAX_LENGTH,
   POST_PREVIEW_LENGTH,
   PostKind,
@@ -9,6 +10,8 @@ import {
   type PostFormOptions,
   type PostListPage,
   type PostListQuery,
+  type PostReaderDto,
+  type PostReadsDto,
   type PostSummaryDto,
   type UpdatePostRequest,
 } from '@gentle-brothers/shared';
@@ -116,6 +119,59 @@ export class PostsService {
       await this.prisma.post.update({ where: { id }, data: { title, body: body.html, editedAt: new Date() } });
     }
     return this.detail(user, id);
+  }
+
+  /**
+   * 공지를 열었을 때 읽음을 남긴다. 대상이 아니거나 내가 쓴 글이거나 소식이면 아무것도 하지 않는다.
+   * 여러 번 불러도 처음 읽은 시각이 그대로 남는다.
+   */
+  async markRead(user: AuthUser, id: string): Promise<void> {
+    const row = await this.visible(user, id);
+    const target = { targetScope: row.targetScope, partIds: partIdsOf(row) };
+    if (row.kind !== PostKind.NOTICE || row.authorId === user.id || !isPostTarget(user, target)) return;
+    await this.prisma.postRead.createMany({ data: [{ postId: id, memberId: user.id }], skipDuplicates: true });
+  }
+
+  /** 읽은 사람 명단. 안 읽은 사람은 쓴 사람과 운영진에게만 준다. */
+  async reads(user: AuthUser, id: string): Promise<PostReadsDto> {
+    const row = await this.visible(user, id);
+    if (row.kind !== PostKind.NOTICE) {
+      throw new BadRequestException({ code: ApiErrorCode.VALIDATION_FAILED, message: '소식은 읽음을 기록하지 않아요' });
+    }
+    const partIds = partIdsOf(row);
+    const members = await this.prisma.member.findMany({
+      where: {
+        status: MemberStatus.ACTIVE,
+        id: { not: row.authorId },
+        ...(row.targetScope === 'PARTS' ? { partId: { in: partIds } } : {}),
+      },
+      select: {
+        id: true,
+        name: true,
+        part: { select: { name: true, sortOrder: true } },
+        postReads: { where: { postId: id }, select: { readAt: true } },
+      },
+    });
+    const people = members.map((m) => ({
+      id: m.id,
+      name: m.name,
+      partName: m.part?.name ?? null,
+      sort: m.part?.sortOrder ?? Number.MAX_SAFE_INTEGER,
+      readAt: m.postReads[0]?.readAt ?? null,
+    }));
+    const dto = (p: (typeof people)[number]): PostReaderDto => ({
+      id: p.id, name: p.name, partName: p.partName, readAt: p.readAt?.toISOString() ?? null,
+    });
+    const reads = people
+      .filter((p) => p.readAt)
+      .sort((a, b) => b.readAt!.getTime() - a.readAt!.getTime())
+      .map(dto);
+    const showUnread = isStaff(user) || row.authorId === user.id;
+    const unread = people
+      .filter((p) => !p.readAt)
+      .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, 'ko'))
+      .map(dto);
+    return { targetCount: people.length, readCount: reads.length, reads, unread: showUnread ? unread : null };
   }
 
   /** 읽음, 대상 파트가 함께 지워진다(연결 표의 cascade). */

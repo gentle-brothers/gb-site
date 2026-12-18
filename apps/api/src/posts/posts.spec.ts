@@ -19,8 +19,10 @@ const row = (over: object = {}) => ({
 describe('공지와 소식', () => {
   const post = { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() };
   const part = { findMany: vi.fn(), findUnique: vi.fn(), count: vi.fn() };
+  const postRead = { createMany: vi.fn() };
+  const member = { findMany: vi.fn() };
   const groupOptions = vi.fn();
-  const service = new PostsService({ post, part } as never, { options: groupOptions } as never);
+  const service = new PostsService({ post, part, postRead, member } as never, { options: groupOptions } as never);
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -213,6 +215,78 @@ describe('공지와 소식', () => {
         row({ kind: 'NEWS', targetScope: 'PARTS', targetParts: [{ part: { id: 'cello', name: '첼로', sortOrder: 4 } }] }),
       );
       await expect(service.remove(user(), 'p1')).rejects.toMatchObject({ status: 404 });
+    });
+  });
+
+  describe('읽음 기록', () => {
+    it('대상 단원이 공지를 열면 읽음을 남기고, 이미 있으면 그대로 둔다(skipDuplicates)', async () => {
+      post.findUnique.mockResolvedValue(row());
+      await service.markRead(user(), 'p1');
+      expect(postRead.createMany).toHaveBeenCalledWith({
+        data: [{ postId: 'p1', memberId: 'm1' }], skipDuplicates: true,
+      });
+    });
+
+    it('소식, 내가 쓴 글, 대상이 아닌 운영진은 기록하지 않는다', async () => {
+      post.findUnique.mockResolvedValue(row({ kind: 'NEWS' }));
+      await service.markRead(user(), 'p1');
+      post.findUnique.mockResolvedValue(row({ authorId: 'm1' }));
+      await service.markRead(user(), 'p1');
+      post.findUnique.mockResolvedValue(
+        row({ targetScope: 'PARTS', targetParts: [{ part: { id: 'cello', name: '첼로', sortOrder: 4 } }] }),
+      );
+      await service.markRead(staff, 'p1');
+      expect(postRead.createMany).not.toHaveBeenCalled();
+    });
+
+    it('볼 수 없는 글은 404', async () => {
+      post.findUnique.mockResolvedValue(
+        row({ targetScope: 'PARTS', targetParts: [{ part: { id: 'cello', name: '첼로', sortOrder: 4 } }] }),
+      );
+      await expect(service.markRead(user(), 'p1')).rejects.toMatchObject({ status: 404 });
+    });
+  });
+
+  describe('읽은 사람', () => {
+    const m = (id: string, name: string, readAt: string | null, sortOrder = 1) => ({
+      id, name, part: { name: '플루트', sortOrder }, postReads: readAt ? [{ readAt: new Date(readAt) }] : [],
+    });
+    beforeEach(() => {
+      post.findUnique.mockResolvedValue(row());
+      member.findMany.mockResolvedValue([
+        m('a', '가', '2026-12-19T01:00:00Z'), m('b', '나', '2026-12-19T02:00:00Z'), m('c', '다', null, 2), m('d', '라', null, 1),
+      ]);
+    });
+
+    it('읽은 사람은 최근 순, 안 읽은 사람은 운영진에게만 파트 순으로 준다', async () => {
+      const res = await service.reads(staff, 'p1');
+      expect(res).toMatchObject({ targetCount: 4, readCount: 2 });
+      expect(res.reads.map((r) => r.name)).toEqual(['나', '가']);
+      expect(res.unread!.map((r) => r.name)).toEqual(['라', '다']);
+      const where = member.findMany.mock.calls[0]![0].where;
+      expect(where).toMatchObject({ status: 'ACTIVE', id: { not: 's1' } });
+    });
+
+    it('일반 단원에게는 안 읽은 사람이 null이다', async () => {
+      expect((await service.reads(user(), 'p1')).unread).toBeNull();
+    });
+
+    it('쓴 사람에게는 안 읽은 사람이 온다', async () => {
+      post.findUnique.mockResolvedValue(row({ authorId: 'm1' }));
+      expect((await service.reads(user({ id: 'm1' }), 'p1')).unread).toHaveLength(2);
+    });
+
+    it('파트 대상 공지는 그 파트 단원만 센다', async () => {
+      post.findUnique.mockResolvedValue(
+        row({ targetScope: 'PARTS', targetParts: [{ part: { id: 'flute', name: '플루트', sortOrder: 1 } }] }),
+      );
+      await service.reads(staff, 'p1');
+      expect(member.findMany.mock.calls[0]![0].where.partId).toEqual({ in: ['flute'] });
+    });
+
+    it('소식은 400', async () => {
+      post.findUnique.mockResolvedValue(row({ kind: 'NEWS' }));
+      await expect(service.reads(user(), 'p1')).rejects.toMatchObject({ status: 400 });
     });
   });
 

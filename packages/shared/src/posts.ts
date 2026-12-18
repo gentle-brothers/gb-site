@@ -120,3 +120,23 @@ export interface PostFormOptions {
   /** 파트 묶음. 운영진만 받는다(그 밖은 파트가 하나라 필요 없다). */
   groups: PartGroupOption[];
 }
+
+export interface PostReaderDto {
+  id: string;
+  name: string;
+  partName: string | null;
+  /** 읽은 시각. 안 읽은 사람은 null */
+  readAt: string | null;
+}
+
+/**
+ * 공지 읽음 현황(PO-05). 읽은 사람은 누구에게나 보이고, 안 읽은 사람은 쓴 사람과 운영진에게만 온다(그 밖은 null).
+ * 대상은 활동 중인 단원 중 글쓴이를 뺀 대상 파트 단원이다.
+ */
+export interface PostReadsDto {
+  targetCount: number;
+  readCount: number;
+  /** 최근에 읽은 순 */
+  reads: PostReaderDto[];
+  unread: PostReaderDto[] | null;
+}

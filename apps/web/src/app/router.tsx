@@ -20,7 +20,7 @@ import { MembersPage } from '@/pages/staff/MembersPage'
 import { InvitesPage } from '@/pages/staff/InvitesPage'
 import { PartsPage } from '@/pages/staff/PartsPage'
 import { StaffMenuPage } from '@/pages/staff/StaffMenuPage'
-import { BoardIndex, BoardScoresPage, PostFormPage, PostsPage } from '@/pages/BoardPages'
+import { BoardIndex, BoardScoresPage, PostFormPage, PostReadsPage, PostsPage } from '@/pages/BoardPages'
 import { PrivacyPage } from '@/pages/PrivacyPage'
 import { AppShell } from './AppShell'
 import { RequireAuth } from './RequireAuth'
@@ -51,6 +51,7 @@ export const router = createBrowserRouter([
           { path: '/board/posts', element: <PostsPage /> },
           { path: '/board/posts/new', element: <PostFormPage /> },
           { path: '/board/posts/:id', element: <PostsPage /> },
+          { path: '/board/posts/:id/reads', element: <PostReadsPage /> },
           { path: '/board/posts/:id/edit', element: <PostFormPage /> },
           {
             element: <RequireRegular />,

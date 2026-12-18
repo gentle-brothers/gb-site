@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import type { PostDetailDto } from '@gentle-brothers/shared'
 import { EllipsisVerticalIcon } from 'lucide-react'
@@ -19,7 +19,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { toast } from '@/components/ui/toast'
-import { useDeletePost } from './hooks'
+import { useDeletePost, useMarkRead, usePostReads } from './hooks'
+import { PostReaders } from './PostReaders'
 import { KIND_LABEL, postDateTime, targetLabel } from './format'
 
 /**
@@ -29,13 +30,25 @@ import { KIND_LABEL, postDateTime, targetLabel } from './format'
 export function PostDetailView({
   post,
   onDeleted,
+  inlineReaders,
 }: {
   post: PostDetailDto
   onDeleted: () => void
+  /** PC 나란히 보기에서는 읽은 사람을 글 아래에 바로 펼친다. 휴대폰은 따로 화면으로 간다. */
+  inlineReaders: boolean
 }) {
   const [confirming, setConfirming] = useState(false)
   const remove = useDeletePost()
   const target = targetLabel(post)
+  const isNotice = post.kind === 'NOTICE'
+  const markRead = useMarkRead()
+  const reads = usePostReads(post.id, isNotice && !inlineReaders)
+
+  // 공지를 열면 읽음이 남는다(내가 쓴 글과 대상이 아닌 경우는 서버가 무시한다).
+  const { mutate } = markRead
+  useEffect(() => {
+    if (isNotice) mutate(post.id)
+  }, [isNotice, post.id, mutate])
 
   return (
     <article className="flex flex-col gap-4">
@@ -77,6 +90,19 @@ export function PostDetailView({
         className="post-content border border-border bg-card p-4"
         dangerouslySetInnerHTML={{ __html: post.body }}
       />
+
+      {isNotice && inlineReaders && <PostReaders postId={post.id} maxHeight />}
+      {isNotice && !inlineReaders && reads.data && (
+        <Link
+          to={`/board/posts/${post.id}/reads`}
+          className="flex min-h-11 items-center justify-between border border-border bg-card px-4 text-label"
+        >
+          <span>
+            <b className="font-bold">읽음 {reads.data.readCount}/{reads.data.targetCount}명</b>
+          </span>
+          <span className="font-bold text-highlight-text">읽은 사람 보기 ›</span>
+        </Link>
+      )}
 
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent showCloseButton={false}>
