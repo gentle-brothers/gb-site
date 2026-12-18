@@ -136,15 +136,17 @@ erDiagram
 
 - 기획은 product-spec 4.7. 모듈은 `apps/api/src/posts/`.
 - 목록과 상세는 `visibleTo(member)` 한 곳에서 거른다: 운영진 이상은 전부, 그 밖은 `targetScope=ALL`이거나 내 파트가 `PostTargetPart`에 있는 글. 대상이 아닌 글의 상세는 404로 응답해 글이 있다는 사실도 알리지 않는다.
-- 신입도 쓰므로 MemberAccessGuard의 신입 허용 경로에 `/posts`, `/push/preferences`를 추가한다.
+- 신입도 쓰므로 `@AllowNewMember()`를 컨트롤러에 붙인다(`/push/preferences`도 알림 이슈에서 같게 한다).
+- 글의 대상으로 쓰인 파트는 파트 삭제를 막는다(409 `PART_IN_USE`, `details.postCount`).
 
 | 메서드와 경로 | 권한 | 설명 |
 | --- | --- | --- |
 | `GET /posts?kind=&cursor=` | 로그인 | 목록(커서 페이징). `unread` 표시 포함 |
 | `GET /posts/unread-count` | 로그인 | 안 읽은 공지 수(게시판 탭 표시, 홈 카드) |
 | `GET /posts/:id` | 로그인, 대상 | 상세. 반응 수, 내가 누른 반응, 공지는 읽음 N/M |
-| `POST /posts` | 공지는 운영진, 소식은 단원 | 작성. 소식은 `notify`(알림 보내기) 선택. 단원의 소식 대상 파트는 자기 파트만 허용(아니면 403) |
-| `PATCH /posts/:id` | 작성자 | 수정. `editedAt` 갱신, 알림 없음 |
+| `POST /posts` | 공지는 운영진, 소식은 활동 중인 단원 | 작성. 소식의 `notify`(알림 보내기)는 알림 이슈(#104)에서 추가. 단원의 소식 대상 파트는 자기 파트만 허용(아니면 403 `POST_FORBIDDEN`) |
+| `GET /posts/form-options` | 로그인 | 작성 화면 선택지: 공지를 쓸 수 있는지, 소식 대상으로 고를 수 있는 파트(운영진은 공개 파트 전체, 단원은 자기 파트) |
+| `PATCH /posts/:id` | 작성자 | 제목과 본문만 수정(종류와 대상은 바꿀 수 없음). 바뀐 것이 있을 때만 `editedAt` 갱신, 알림 없음 |
 | `DELETE /posts/:id` | 작성자, 운영진 | 삭제 |
 | `POST /posts/:id/read` | 로그인, 대상 | 읽음 기록(멱등). web이 공지 상세를 열 때 한 번 부른다 |
 | `GET /posts/:id/reads` | 로그인, 대상 | 읽은 사람과 시각. 안 읽은 사람(`unread`)은 작성자, 운영진에게만 내려준다 |

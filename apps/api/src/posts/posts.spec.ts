@@ -1,0 +1,226 @@
+import type { AuthUser } from '../common/current-user.decorator.js';
+import { PostsService } from './posts.service.js';
+
+const user = (over: Partial<AuthUser> = {}): AuthUser => ({
+  id: 'm1', role: 'MEMBER', status: 'ACTIVE', memberType: 'REGULAR', partId: 'flute',
+  isPartLeader: false, position: 'TUTTI', ...over,
+});
+const staff = user({ id: 's1', role: 'STAFF' });
+
+const row = (over: object = {}) => ({
+  id: 'p1', kind: 'NOTICE', title: '제목', body: '본문', targetScope: 'ALL', authorId: 's1',
+  createdAt: new Date('2026-12-19T01:00:00Z'), editedAt: null,
+  author: { id: 's1', name: '운영', part: { name: '첼로' } },
+  targetParts: [] as { part: { id: string; name: string; sortOrder: number } }[],
+  reads: [] as { memberId: string }[],
+  ...over,
+});
+
+describe('공지와 소식', () => {
+  const post = { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() };
+  const part = { findMany: vi.fn(), findUnique: vi.fn(), count: vi.fn() };
+  const service = new PostsService({ post, part } as never);
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    // 고른 파트가 모두 공개 파트인 것으로 둔다.
+    part.count.mockImplementation(({ where }: { where: { id: { in: string[] } } }) => Promise.resolve(where.id.in.length));
+  });
+
+  describe('목록', () => {
+    it('최신순(id 내림차순)으로 한 건 더 읽어 다음 쪽이 있는지 안다', async () => {
+      post.findMany.mockResolvedValue([row({ id: 'p3' }), row({ id: 'p2' }), row({ id: 'p1' })]);
+      const page = await service.list(user(), { limit: 2 });
+      expect(page.items.map((i) => i.id)).toEqual(['p3', 'p2']);
+      expect(page.nextCursor).toBe('p2');
+      const query = post.findMany.mock.calls[0]![0];
+      expect(query.orderBy).toEqual({ id: 'desc' });
+      expect(query.take).toBe(3);
+    });
+
+    it('커서를 주면 그 글 다음부터 읽고, 종류로 거른다', async () => {
+      post.findMany.mockResolvedValue([]);
+      const page = await service.list(user(), { limit: 20, cursor: 'p2', kind: 'NEWS' });
+      expect(page.nextCursor).toBeNull();
+      const query = post.findMany.mock.calls[0]![0];
+      expect(query.cursor).toEqual({ id: 'p2' });
+      expect(query.skip).toBe(1);
+      expect(query.where.AND).toContainEqual({ kind: 'NEWS' });
+    });
+
+    it('보이는 범위를 조회 조건에 넣는다(운영진은 제한 없음)', async () => {
+      post.findMany.mockResolvedValue([]);
+      await service.list(user(), { limit: 20 });
+      expect(post.findMany.mock.calls[0]![0].where.AND[0].OR).toContainEqual({ targetParts: { some: { partId: 'flute' } } });
+      await service.list(staff, { limit: 20 });
+      expect(post.findMany.mock.calls[1]![0].where.AND[0]).toEqual({});
+    });
+
+    it('안 읽음은 내가 대상인 남의 공지 중 읽지 않은 것만', async () => {
+      post.findMany.mockResolvedValue([
+        row({ id: 'a' }),
+        row({ id: 'b', reads: [{ memberId: 'm1' }] }),
+        row({ id: 'c', kind: 'NEWS' }),
+        row({ id: 'd', authorId: 'm1' }),
+        row({ id: 'e', targetScope: 'PARTS', targetParts: [{ part: { id: 'cello', name: '첼로', sortOrder: 4 } }] }),
+      ]);
+      const page = await service.list(user(), { limit: 20 });
+      expect(Object.fromEntries(page.items.map((i) => [i.id, i.unread]))).toEqual({
+        a: true, b: false, c: false, d: false, e: false,
+      });
+    });
+
+    it('본문은 앞부분만 미리보기로 주고, 대상 파트는 파트 순서대로 준다', async () => {
+      post.findMany.mockResolvedValue([
+        row({
+          body: 'ㄱ'.repeat(300),
+          targetScope: 'PARTS',
+          targetParts: [
+            { part: { id: 'b', name: '비올라', sortOrder: 3 } },
+            { part: { id: 'a', name: '바이올린', sortOrder: 1 } },
+          ],
+        }),
+      ]);
+      const [item] = (await service.list(staff, { limit: 20 })).items;
+      expect(item!.preview).toHaveLength(100);
+      expect(item!.targetParts.map((p) => p.name)).toEqual(['바이올린', '비올라']);
+      expect(item).not.toHaveProperty('body');
+    });
+  });
+
+  describe('상세', () => {
+    it('대상이 아닌 파트 글은 404, 있는지도 알려 주지 않는다', async () => {
+      post.findUnique.mockResolvedValue(
+        row({ targetScope: 'PARTS', targetParts: [{ part: { id: 'cello', name: '첼로', sortOrder: 4 } }] }),
+      );
+      await expect(service.detail(user(), 'p1')).rejects.toMatchObject({ status: 404 });
+      await expect(service.detail(staff, 'p1')).resolves.toMatchObject({ id: 'p1' });
+    });
+
+    it('없는 글은 404', async () => {
+      post.findUnique.mockResolvedValue(null);
+      await expect(service.detail(user(), 'x')).rejects.toMatchObject({ status: 404 });
+    });
+
+    it('본문과 고치기, 지우기 가능 여부를 준다', async () => {
+      post.findUnique.mockResolvedValue(row({ authorId: 'm1', kind: 'NEWS' }));
+      await expect(service.detail(user(), 'p1')).resolves.toMatchObject({ body: '본문', canEdit: true, canDelete: true });
+      post.findUnique.mockResolvedValue(row());
+      await expect(service.detail(staff, 'p1')).resolves.toMatchObject({ canEdit: true, canDelete: true });
+      await expect(service.detail(user(), 'p1')).resolves.toMatchObject({ canEdit: false, canDelete: false });
+    });
+  });
+
+  describe('쓰기', () => {
+    const input = (over: object = {}) => ({
+      kind: 'NEWS' as const, title: '', body: '내용', targetScope: 'ALL' as const, partIds: [] as string[], ...over,
+    });
+    beforeEach(() => {
+      post.create.mockResolvedValue({ id: 'p1' });
+      post.findUnique.mockResolvedValue(row({ kind: 'NEWS', authorId: 'm1' }));
+    });
+
+    it('단원이 공지를 쓰면 403 POST_FORBIDDEN', async () => {
+      await expect(service.create(user(), input({ kind: 'NOTICE', title: '공지' }))).rejects.toMatchObject({
+        status: 403, response: { code: 'POST_FORBIDDEN' },
+      });
+      expect(post.create).not.toHaveBeenCalled();
+    });
+
+    it('운영진은 공지를 쓰고, 작성자와 대상 파트를 저장한다', async () => {
+      await service.create(staff, input({ kind: 'NOTICE', title: '공지', targetScope: 'PARTS', partIds: ['cello', 'oboe'] }));
+      const data = post.create.mock.calls[0]![0].data;
+      expect(data).toMatchObject({ kind: 'NOTICE', title: '공지', authorId: 's1', targetScope: 'PARTS' });
+      expect(data.targetParts.create).toEqual([{ partId: 'cello' }, { partId: 'oboe' }]);
+    });
+
+    it('소식은 제목이 없으면 null로 저장한다', async () => {
+      await service.create(user(), input());
+      expect(post.create.mock.calls[0]![0].data).toMatchObject({ title: null, authorId: 'm1' });
+    });
+
+    it('신입도 소식을 쓴다', async () => {
+      await service.create(user({ memberType: 'NEW' }), input());
+      expect(post.create).toHaveBeenCalled();
+    });
+
+    it('단원이 다른 파트로 소식을 보내면 403', async () => {
+      await expect(service.create(user(), input({ targetScope: 'PARTS', partIds: ['cello'] }))).rejects.toMatchObject({
+        response: { code: 'POST_FORBIDDEN' },
+      });
+      await service.create(user(), input({ targetScope: 'PARTS', partIds: ['flute'] }));
+      expect(post.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('공개하지 않는 파트를 대상으로 하면 400', async () => {
+      part.count.mockResolvedValue(0);
+      await expect(service.create(staff, input({ targetScope: 'PARTS', partIds: ['gone'] }))).rejects.toMatchObject({
+        status: 400,
+      });
+      expect(post.create).not.toHaveBeenCalled();
+    });
+
+    it('휴단 단원은 쓸 수 없다', async () => {
+      await expect(service.create(user({ status: 'ON_LEAVE' }), input())).rejects.toMatchObject({ status: 403 });
+    });
+  });
+
+  describe('수정과 삭제', () => {
+    it('작성자만 고치고, 고치면 수정 시각을 남긴다', async () => {
+      post.findUnique.mockResolvedValue(row({ authorId: 'm1', kind: 'NEWS' }));
+      await service.update(user(), 'p1', { title: '새', body: '새 본문' });
+      expect(post.update.mock.calls[0]![0]).toMatchObject({ where: { id: 'p1' }, data: { title: '새', body: '새 본문' } });
+      expect(post.update.mock.calls[0]![0].data.editedAt).toBeInstanceOf(Date);
+    });
+
+    it('바뀐 것이 없으면 저장하지 않아 수정됨이 붙지 않는다', async () => {
+      post.findUnique.mockResolvedValue(row({ authorId: 'm1', title: '제목', body: '본문' }));
+      await service.update(user({ id: 'm1' }), 'p1', { title: '제목', body: '본문' });
+      expect(post.update).not.toHaveBeenCalled();
+    });
+
+    it('운영진도 남의 글은 고칠 수 없다(403)', async () => {
+      post.findUnique.mockResolvedValue(row({ authorId: 'm1', kind: 'NEWS' }));
+      await expect(service.update(staff, 'p1', { title: '', body: '고침' })).rejects.toMatchObject({ status: 403 });
+      expect(post.update).not.toHaveBeenCalled();
+    });
+
+    it('공지는 제목을 비울 수 없다(400)', async () => {
+      post.findUnique.mockResolvedValue(row({ authorId: 's1' }));
+      await expect(service.update(staff, 'p1', { title: '', body: '본문' })).rejects.toMatchObject({ status: 400 });
+    });
+
+    it('삭제: 작성자와 운영진은 되고 다른 단원은 403', async () => {
+      post.findUnique.mockResolvedValue(row({ kind: 'NEWS', authorId: 'm2' }));
+      await expect(service.remove(user(), 'p1')).rejects.toMatchObject({ status: 403 });
+      await service.remove(staff, 'p1');
+      expect(post.delete).toHaveBeenCalledWith({ where: { id: 'p1' } });
+      post.findUnique.mockResolvedValue(row({ kind: 'NEWS', authorId: 'm1' }));
+      await service.remove(user(), 'p1');
+      expect(post.delete).toHaveBeenCalledTimes(2);
+    });
+
+    it('볼 수 없는 글은 지울 수도 없다(404)', async () => {
+      post.findUnique.mockResolvedValue(
+        row({ kind: 'NEWS', targetScope: 'PARTS', targetParts: [{ part: { id: 'cello', name: '첼로', sortOrder: 4 } }] }),
+      );
+      await expect(service.remove(user(), 'p1')).rejects.toMatchObject({ status: 404 });
+    });
+  });
+
+  describe('작성 화면 선택지', () => {
+    it('운영진은 공지를 쓰고 모든 공개 파트를 고른다', async () => {
+      part.findMany.mockResolvedValue([{ id: 'a', name: '바이올린' }]);
+      await expect(service.formOptions(staff)).resolves.toEqual({
+        canWriteNotice: true, parts: [{ id: 'a', name: '바이올린' }],
+      });
+    });
+
+    it('단원은 자기 파트만 고른다', async () => {
+      part.findUnique.mockResolvedValue({ id: 'flute', name: '플루트' });
+      await expect(service.formOptions(user())).resolves.toEqual({
+        canWriteNotice: false, parts: [{ id: 'flute', name: '플루트' }],
+      });
+    });
+  });
+});

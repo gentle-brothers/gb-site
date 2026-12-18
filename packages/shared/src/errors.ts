@@ -58,6 +58,8 @@ export const ApiErrorCode = {
   MEMBER_STATE_INVALID: 'MEMBER_STATE_INVALID',
   /** 이미 승인하거나 반려한 임시 출석 신청이다. */
   ATTENDANCE_REQUEST_DECIDED: 'ATTENDANCE_REQUEST_DECIDED',
+  /** 이 글을 쓰거나 고치거나 지울 권한이 없다. */
+  POST_FORBIDDEN: 'POST_FORBIDDEN',
   /** 운영진이 결석으로 처리해 입장할 수 없음 */
   ATTENDANCE_MARKED_ABSENT: 'ATTENDANCE_MARKED_ABSENT',
 } as const;

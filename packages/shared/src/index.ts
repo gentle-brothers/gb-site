@@ -141,3 +141,4 @@ export { distanceMeters, type Coordinates } from './geo.js';
 export * from './push.js';
 export * from './promotion.js';
 export * from './invite.js';
+export * from './posts.js';

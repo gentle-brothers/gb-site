@@ -1,0 +1,57 @@
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  createPostSchema,
+  postListQuerySchema,
+  updatePostSchema,
+  type CreatePostRequest,
+  type PostListQuery,
+  type UpdatePostRequest,
+} from '@gentle-brothers/shared';
+import { CurrentUser, type AuthUser } from '../common/current-user.decorator.js';
+import { AllowNewMember } from '../common/member-access.decorator.js';
+import { PostsService } from './posts.service.js';
+
+/**
+ * 공지와 소식 (PO-01~03). 권한이 글 종류와 작성자에 따라 달라서 @Roles를 두지 않고 서비스에서 검사한다(post-access.ts).
+ * 신입도 읽고 소식을 쓸 수 있다(기획서 4.1.1.1). 승인 대기 단원은 가드에서 막힌다.
+ */
+@Controller('posts')
+@AllowNewMember()
+export class PostsController {
+  constructor(private readonly posts: PostsService) {}
+
+  @Get('form-options')
+  formOptions(@CurrentUser() user: AuthUser) {
+    return this.posts.formOptions(user);
+  }
+
+  @Get()
+  list(@CurrentUser() user: AuthUser, @Query({ schema: postListQuerySchema }) query: PostListQuery) {
+    return this.posts.list(user, query);
+  }
+
+  @Get(':id')
+  detail(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.posts.detail(user, id);
+  }
+
+  @Post()
+  create(@CurrentUser() user: AuthUser, @Body({ schema: createPostSchema }) body: CreatePostRequest) {
+    return this.posts.create(user, body);
+  }
+
+  @Patch(':id')
+  update(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body({ schema: updatePostSchema }) body: UpdatePostRequest,
+  ) {
+    return this.posts.update(user, id, body);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.posts.remove(user, id);
+  }
+}

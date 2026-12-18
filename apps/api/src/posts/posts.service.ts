@@ -1,0 +1,164 @@
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ApiErrorCode,
+  POST_PREVIEW_LENGTH,
+  PostKind,
+  type CreatePostRequest,
+  type PostDetailDto,
+  type PostFormOptions,
+  type PostListPage,
+  type PostListQuery,
+  type PostSummaryDto,
+  type UpdatePostRequest,
+} from '@gentle-brothers/shared';
+import type { AuthUser } from '../common/current-user.decorator.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { canDelete, canEdit, canSee, canTarget, canWrite, isPostTarget, isStaff, visibleWhere } from './post-access.js';
+
+const include = (memberId: string) =>
+  ({
+    author: { select: { id: true, name: true, part: { select: { name: true } } } },
+    targetParts: { select: { part: { select: { id: true, name: true, sortOrder: true } } } },
+    reads: { where: { memberId }, select: { memberId: true } },
+  }) as const;
+
+type Row = Awaited<ReturnType<PostsService['find']>>;
+
+const forbidden = (message: string) => new ForbiddenException({ code: ApiErrorCode.POST_FORBIDDEN, message });
+const notFound = () => new NotFoundException('글을 찾을 수 없어요');
+
+/** 공지와 소식 (PO-01~03). 보이는 범위와 쓰는 권한은 post-access.ts에 있다. */
+@Injectable()
+export class PostsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** 작성 화면의 선택지 */
+  async formOptions(user: AuthUser): Promise<PostFormOptions> {
+    if (isStaff(user)) {
+      const parts = await this.prisma.part.findMany({
+        where: { isActive: true },
+        orderBy: { sortOrder: 'asc' },
+        select: { id: true, name: true },
+      });
+      return { canWriteNotice: true, parts };
+    }
+    const mine = user.partId
+      ? await this.prisma.part.findUnique({ where: { id: user.partId }, select: { id: true, name: true } })
+      : null;
+    return { canWriteNotice: false, parts: mine ? [mine] : [] };
+  }
+
+  async list(user: AuthUser, query: PostListQuery): Promise<PostListPage> {
+    const rows = await this.prisma.post.findMany({
+      where: { AND: [visibleWhere(user), query.kind ? { kind: query.kind } : {}] },
+      // id가 시간순(uuid v7)이라 id 내림차순이 최신순이다.
+      orderBy: { id: 'desc' },
+      take: query.limit + 1,
+      ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
+      include: include(user.id),
+    });
+    const page = rows.slice(0, query.limit);
+    return {
+      items: page.map((row) => this.summary(user, row)),
+      nextCursor: rows.length > query.limit ? page.at(-1)!.id : null,
+    };
+  }
+
+  async detail(user: AuthUser, id: string): Promise<PostDetailDto> {
+    return this.toDetail(user, await this.visible(user, id));
+  }
+
+  async create(user: AuthUser, input: CreatePostRequest): Promise<PostDetailDto> {
+    if (!canWrite(user, input.kind)) {
+      throw forbidden(input.kind === PostKind.NOTICE ? '공지는 운영진만 쓸 수 있어요' : '지금은 글을 쓸 수 없어요');
+    }
+    if (!canTarget(user, input)) throw forbidden('내 파트가 아닌 파트에는 글을 보낼 수 없어요');
+    await this.assertParts(input.partIds);
+    const row = await this.prisma.post.create({
+      data: {
+        kind: input.kind,
+        title: input.title || null,
+        body: input.body,
+        targetScope: input.targetScope,
+        authorId: user.id,
+        targetParts: { create: input.partIds.map((partId) => ({ partId })) },
+      },
+      select: { id: true },
+    });
+    return this.detail(user, row.id);
+  }
+
+  /** 제목과 본문만 고친다. 고친 글에는 수정 시각이 남고, 알림은 다시 보내지 않으며 읽음 기록은 그대로 둔다. */
+  async update(user: AuthUser, id: string, input: UpdatePostRequest): Promise<PostDetailDto> {
+    const row = await this.visible(user, id);
+    if (!canEdit(user, row)) throw forbidden('쓴 사람만 고칠 수 있어요');
+    if (row.kind === PostKind.NOTICE && !input.title) {
+      throw new BadRequestException({ code: ApiErrorCode.VALIDATION_FAILED, message: '공지는 제목을 입력해 주세요' });
+    }
+    const title = input.title || null;
+    if (title !== row.title || input.body !== row.body) {
+      await this.prisma.post.update({ where: { id }, data: { title, body: input.body, editedAt: new Date() } });
+    }
+    return this.detail(user, id);
+  }
+
+  /** 읽음, 대상 파트가 함께 지워진다(연결 표의 cascade). */
+  async remove(user: AuthUser, id: string): Promise<void> {
+    const row = await this.visible(user, id);
+    if (!canDelete(user, row)) throw forbidden('쓴 사람과 운영진만 지울 수 있어요');
+    await this.prisma.post.delete({ where: { id } });
+  }
+
+  /** 있고 내가 볼 수 있는 글. 대상이 아닌 글은 있다는 사실도 알리지 않도록 404로 답한다. */
+  private async visible(user: AuthUser, id: string) {
+    const row = await this.find(id, user.id);
+    if (!row || !canSee(user, { authorId: row.authorId, targetScope: row.targetScope, partIds: partIdsOf(row) })) {
+      throw notFound();
+    }
+    return row;
+  }
+
+  private find(id: string, memberId: string) {
+    return this.prisma.post.findUnique({ where: { id }, include: include(memberId) });
+  }
+
+  private async assertParts(partIds: string[]) {
+    if (partIds.length === 0) return;
+    const count = await this.prisma.part.count({ where: { id: { in: partIds }, isActive: true } });
+    if (count !== partIds.length) {
+      throw new BadRequestException('대상으로 고를 수 없는 파트가 있어요. 새로고침한 뒤 다시 골라 주세요');
+    }
+  }
+
+  private summary(user: AuthUser, row: NonNullable<Row>): PostSummaryDto {
+    const target = { targetScope: row.targetScope, partIds: partIdsOf(row) };
+    return {
+      id: row.id,
+      kind: row.kind,
+      title: row.title,
+      preview: row.body.slice(0, POST_PREVIEW_LENGTH),
+      author: { id: row.author.id, name: row.author.name, partName: row.author.part?.name ?? null },
+      targetScope: row.targetScope,
+      targetParts: row.targetParts
+        .map((t) => t.part)
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .map(({ id, name }) => ({ id, name })),
+      createdAt: row.createdAt.toISOString(),
+      editedAt: row.editedAt?.toISOString() ?? null,
+      // 읽음 기록은 공지의 대상 단원에게만 남는다. 내가 쓴 공지와 대상이 아닌 운영진은 안 읽음이 아니다.
+      unread:
+        row.kind === PostKind.NOTICE && row.authorId !== user.id && isPostTarget(user, target) && row.reads.length === 0,
+    };
+  }
+
+  private toDetail(user: AuthUser, row: NonNullable<Row>): PostDetailDto {
+    return {
+      ...this.summary(user, row),
+      body: row.body,
+      canEdit: canEdit(user, row),
+      canDelete: canDelete(user, row),
+    };
+  }
+}
+
+const partIdsOf = (row: { targetParts: { part: { id: string } }[] }) => row.targetParts.map((t) => t.part.id);
