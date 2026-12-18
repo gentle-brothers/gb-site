@@ -22,7 +22,8 @@ describe('공지와 소식', () => {
   const postRead = { createMany: vi.fn() };
   const member = { findMany: vi.fn() };
   const groupOptions = vi.fn();
-  const service = new PostsService({ post, part, postRead, member } as never, { options: groupOptions } as never);
+  const notified = vi.fn();
+  const service = new PostsService({ post, part, postRead, member } as never, { options: groupOptions } as never, { created: notified } as never);
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -128,6 +129,16 @@ describe('공지와 소식', () => {
       expect(post.create.mock.calls[0]![0].data.body).toBe('<p style="color:#ff0000">안녕</p>');
       await expect(service.create(user(), input({ body: '<p>' + 'ㄱ'.repeat(3001) + '</p>' }))).rejects.toMatchObject({ status: 400 });
       await expect(service.create(user(), input({ body: '<p> </p>' }))).rejects.toMatchObject({ status: 400 });
+    });
+
+    it('공지는 기본으로 알리고, 소식은 알림을 고른 때만 알린다', async () => {
+      await service.create(staff, input({ kind: 'NOTICE', title: '공지' }));
+      expect(notified).toHaveBeenCalledTimes(1);
+      await service.create(staff, input({ kind: 'NOTICE', title: '공지', notify: false }));
+      await service.create(user(), input());
+      expect(notified).toHaveBeenCalledTimes(1);
+      await service.create(user(), input({ notify: true }));
+      expect(notified).toHaveBeenCalledTimes(2);
     });
 
     it('단원이 공지를 쓰면 403 POST_FORBIDDEN', async () => {

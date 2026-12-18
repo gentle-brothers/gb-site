@@ -111,6 +111,8 @@ export const NotificationJobType = {
   AFTER_PARTY_NUDGE: 'AFTER_PARTY_NUDGE',
   AFTER_PARTY_START: 'AFTER_PARTY_START',
   AFTER_PARTY_CHAT_NUDGE: 'AFTER_PARTY_CHAT_NUDGE',
+  POST_CREATED: 'POST_CREATED',
+  POST_COMMENT: 'POST_COMMENT',
 } as const;
 export type NotificationJobType = (typeof NotificationJobType)[keyof typeof NotificationJobType];
 

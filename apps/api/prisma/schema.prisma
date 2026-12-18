@@ -105,6 +105,8 @@ enum NotificationJobType {
   AFTER_PARTY_NUDGE
   AFTER_PARTY_START
   AFTER_PARTY_CHAT_NUDGE
+  POST_CREATED
+  POST_COMMENT
 }
 
 enum NotificationJobStatus {
@@ -204,6 +206,7 @@ model Member {
   requestsDecided      AttendanceRequest[]    @relation("RequestDecider")
   attendanceChanges    AttendanceLog[]        @relation("AttendanceLogActor")
   pushSubscriptions    PushSubscription[]
+  notificationPreference NotificationPreference?
   unlinkLogs           AuthAccountUnlinkLog[] @relation("UnlinkLogMember")
   unlinkLogsActed      AuthAccountUnlinkLog[] @relation("UnlinkLogActor")
 
@@ -764,4 +767,15 @@ model PostRead {
   @@id([postId, memberId])
   @@index([memberId])
   @@map("post_read")
+}
+
+/// 단원이 공지와 소식 알림을 받을지. 행이 없으면 둘 다 받는다(기본값).
+model NotificationPreference {
+  memberId  String   @id @map("member_id") @db.Uuid
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  notice    Boolean  @default(true)
+  news      Boolean  @default(true)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("notification_preference")
 }

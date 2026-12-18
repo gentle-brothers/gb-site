@@ -19,6 +19,7 @@ import {
 import type { AuthUser } from '../common/current-user.decorator.js';
 import { PartGroupsService } from '../members/part-groups.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { PostNotificationsService } from './post-notifications.service.js';
 import { preparePostBody, type PostBody } from './post-body.js';
 import { canDelete, canEdit, canSee, canTarget, canWrite, isPostTarget, isStaff, visibleWhere } from './post-access.js';
 
@@ -50,6 +51,7 @@ export class PostsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly partGroups: PartGroupsService,
+    private readonly notifications: PostNotificationsService,
   ) {}
 
   /** 작성 화면의 선택지 */
@@ -127,6 +129,8 @@ export class PostsService {
       },
       select: { id: true },
     });
+    // 공지는 기본으로 알리고 소식은 쓴 사람이 고를 때만 알린다.
+    if (input.notify ?? input.kind === PostKind.NOTICE) await this.notifications.created(row.id);
     return this.detail(user, row.id);
   }
 

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/PageHeader'
 import { ContactSection } from '@/features/me/ContactSection'
 import { MyAttendanceCard } from '@/features/attendance/MyAttendanceCard'
+import { NoticePreferences } from '@/features/notifications/NoticePreferences'
 import { NotificationSettings } from '@/features/notifications/NotificationSettings'
 import { ApiError } from '@/lib/api'
 import type { ThemePreference } from '@/lib/theme'
@@ -85,6 +86,7 @@ export function MePage() {
           )}
 
           <NotificationSettings />
+          <NoticePreferences />
 
           {me && <ContactSection />}
         </div>

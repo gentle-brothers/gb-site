@@ -8,6 +8,8 @@ import {
   type PostKind,
 } from '@gentle-brothers/shared'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/components/ui/toast'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -70,6 +72,8 @@ export function PostForm({
   const [length, setLength] = useState<number | null>(null)
   const [scope, setScope] = useState<'ALL' | 'PARTS'>('ALL')
   const [partIds, setPartIds] = useState<string[]>([])
+  /** 알림 보내기. 안 건드리면 공지는 보내고 소식은 보내지 않는다. */
+  const [notifyChoice, setNotifyChoice] = useState<boolean | null>(null)
   const [errors, setErrors] = useState<Errors>({})
   const [message, setMessage] = useState<string | null>(null)
   const pending = create.isPending || update.isPending
@@ -119,6 +123,7 @@ export function PostForm({
       title,
       body,
       targetScope: scope,
+      notify: notifyChoice ?? effectiveKind === 'NOTICE',
       partIds: scope === 'PARTS' ? (isStaffWriter ? partIds : minePart ? [minePart.id] : []) : [],
     })
     if (!parsed.success) return showIssues(parsed.error.issues)
@@ -224,6 +229,26 @@ export function PostForm({
             <p className="text-caption text-muted-foreground">
               {KIND_LABEL[post.kind]}의 종류와 대상은 저장한 뒤에 바꿀 수 없어요.
             </p>
+          )}
+
+          {!post && (
+            <FormCard title="알림">
+              <Field orientation="horizontal">
+                <Checkbox
+                  id="post-notify"
+                  checked={notifyChoice ?? effectiveKind === 'NOTICE'}
+                  onCheckedChange={(checked) => setNotifyChoice(checked === true)}
+                />
+                <div className="flex flex-col">
+                  <FieldLabel htmlFor="post-notify">알림 보내기</FieldLabel>
+                  <FieldDescription>
+                    {effectiveKind === 'NOTICE'
+                      ? '공지 알림을 켜 둔 대상 단원에게 바로 가요. 끄면 알림 없이 올라가요.'
+                      : '소식 알림을 켜 둔 대상 단원에게 가요. 꼭 알려야 할 때만 켜 주세요.'}
+                  </FieldDescription>
+                </div>
+              </Field>
+            </FormCard>
           )}
 
           {message && <p role="alert" className="text-label text-destructive">{message}</p>}

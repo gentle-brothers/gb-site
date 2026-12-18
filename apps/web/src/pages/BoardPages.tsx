@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { Link, NavLink, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import type { PostKind } from '@gentle-brothers/shared'
+import { BellIcon, ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
@@ -9,6 +11,7 @@ import { useMe } from '@/features/auth/hooks'
 import { PostDetailView } from '@/features/posts/PostDetailView'
 import { PostForm } from '@/features/posts/PostForm'
 import { usePost, usePosts, useUnreadNoticeCount } from '@/features/posts/hooks'
+import { PreferenceSwitches } from '@/features/notifications/PreferenceSwitches'
 import { PostReaders } from '@/features/posts/PostReaders'
 import { PostList } from '@/features/posts/PostList'
 import { useMediaQuery } from '@/lib/useMediaQuery'
@@ -49,6 +52,32 @@ export function BoardScoresPage() {
       <BoardTabs />
       <p className="px-5 py-10 text-center text-label font-normal text-muted-foreground">악보는 준비 중이에요.</p>
     </>
+  )
+}
+
+/** 게시판 알림 설정. 평소에는 접어 두고 누르면 펼친다(내 정보의 설정과 같은 값). */
+function BoardAlerts() {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="border-b border-border bg-card px-5">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex min-h-11 w-full items-center justify-between text-label text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        <span className="flex items-center gap-1.5">
+          <BellIcon aria-hidden className="size-4" />
+          알림 설정
+        </span>
+        {open ? <ChevronUpIcon aria-hidden className="size-4" /> : <ChevronDownIcon aria-hidden className="size-4" />}
+      </button>
+      {open && (
+        <div className="pb-2">
+          <PreferenceSwitches idPrefix="board" describe={false} />
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -149,6 +178,7 @@ export function PostsPage() {
         }
       />
       <BoardTabs />
+      <BoardAlerts />
       {split && id ? (
         <ResizablePanelGroup orientation="horizontal" className="!h-auto border-b border-border">
           <ResizablePanel id="posts-list" defaultSize={420} minSize={340} groupResizeBehavior="preserve-pixel-size">

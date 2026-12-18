@@ -38,6 +38,8 @@ export const createPostSchema = z
       .array(z.uuid())
       .default([])
       .refine((ids) => new Set(ids).size === ids.length, { error: '같은 파트를 두 번 고를 수 없어요' }),
+    /** 알림을 보낼지. 생략하면 공지는 보내고 소식은 보내지 않는다. */
+    notify: z.boolean().optional(),
   })
   .refine((v) => v.kind !== 'NOTICE' || v.title.length > 0, {
     error: '공지는 제목을 입력해 주세요',

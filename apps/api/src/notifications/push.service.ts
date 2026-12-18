@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { PushMessage, PushSubscriptionInput } from '@gentle-brothers/shared';
+import type { NotificationPreferenceDto, PushMessage, PushSubscriptionInput } from '@gentle-brothers/shared';
 import webpush from 'web-push';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -34,6 +34,21 @@ export class PushService {
 
   publicKey() {
     return { publicKey: this.vapid()?.publicKey ?? null };
+  }
+
+  /** 공지와 소식 알림 수신 설정. 저장한 적이 없으면 둘 다 받는다. */
+  async preference(memberId: string): Promise<NotificationPreferenceDto> {
+    const row = await this.prisma.notificationPreference.findUnique({ where: { memberId } });
+    return { notice: row?.notice ?? true, news: row?.news ?? true };
+  }
+
+  async setPreference(memberId: string, value: NotificationPreferenceDto): Promise<NotificationPreferenceDto> {
+    await this.prisma.notificationPreference.upsert({
+      where: { memberId },
+      create: { memberId, ...value },
+      update: value,
+    });
+    return value;
   }
 
   /** 같은 기기(endpoint)를 다른 단원이 쓰면 지금 로그인한 단원의 것이 된다. */
