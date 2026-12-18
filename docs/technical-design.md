@@ -259,7 +259,7 @@ isTarget(event, member) =
 ## 7. 알림
 
 - 일정 생성/수정 시 `NotificationJob`을 만든다(10분 전, 지각 기준 시각).
-- Cloud Scheduler가 `/internal/jobs/run`(공유 비밀 헤더)을 호출해 `runAt <= now`인 작업을 처리한다. 무료 한도(Neon의 DB 깨어 있는 시간)를 아끼려고 호출은 모임이 있는 토요일 17~22시에 1분 간격으로 한정한다(아래 스케줄러 등록).
+- Cloud Scheduler가 `/internal/jobs/run`(공유 비밀 헤더)을 호출해 `runAt <= now`인 작업을 처리한다. 무료 한도(Neon의 DB 깨어 있는 시간)를 아끼려고 호출은 모임 시간대로 한정한다(아래 스케줄러 등록). 출석 알림은 모임 시각 전후에, 투표 재촉(시작 3일·1일 전)은 시작과 같은 시각에 나가므로 토요일 모임이면 수요일, 금요일 저녁에도 호출이 필요하다.
 - 일정을 만들면(한 명, 일괄 모두) 등록 알림은 스케줄러를 기다리지 않고 그 요청 안에서 바로 처리한다. 서버가 이미 깨어 있고, Cloud Run은 응답 뒤 CPU를 줄이므로 요청 안에서 끝까지 기다린다. 실패해도 일정 저장은 성공한다.
 - 같은 작업을 두 번 실행해도 알림이 한 번만 가도록 상태를 잠그고 처리한다.
   - 알림을 만드는 기능은 `NotificationQueue.register`로 유형별 handler를 등록하고 `schedule`로 예약한다. 대상과 문구는 보내는 시점에 handler가 만들고(그때 보낼 이유가 없으면 취소), 휴단·탈단·대상이 아닌 단원은 실행기가 한 번 더 거른다.
@@ -268,11 +268,13 @@ isTarget(event, member) =
 - 스케줄러 등록(M4 배포 때). 비밀 값은 api의 `INTERNAL_JOB_SECRET`과 같게 한다.
 
   ```bash
+  # 수·금·토 17~22시(Asia/Seoul)에 1분마다. 모임 요일이 바뀌면 요일만 고친다.
   gcloud scheduler jobs create http notification-jobs \
-    --location=asia-northeast3 --time-zone="Asia/Seoul" --schedule="* 17-21 * * 6" --http-method=POST \
+    --location=asia-northeast3 --time-zone="Asia/Seoul" --schedule="* 17-21 * * 3,5,6" --http-method=POST \
     --uri="https://<api 주소>/api/v1/internal/jobs/run" \
     --headers="X-Internal-Secret=<INTERNAL_JOB_SECRET>"
   ```
+  - 호출하지 않는 시간에 밀린 작업은 다음 호출 때 처리된다. 일정을 만들 때의 등록 알림은 위 스케줄과 무관하게 바로 나간다.
 - 웹 푸시는 VAPID 키를 쓰고, 만료된 구독(404, 410)은 지운다. 키(`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`)가 없으면 알림만 꺼지고 앱은 동작한다.
 - 구독 API: `GET /push/public-key`, `PUT`·`DELETE /push/subscription`, `POST /push/test`(내 기기에만). 신입도 쓴다. endpoint는 브라우저 푸시 서비스의 https 주소만 받는다(서버가 그 주소로 요청을 보내기 때문).
 - 발송 내용은 `PushMessage`(title, body, url)다. service worker는 vite-plugin-pwa(generateSW)가 만들고, 푸시 수신과 클릭 처리는 `apps/web/public/push-sw.js`에 있다. `/api` 이동은 service worker가 가로채지 않는다.

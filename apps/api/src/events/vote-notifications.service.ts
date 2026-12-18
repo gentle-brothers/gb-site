@@ -113,7 +113,8 @@ export class VoteNotificationsService implements OnModuleInit {
         },
         ...upcoming.flatMap((event) => this.reminders(event, now)),
       ]);
-      await this.runner.runDue(now);
+      const summary = await this.runner.runDue(now);
+      this.logger.log(`등록 알림 즉시 처리 (완료 ${summary.done}, 취소 ${summary.canceled}, 실패 ${summary.failed})`);
     });
   }
 

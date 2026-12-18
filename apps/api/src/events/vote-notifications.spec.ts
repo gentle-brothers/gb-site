@@ -17,7 +17,7 @@ describe('참석 투표 알림', () => {
     },
   };
   const queue = { register: vi.fn(), scheduleNew: vi.fn(), schedule: vi.fn(), cancelForEvent: vi.fn() };
-  const runner = { deliver: vi.fn(), runDue: vi.fn() };
+  const runner = { deliver: vi.fn(), runDue: vi.fn().mockResolvedValue({ done: 0, canceled: 0, failed: 0 }) };
   const push = { isConfigured: vi.fn() };
   const service = new VoteNotificationsService(prisma as never, queue as never, runner as never, push as never);
 
@@ -50,7 +50,7 @@ describe('참석 투표 알림', () => {
   });
 
   it('바로 보내다 실패해도 일정 만들기는 성공으로 둔다', async () => {
-    runner.runDue.mockRejectedValue(new Error('push down'));
+    runner.runDue.mockRejectedValueOnce(new Error('push down'));
     await expect(service.created([event()])).resolves.toBeUndefined();
   });
 
