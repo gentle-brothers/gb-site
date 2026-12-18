@@ -17,7 +17,7 @@ describe('참석 투표 알림', () => {
     },
   };
   const queue = { register: vi.fn(), scheduleNew: vi.fn(), schedule: vi.fn(), cancelForEvent: vi.fn() };
-  const runner = { deliver: vi.fn() };
+  const runner = { deliver: vi.fn(), runDue: vi.fn() };
   const push = { isConfigured: vi.fn() };
   const service = new VoteNotificationsService(prisma as never, queue as never, runner as never, push as never);
 
@@ -41,6 +41,22 @@ describe('참석 투표 알림', () => {
       'EVENT_CREATED:e', 'VOTE_REMINDER:e:1d', 'VOTE_REMINDER:f:3d', 'VOTE_REMINDER:f:1d',
     ]);
     expect(jobs[0]).not.toHaveProperty('eventId');
+  });
+
+  it('일정을 만들면 스케줄러를 기다리지 않고 바로 등록 알림을 처리한다', async () => {
+    await service.created([event()]);
+    expect(queue.scheduleNew).toHaveBeenCalledBefore(runner.runDue);
+    expect(runner.runDue).toHaveBeenCalledTimes(1);
+  });
+
+  it('바로 보내다 실패해도 일정 만들기는 성공으로 둔다', async () => {
+    runner.runDue.mockRejectedValue(new Error('push down'));
+    await expect(service.created([event()])).resolves.toBeUndefined();
+  });
+
+  it('지난 일정만 있으면 아무것도 보내지 않는다', async () => {
+    await service.created([event({ startsAt: new Date(Date.now() - HOUR) })]);
+    expect(runner.runDue).not.toHaveBeenCalled();
   });
 
   it('종일 일정의 사전 알림은 0시가 아니라 9시에 보낸다', async () => {

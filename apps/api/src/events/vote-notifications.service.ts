@@ -91,7 +91,11 @@ export class VoteNotificationsService implements OnModuleInit {
     this.queue.register('VOTE_REMINDER', (job) => this.reminderPlan(job));
   }
 
-  /** 새 일정의 알림 예약. 일괄 등록은 등록 알림 하나로 묶는다. */
+  /**
+   * 새 일정의 알림 예약. 일괄 등록은 등록 알림 하나로 묶는다.
+   * 일정을 만드는 중이면 서버가 이미 깨어 있으므로, 스케줄러를 기다리지 않고 등록 알림을 바로 보낸다.
+   * Cloud Run은 응답을 보낸 뒤 CPU를 줄이므로 요청 안에서 끝까지 기다린다.
+   */
   async created(events: Scheduled[]) {
     await this.safely(async () => {
       const now = new Date();
@@ -109,6 +113,7 @@ export class VoteNotificationsService implements OnModuleInit {
         },
         ...upcoming.flatMap((event) => this.reminders(event, now)),
       ]);
+      await this.runner.runDue(now);
     });
   }
 

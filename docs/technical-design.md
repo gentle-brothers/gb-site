@@ -259,7 +259,8 @@ isTarget(event, member) =
 ## 7. 알림
 
 - 일정 생성/수정 시 `NotificationJob`을 만든다(10분 전, 지각 기준 시각).
-- Cloud Scheduler가 1분마다 `/internal/jobs/run`(공유 비밀 헤더)을 호출해 `runAt <= now`인 작업을 처리한다.
+- Cloud Scheduler가 `/internal/jobs/run`(공유 비밀 헤더)을 호출해 `runAt <= now`인 작업을 처리한다. 무료 한도(Neon의 DB 깨어 있는 시간)를 아끼려고 호출은 모임이 있는 토요일 17~22시에 1분 간격으로 한정한다(아래 스케줄러 등록).
+- 일정을 만들면(한 명, 일괄 모두) 등록 알림은 스케줄러를 기다리지 않고 그 요청 안에서 바로 처리한다. 서버가 이미 깨어 있고, Cloud Run은 응답 뒤 CPU를 줄이므로 요청 안에서 끝까지 기다린다. 실패해도 일정 저장은 성공한다.
 - 같은 작업을 두 번 실행해도 알림이 한 번만 가도록 상태를 잠그고 처리한다.
   - 알림을 만드는 기능은 `NotificationQueue.register`로 유형별 handler를 등록하고 `schedule`로 예약한다. 대상과 문구는 보내는 시점에 handler가 만들고(그때 보낼 이유가 없으면 취소), 휴단·탈단·대상이 아닌 단원은 실행기가 한 번 더 거른다.
   - 일정 시각이 바뀌면 같은 `dedupeKey`로 다시 예약한다. 일정을 지우면 작업도 지워진다.
@@ -268,7 +269,7 @@ isTarget(event, member) =
 
   ```bash
   gcloud scheduler jobs create http notification-jobs \
-    --location=asia-northeast3 --schedule="* * * * *" --http-method=POST \
+    --location=asia-northeast3 --time-zone="Asia/Seoul" --schedule="* 17-21 * * 6" --http-method=POST \
     --uri="https://<api 주소>/api/v1/internal/jobs/run" \
     --headers="X-Internal-Secret=<INTERNAL_JOB_SECRET>"
   ```
