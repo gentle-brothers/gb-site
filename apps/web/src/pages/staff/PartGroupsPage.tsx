@@ -1,4 +1,22 @@
 import { Link, useSearchParams } from 'react-router'
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core'
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import { GripVerticalIcon } from 'lucide-react'
 import type { PartGroupMember, PartGroupSummary } from '@gentle-brothers/shared'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -9,6 +27,55 @@ import { cn } from '@/lib/utils'
 
 const namesOf = (parts: PartGroupMember[]) =>
   parts.map((part) => (part.isActive ? part.name : `${part.name}(비공개)`)).join(', ')
+
+function GroupItem({
+  group,
+  open,
+  disabled,
+  onOpen,
+}: {
+  group: PartGroupSummary
+  open: boolean
+  disabled: boolean
+  onOpen: (id: string) => void
+}) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
+    useSortable({ id: group.id, disabled })
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={cn(
+        'flex items-center gap-1 border bg-card py-3 pr-4',
+        open ? 'border-highlight shadow-[inset_3px_0_0_var(--highlight)]' : 'border-border',
+        isDragging && 'relative z-10 border-highlight',
+      )}
+    >
+      <button
+        type="button"
+        ref={setActivatorNodeRef}
+        {...attributes}
+        {...listeners}
+        aria-label={`${group.name} 순서 바꾸기`}
+        // 손잡이를 끄는 동안 화면이 스크롤되지 않게 한다.
+        className="flex size-11 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground active:cursor-grabbing"
+      >
+        <GripVerticalIcon aria-hidden className="size-5" />
+      </button>
+      <button
+        type="button"
+        aria-current={open ? 'true' : undefined}
+        onClick={() => onOpen(group.id)}
+        className="flex min-h-11 min-w-0 flex-1 flex-col justify-center text-left"
+      >
+        <span className="text-body font-bold">{group.name}</span>
+        <span className="text-caption font-normal text-muted-foreground">
+          {namesOf(group.parts) || '포함한 파트가 없어요'}
+        </span>
+      </button>
+    </li>
+  )
+}
 
 function CustomList({
   groups,
@@ -21,10 +88,16 @@ function CustomList({
 }) {
   const reorder = useReorderPartGroups()
 
-  const move = (index: number, delta: number) => {
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
+  const nameOf = (id: string | number) => groups.find((group) => group.id === id)?.name ?? '묶음'
+
+  const drop = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return
     const ids = groups.map((group) => group.id)
-    ids.splice(index + delta, 0, ...ids.splice(index, 1))
-    reorder.mutate(ids)
+    reorder.mutate(arrayMove(ids, ids.indexOf(String(active.id)), ids.indexOf(String(over.id))))
   }
 
   return (
@@ -34,39 +107,36 @@ function CustomList({
           순서를 바꾸지 못했어요. 최신 목록으로 다시 불러왔어요.
         </p>
       )}
-      <ul className="flex flex-col gap-2.5">
-        {groups.map((group, index) => (
-          <li
-            key={group.id}
-            className={cn(
-              'flex items-center gap-2 border bg-card py-3 pr-3',
-              group.id === openId ? 'border-highlight shadow-[inset_3px_0_0_var(--highlight)]' : 'border-border',
-            )}
-          >
-            <button
-              type="button"
-              aria-current={group.id === openId ? 'true' : undefined}
-              onClick={() => onOpen(group.id)}
-              className="flex min-h-11 min-w-0 flex-1 flex-col justify-center pl-4 text-left"
-            >
-              <span className="text-body font-bold">{group.name}</span>
-              <span className="text-caption font-normal text-muted-foreground">
-                {namesOf(group.parts) || '포함한 파트가 없어요'}
-              </span>
-            </button>
-            {index > 0 && (
-              <Button variant="outline" size="icon" aria-label={`${group.name} 위로 옮기기`} disabled={reorder.isPending} onClick={() => move(index, -1)}>
-                ↑
-              </Button>
-            )}
-            {index < groups.length - 1 && (
-              <Button variant="outline" size="icon" aria-label={`${group.name} 아래로 옮기기`} disabled={reorder.isPending} onClick={() => move(index, 1)}>
-                ↓
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragEnd={drop}
+        accessibility={{
+          screenReaderInstructions: {
+            draggable: '스페이스를 눌러 묶음을 잡고, 위아래 화살표로 옮긴 뒤 스페이스를 눌러 놓아요. 취소는 Esc.',
+          },
+          announcements: {
+            onDragStart: ({ active }) => `${nameOf(active.id)} 잡음`,
+            onDragOver: ({ active, over }) => (over ? `${nameOf(active.id)}, ${nameOf(over.id)} 자리` : undefined),
+            onDragEnd: ({ active }) => `${nameOf(active.id)} 놓음`,
+            onDragCancel: ({ active }) => `${nameOf(active.id)} 옮기기 취소`,
+          },
+        }}
+      >
+        <SortableContext items={groups.map((group) => group.id)} strategy={verticalListSortingStrategy}>
+          <ul className="flex flex-col gap-2.5">
+            {groups.map((group) => (
+              <GroupItem
+                key={group.id}
+                group={group}
+                open={group.id === openId}
+                disabled={reorder.isPending}
+                onOpen={onOpen}
+              />
+            ))}
+          </ul>
+        </SortableContext>
+      </DndContext>
     </>
   )
 }

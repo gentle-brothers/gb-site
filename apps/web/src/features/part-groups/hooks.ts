@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { UpdatePartGroupRequest } from '@gentle-brothers/shared'
+import type { PartGroupList, UpdatePartGroupRequest } from '@gentle-brothers/shared'
 import {
   createPartGroup,
   deletePartGroup,
@@ -38,9 +38,17 @@ export function useDeletePartGroup() {
 }
 
 export function useReorderPartGroups() {
+  const queryClient = useQueryClient()
   const invalidate = useInvalidatePartGroups()
   return useMutation({
     mutationFn: reorderPartGroups,
+    // 놓은 자리에 바로 보이도록 먼저 바꿔 둔다.
+    onMutate: async (ids: string[]) => {
+      await queryClient.cancelQueries({ queryKey: partGroupsQueryKey })
+      queryClient.setQueryData<PartGroupList>(partGroupsQueryKey, (data) =>
+        data && { ...data, custom: ids.flatMap((id) => data.custom.find((group) => group.id === id) ?? []) },
+      )
+    },
     // 실패해도(목록이 바뀐 경우 등) 서버 기준으로 다시 맞춘다.
     onSettled: invalidate,
   })
