@@ -3,6 +3,7 @@ import type {
   PostDetailDto,
   PostFormOptions,
   PostKind,
+  PostHomeDto,
   PostListPage,
   PostReadsDto,
   UpdatePostRequest,
@@ -32,3 +33,4 @@ export const updatePost = (id: string, body: UpdatePostRequest) =>
 export const deletePost = (id: string) => api<void>(`/posts/${id}`, { method: 'DELETE' })
 export const markPostRead = (id: string) => api<void>(`/posts/${id}/read`, { method: 'POST' })
 export const getPostReads = (id: string) => api<PostReadsDto>(`/posts/${id}/reads`)
+export const getPostsHome = () => api<PostHomeDto>('/posts/home')

@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { PostKind, UpdatePostRequest } from '@gentle-brothers/shared'
-import { createPost, deletePost, getPost, getPostFormOptions, getPostReads, getPosts, markPostRead, updatePost } from './api'
+import { createPost, deletePost, getPost, getPostFormOptions, getPostsHome, getPostReads, getPosts, markPostRead, updatePost } from './api'
 
 export const postsQueryKey = ['posts'] as const
 
@@ -11,6 +11,15 @@ export function usePosts(kind?: PostKind) {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   })
+}
+
+/** 홈 최근 공지 카드와 탭의 안 읽음 표시. 앱을 다시 볼 때 갱신된다. */
+export function usePostsHome() {
+  return useQuery({ queryKey: [...postsQueryKey, 'home'], queryFn: getPostsHome, staleTime: 30_000 })
+}
+
+export function useUnreadNoticeCount() {
+  return usePostsHome().data?.unreadCount ?? 0
 }
 
 export function usePost(id: string | undefined) {
@@ -65,6 +74,7 @@ export function useMarkRead() {
     onSuccess: (_, id) =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: [...postsQueryKey, 'list'] }),
+        queryClient.invalidateQueries({ queryKey: [...postsQueryKey, 'home'] }),
         queryClient.invalidateQueries({ queryKey: [...postsQueryKey, 'reads', id] }),
       ]),
   })

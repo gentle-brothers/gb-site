@@ -140,3 +140,11 @@ export interface PostReadsDto {
   reads: PostReaderDto[];
   unread: PostReaderDto[] | null;
 }
+
+/** 홈 최근 공지 카드와 하단 탭의 안 읽음 표시(HOME-01). */
+export interface PostHomeDto {
+  /** 내가 아직 열어 보지 않은 공지 수 */
+  unreadCount: number;
+  /** 내가 볼 수 있는 가장 최근 공지. 없으면 null */
+  latestNotice: PostSummaryDto | null;
+}

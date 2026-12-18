@@ -6,6 +6,7 @@ import {
   LogOut,
 } from 'lucide-react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
+import { useUnreadNoticeCount } from '@/features/posts/hooks'
 import { useLogout } from '@/features/auth/hooks'
 import { useManageMenuOpen, useSidebarCollapsed } from '@/features/layout/useSidebarCollapsed'
 import { cn } from '@/lib/utils'
@@ -34,6 +35,7 @@ export function StaffSidebar({ items }: { items: NavItem[] }) {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const logout = useLogout()
+  const unreadNotices = useUnreadNoticeCount()
   const inManage = pathname === MANAGE_PATH || manageItems.some((item) => pathname.startsWith(item.to))
 
   const top = (extra: string) =>
@@ -115,8 +117,16 @@ export function StaffSidebar({ items }: { items: NavItem[] }) {
           }
           return (
             <NavLink key={item.to} to={item.to} end={item.to === '/'} title={collapsed ? item.label : undefined} className={top('')}>
-              <Icon to={item.to} />
+              <span className="relative flex">
+                <Icon to={item.to} />
+                {item.to === '/board' && unreadNotices > 0 && collapsed && (
+                  <span role="img" aria-label="안 읽은 공지 있음" className="absolute -top-0.5 -right-1 size-2.5 rounded-full bg-destructive" />
+                )}
+              </span>
               {item.label}
+              {item.to === '/board' && unreadNotices > 0 && !collapsed && (
+                <span role="img" aria-label="안 읽은 공지 있음" className="size-2.5 rounded-full bg-destructive" />
+              )}
             </NavLink>
           )
         })}

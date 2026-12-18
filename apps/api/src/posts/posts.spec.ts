@@ -17,7 +17,7 @@ const row = (over: object = {}) => ({
 });
 
 describe('공지와 소식', () => {
-  const post = { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() };
+  const post = { findFirst: vi.fn(), count: vi.fn(), findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() };
   const part = { findMany: vi.fn(), findUnique: vi.fn(), count: vi.fn() };
   const postRead = { createMany: vi.fn() };
   const member = { findMany: vi.fn() };
@@ -215,6 +215,26 @@ describe('공지와 소식', () => {
         row({ kind: 'NEWS', targetScope: 'PARTS', targetParts: [{ part: { id: 'cello', name: '첼로', sortOrder: 4 } }] }),
       );
       await expect(service.remove(user(), 'p1')).rejects.toMatchObject({ status: 404 });
+    });
+  });
+
+  describe('홈 요약', () => {
+    it('가장 최근 공지와 안 읽은 수를 준다', async () => {
+      post.findFirst.mockResolvedValue(row({ id: 'p9' }));
+      post.count.mockResolvedValue(3);
+      const home = await service.home(user());
+      expect(home.unreadCount).toBe(3);
+      expect(home.latestNotice).toMatchObject({ id: 'p9', unread: true });
+      expect(post.findFirst.mock.calls[0]![0].where.AND).toContainEqual({ kind: 'NOTICE' });
+      const where = post.count.mock.calls[0]![0].where;
+      expect(where).toMatchObject({ kind: 'NOTICE', authorId: { not: 'm1' }, reads: { none: { memberId: 'm1' } } });
+      expect(where.OR).toContainEqual({ targetParts: { some: { partId: 'flute' } } });
+    });
+
+    it('공지가 없으면 latestNotice가 null', async () => {
+      post.findFirst.mockResolvedValue(null);
+      post.count.mockResolvedValue(0);
+      await expect(service.home(user())).resolves.toEqual({ unreadCount: 0, latestNotice: null });
     });
   });
 

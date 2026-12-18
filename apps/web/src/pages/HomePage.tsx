@@ -10,6 +10,7 @@ import { NotificationPrompt } from '@/features/notifications/NotificationPrompt'
 import { useEvent, useEvents } from '@/features/events/hooks'
 import { monthRange, shiftMonth, todayKst } from '@/features/events/month'
 import { EventGroup } from '@/features/home/EventGroup'
+import { HomeNoticeCard } from '@/features/home/HomeNoticeCard'
 import { HomeHero } from '@/features/home/HomeHero'
 import { pickHome } from '@/features/home/pick'
 import { isStaffRole } from '@/app/navItems'
@@ -66,6 +67,7 @@ export function HomePage() {
                 다가오는 모임이 없어요
               </p>
             )}
+            <HomeNoticeCard />
             <EventGroup title="다른 연습" events={rehearsals} openId={openId} onOpen={setOpenId} />
             <EventGroup title="연주회 · MT" events={others} showType openId={openId} onOpen={setOpenId} />
           </div>

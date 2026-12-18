@@ -8,7 +8,7 @@ import { isNewMember, isStaffRole } from '@/app/navItems'
 import { useMe } from '@/features/auth/hooks'
 import { PostDetailView } from '@/features/posts/PostDetailView'
 import { PostForm } from '@/features/posts/PostForm'
-import { usePost, usePosts } from '@/features/posts/hooks'
+import { usePost, usePosts, useUnreadNoticeCount } from '@/features/posts/hooks'
 import { PostReaders } from '@/features/posts/PostReaders'
 import { PostList } from '@/features/posts/PostList'
 import { useMediaQuery } from '@/lib/useMediaQuery'
@@ -17,19 +17,25 @@ import { cn } from '@/lib/utils'
 /** 게시판 위쪽 탭: 악보 | 공지·소식. 신입은 악보를 쓸 수 없어 탭 없이 공지·소식만 본다. */
 function BoardTabs() {
   const { data: me } = useMe()
+  const unread = useUnreadNoticeCount()
   if (isNewMember(me)) return null
-  const tab = (to: string, label: string) => (
+  const tab = (to: string, label: string, count = 0) => (
     <NavLink
       to={to}
       className="flex h-12 items-center justify-center border-b-[3px] border-transparent text-body font-medium text-muted-foreground aria-[current=page]:border-primary aria-[current=page]:font-extrabold aria-[current=page]:text-foreground"
     >
       {label}
+      {count > 0 && (
+        <span aria-label={`안 읽은 공지 ${count}개`} className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center bg-destructive px-1.5 text-caption font-extrabold text-background">
+          {count}
+        </span>
+      )}
     </NavLink>
   )
   return (
     <nav aria-label="게시판 구분" className="grid grid-cols-2 border-b border-border bg-card">
       {tab('/board/scores', '악보')}
-      {tab('/board/posts', '공지·소식')}
+      {tab('/board/posts', '공지·소식', unread)}
     </nav>
   )
 }

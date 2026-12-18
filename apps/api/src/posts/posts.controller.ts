@@ -25,6 +25,11 @@ export class PostsController {
     return this.posts.formOptions(user);
   }
 
+  @Get('home')
+  home(@CurrentUser() user: AuthUser) {
+    return this.posts.home(user);
+  }
+
   @Get()
   list(@CurrentUser() user: AuthUser, @Query({ schema: postListQuerySchema }) query: PostListQuery) {
     return this.posts.list(user, query);

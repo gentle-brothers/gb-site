@@ -9,6 +9,7 @@ import {
   type PostDetailDto,
   type PostFormOptions,
   type PostListPage,
+  type PostHomeDto,
   type PostListQuery,
   type PostReaderDto,
   type PostReadsDto,
@@ -63,6 +64,29 @@ export class PostsService {
     }
     const mine = user.partId ? await this.prisma.part.findUnique({ where: { id: user.partId }, select }) : null;
     return { canWriteNotice: false, parts: mine ? [mine] : [], groups: [] };
+  }
+
+  /** 홈 카드와 탭 표시. 안 읽음은 목록의 unread와 같은 기준(내가 대상인 남의 공지 중 읽지 않은 것)이다. */
+  async home(user: AuthUser): Promise<PostHomeDto> {
+    const [latest, unreadCount] = await Promise.all([
+      this.prisma.post.findFirst({
+        where: { AND: [visibleWhere(user), { kind: PostKind.NOTICE }] },
+        orderBy: { id: 'desc' },
+        include: include(user.id),
+      }),
+      this.prisma.post.count({
+        where: {
+          kind: PostKind.NOTICE,
+          authorId: { not: user.id },
+          OR: [
+            { targetScope: 'ALL' },
+            ...(user.partId ? [{ targetParts: { some: { partId: user.partId } } }] : []),
+          ],
+          reads: { none: { memberId: user.id } },
+        },
+      }),
+    ]);
+    return { unreadCount, latestNotice: latest ? this.summary(user, latest) : null };
   }
 
   async list(user: AuthUser, query: PostListQuery): Promise<PostListPage> {
