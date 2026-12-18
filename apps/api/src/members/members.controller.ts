@@ -14,7 +14,6 @@ import { MemberManagementService } from './member-management.service.js';
 
 /**
  * 단원 관리 (ST-02). 운영진 이상만 쓰고, 앱 권한(role)은 여기서 바꿀 수 없다(관리자 전용 AD-01).
- * `members/registrations`(단원 등록)가 먼저 등록돼 있어 `:id`와 겹치지 않는다.
  */
 @Roles(Role.STAFF)
 @Controller('members')

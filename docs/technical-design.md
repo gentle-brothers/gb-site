@@ -240,20 +240,18 @@ isTarget(event, member) =
 
 - 구현(`PromotionsService`): 입장, 임시 출석 승인, 운영진 수정 뒤에 `check(memberId)`를 부른다. `promotionSuggestedAt`이 비어 있을 때만 채우고 `PROMOTION_SUGGESTED`를 예약한다(운영진 전원). `GET /promotions`, `POST /promotions/:memberId/approve|defer`(운영진). 승인은 신분을 REGULAR로 바꾸고 상태 이력을 남긴다.
 
-### 6.2 단원 등록과 과거 출석, 연도별 점수
+### 6.2 과거 출석, 연도별 점수
+
+- 별도 단원 등록 API는 없다(`/members/registrations` 제거). 초대(`/invites`)가 단원을 만든다.
 
 - 단원 상태를 LEFT로 바꾸면 그 단원의 리프레시 토큰을 모두 폐기하고, 인증 가드가 LEFT 단원을 거절한다. 로그인 수단 해제는 `AuthAccount` 행 삭제이며 해제 사실을 이력에 남긴다.
 
-- 파트(`Part`)에는 악기군 `section`(금관악기, 목관악기, 현악기, 퍼커션·피아노, 지휘, 비어 있을 수 있음)을 둔다. 단원 등록 화면이 파트를 악기군별 선택칩으로 묶어 보여 줄 때 쓰고, 비어 있는 파트는 "기타"로 묶는다. 파트 추가와 수정(ST-10)에서 지정한다. 기본 파트의 악기군은 마이그레이션과 시드가 채운다.
-- 입단 시점은 `joinedYear`와 `joinedMonth`(1~12, 선택)로 저장한다. 단원 등록과 초대는 둘 다 채운다. 일괄 등록의 입단년월은 `2023-03`, `2023.3`, `2023년 3월`, `202303` 모양을 읽는다.
-- 단원 등록(ST-11)과 일괄 등록(ST-12)은 status=ACTIVE, 로그인 수단 없는 단원을 만든다. 운영진 이상만 쓰며 엔드포인트는 `POST /members/registrations`(한 명), `GET /members/registrations/duplicates?name=&partId=`(중복 확인), `POST /members/registrations/bulk`(일괄, `dryRun`)이다. 앞으로 만들 `GET /members/:id`와 겹치지 않도록 `registrations` 아래에 둔다.
+- 파트(`Part`)에는 악기군 `section`(금관악기, 목관악기, 현악기, 퍼커션·피아노, 지휘, 비어 있을 수 있음)을 둔다. 초대와 단원 수정 화면이 파트를 악기군별 선택칩으로 묶어 보여 줄 때 쓰고, 비어 있는 파트는 "기타"로 묶는다. 파트 추가와 수정(ST-10)에서 지정한다. 기본 파트의 악기군은 마이그레이션과 시드가 채운다.
+- 입단 시점은 `joinedYear`와 `joinedMonth`(1~12, 선택)로 저장한다. 초대는 이번 달로 채우고 단원 수정에서 고친다.
 - 단원 관리(ST-02, 운영진 이상): `GET /members`(목록. `q`, `partId`, `memberType`, `status`(쉼표로 여러 개, 비우면 활동+휴단)와 상태별 건수), `GET /members/:id`(상세. 전화번호 복호화, 로그인 수단, 과거 출석 날짜, 연도별 점수), `PATCH /members/:id`(보낸 항목만 수정. `role`과 `status`는 받지 않는다(앱 권한은 AD-01), 과거 출석 날짜와 연도별 점수는 보내면 그 목록으로 통째로 바꿈), `POST /members/:id/status`(활동, 휴단, 탈단), `DELETE /members/:id/auth-accounts/:accountId`(로그인 수단 해제).
 - 이름 검색은 `matchesKoreanName`(초성, 혼합, 입력 중 글자)으로 서버에서 거른다. 이전에 병합으로 끝난 단원(`mergedIntoId`)은 목록과 상세에서 제외한다.
 - 탈단으로 바꾸면 리프레시 토큰을 모두 폐기하고, 인증 가드가 요청마다 상태를 보므로 남은 액세스 토큰도 바로 막힌다. 로그인 수단을 해제하면 세션도 폐기하고 `auth_account_unlink_log`에 누가 어느 수단을 해제했는지 남긴다(계정 식별자는 남기지 않는다).
 - 파트장은 파트마다 활동, 휴단 단원 한 명이다. 이미 있으면 409 `PART_LEADER_TAKEN`(`details.leaderName`)이고, 기존 파트장을 먼저 해제해야 한다. 탈단 단원은 세지 않는다.
-- 중복은 같은 이름(대소문자 무시)과 같은 파트에 ACTIVE, ON_LEAVE, LEFT 단원이 있는 경우다. 병합되어 끝난 단원(`mergedIntoId`)은 세지 않는다. 한 명 등록은 중복이면 409 `MEMBER_DUPLICATE`(`details.duplicates`)를 돌려주고, 운영진이 확인한 뒤 `allowDuplicate: true`로 다시 보내면 등록한다. 일괄 등록은 중복을 건너뛴다.
-- 일괄 등록은 한 번에 최대 200행(넘으면 400 `BULK_TOO_MANY_ROWS`)이다. web이 붙여넣은 글이나 CSV를 읽어 칸 문자열 그대로 보내고, 서버가 행마다 검증해서 정상 행만 한 트랜잭션으로 저장한다. 파트는 파트 이름과 일치해야 하며 비공개(isActive=false) 파트도 허용한다(응답 `note: '비공개 파트'`). 같은 파일 안에서 같은 이름과 파트가 또 나오면 뒤쪽 행을 중복으로 본다. 응답에 행별 결과(OK, DUPLICATE, ERROR와 이유)를 돌려주고, 이유에는 전화번호와 카카오톡 ID 값을 넣지 않는다. `dryRun: true`면 저장 없이 결과만 돌려준다(미리보기). 같은 요청을 다시 보내도 중복이 생기지 않는다. 동시에 두 번 보내도 중복이 생기지 않도록 확인과 저장을 `pg_advisory_xact_lock` 안에서 한다.
-- 양식 CSV와 결과 CSV는 web이 만든다. 결과 CSV에는 연락처를 넣지 않고, 엑셀 수식으로 읽힐 수 있는 칸에는 작은따옴표를 붙인다. 한국어 엑셀의 CSV는 EUC-KR인 경우가 많아 UTF-8로 읽다가 깨지면 EUC-KR로 다시 읽는다.
 - 과거 출석은 `LegacyAttendance`에 날짜만 저장한다. 정단원 조건 횟수는 `Attendance`(연습 출석, 지각, 조퇴)와 `LegacyAttendance`를 더해 센다. `MemberActivityService.countPromotionAttendance`가 이 합계를 돌려주며, `Attendance` 모델이 생기기 전에는 과거 출석만 센다. 출석 모델을 만드는 작업에서 앱 출석 횟수를 더해야 한다.
 - 앱 도입 전 연도별 점수는 `LegacyYearScore`에 저장하고 단원 상세에만 보여 준다. 연도별 통계 API는 `Attendance`에서 계산한 값만 돌려준다.
 - 연도별 출석 점수는 `Attendance.score`를 일정 시작 시각(Asia/Seoul)의 연도별로 합해서 구한다. `Attendance` 기록은 지우지 않으므로 해마다 값이 남고, 탈단 뒤 연락처를 지워도 이름과 연도별 점수는 남는다. 연도별 합계는 정책이 바뀌어 재계산되면 함께 바뀐다.

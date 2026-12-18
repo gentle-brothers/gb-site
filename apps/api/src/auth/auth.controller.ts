@@ -6,6 +6,7 @@ import {
   Controller,
   Get,
   HttpCode,
+  Patch,
   NotFoundException,
   Post,
   Put,
@@ -19,6 +20,7 @@ import {
   ApiErrorCode,
   AuthProvider,
   MemberStatus,
+  contactSchema,
   onboardingSchema,
   redeemInviteSchema,
   type RedeemInviteRequest,
@@ -185,6 +187,15 @@ export class AuthController {
     @Body({ schema: onboardingSchema }) body: z.output<typeof onboardingSchema>,
   ) {
     await this.invites.completeOnboarding(user.id, body);
+  }
+
+  @Patch('profile')
+  @HttpCode(204)
+  async updateContact(
+    @CurrentUser() user: AuthUser,
+    @Body({ schema: contactSchema }) body: z.output<typeof contactSchema>,
+  ) {
+    await this.invites.updateContact(user.id, body);
   }
 
   @Get('me')

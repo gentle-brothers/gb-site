@@ -11,7 +11,7 @@ import { SHEET_ON_MOBILE } from './dialogClass'
 import { useInviteMany } from './hooks'
 import { MemberTypeToggle } from './MemberTypeToggle'
 import { copyInvite } from './message'
-import { PartSelect } from './PartSelect'
+import { PartSelect, type PartSelectItem } from './PartSelect'
 
 interface Row {
   key: number
@@ -29,7 +29,7 @@ interface Made {
 const filled = (row: Row) => Boolean(row.name.trim() || row.partId)
 
 /** 여러 명 초대. 그리드에서 이름을 적고, 골라서 파트를 한 번에 바꾼다. */
-export function BulkInviteDialog({ parts, onClose }: { parts: { id: string; name: string }[]; onClose: () => void }) {
+export function BulkInviteDialog({ parts, onClose }: { parts: PartSelectItem[]; onClose: () => void }) {
   const nextKey = useRef(1)
   const blank = (): Row => ({ key: nextKey.current++, name: '', partId: '', checked: false })
   const [rows, setRows] = useState<Row[]>(() => [{ key: 0, name: '', partId: '', checked: false }])

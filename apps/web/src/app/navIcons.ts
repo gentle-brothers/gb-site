@@ -12,7 +12,6 @@ import {
   Settings2,
   SlidersHorizontal,
   Ticket,
-  UserPlus,
   Users,
   type LucideIcon,
 } from 'lucide-react'
@@ -26,7 +25,6 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   '/me': CircleUserRound,
   '/staff/invites': Ticket,
   '/staff/members': Users,
-  '/staff/members/new': UserPlus,
   '/staff/promotions': BadgeCheck,
   '/staff/parts': AudioLines,
   '/attendance-requests': ClipboardCheck,

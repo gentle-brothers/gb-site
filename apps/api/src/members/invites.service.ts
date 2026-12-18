@@ -13,6 +13,7 @@ import {
   todayKst,
   type InviteDto,
   type InviteListItem,
+  type contactSchema,
   type onboardingSchema,
   type AuthProvider,
   type OnboardingInfo,
@@ -255,6 +256,17 @@ export class InvitesService implements OnModuleInit {
       throw new ConflictException({ code: ApiErrorCode.MEMBER_STATE_INVALID, message: '이미 작성을 마쳤어요' });
     }
     await this.joined(memberId);
+  }
+
+  /** 내 연락처(카카오톡 ID, 전화번호)를 고친다. 전화번호를 비우면 있던 값을 둔다. */
+  async updateContact(memberId: string, input: z.output<typeof contactSchema>) {
+    await this.prisma.member.update({
+      where: { id: memberId },
+      data: {
+        kakaoTalkId: input.kakaoTalkId,
+        ...(input.phone ? { phoneEncrypted: this.cipher.encrypt(input.phone) } : {}),
+      },
+    });
   }
 
   /** 운영진에게 가입을 알린다. 예약에 실패해도 가입은 성공으로 둔다. */

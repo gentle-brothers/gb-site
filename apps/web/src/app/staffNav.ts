@@ -25,11 +25,6 @@ export const manageGroups: ManageGroup[] = [
         description: '검색, 수정, 휴단과 탈단',
       },
       {
-        label: '단원 등록',
-        to: '/staff/members/new',
-        description: '한 명씩, CSV로 여러 명',
-      },
-      {
         label: '정단원 전환',
         to: '/staff/promotions',
         description: '제안 확인, 변경, 보류',

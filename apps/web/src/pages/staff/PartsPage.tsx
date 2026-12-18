@@ -436,7 +436,7 @@ function PartDialog({
                 ))}
               </SelectContent>
             </Select>
-            <DialogDescription>단원 등록에서 파트를 악기군별로 묶어 보여 줘요.</DialogDescription>
+            <DialogDescription>초대와 단원 수정에서 파트를 악기군별로 묶어 보여 줘요.</DialogDescription>
           </div>
 
           {part && (

@@ -50,8 +50,6 @@ export const ApiErrorCode = {
   PART_NOT_AVAILABLE: 'PART_NOT_AVAILABLE',
   /** 같은 이름과 파트의 단원이 이미 있다. 그래도 등록하려면 allowDuplicate를 켠다. details.duplicates에 기존 단원이 있다. */
   MEMBER_DUPLICATE: 'MEMBER_DUPLICATE',
-  /** 일괄 등록이 한 번에 받을 수 있는 행 수를 넘었다. */
-  BULK_TOO_MANY_ROWS: 'BULK_TOO_MANY_ROWS',
   /** 파트장이 자기 파트가 아닌 다른 파트의 데이터에 접근했다. */
   PART_SCOPE_FORBIDDEN: 'PART_SCOPE_FORBIDDEN',
   /** 같은 파트에 이미 파트장이 있다. details.leaderName에 이름이 있다. */

@@ -13,15 +13,13 @@ import { PartGroupsController } from './part-groups.controller.js';
 import { PartGroupsService } from './part-groups.service.js';
 import { PartsController } from './parts.controller.js';
 import { PartsService } from './parts.service.js';
-import { RegistrationController } from './registration.controller.js';
-import { RegistrationService } from './registration.service.js';
+import { MemberInviteService } from './member-invite.service.js';
 
 @Module({
   imports: [NotificationsModule],
   controllers: [
     PartsController,
     PartGroupsController,
-    RegistrationController,
     MembersController,
     PromotionsController,
     InvitesController,
@@ -30,7 +28,7 @@ import { RegistrationService } from './registration.service.js';
     MembersService,
     PartsService,
     PartGroupsService,
-    RegistrationService,
+    MemberInviteService,
     MemberManagementService,
     MemberActivityService,
     PhoneCipher,
