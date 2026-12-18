@@ -33,7 +33,7 @@ export function HomePage() {
       <section className="bg-hero px-5 pb-5 text-hero-foreground">
         <div className="flex h-14 items-center justify-between text-caption text-hero-muted">
           <span className="font-semibold tracking-widest">GENTLE BROTHERS</span>
-          <span>{me?.name}님</span>
+          <span>{[me?.name && `${me.name}님`, me?.partName].filter(Boolean).join(' · ')}</span>
         </div>
         {hero ? (
           <HomeHero event={hero} detail={detail.data} isToday={isToday} />
