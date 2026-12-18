@@ -36,7 +36,7 @@ const STATUS_ITEMS: Record<string, string> = {
   ON_LEAVE: '휴단',
   LEFT: '탈단',
 }
-const TYPE_ITEMS: Record<string, string> = { [ALL]: '신분 전체', ...MEMBER_TYPE_LABEL }
+const TYPE_ITEMS: Record<string, string> = { [ALL]: '분류 전체', ...MEMBER_TYPE_LABEL }
 
 const positionText = (m: MemberListItem) =>
   m.isPartLeader ? '파트장' : POSITION_LABEL[m.position]
