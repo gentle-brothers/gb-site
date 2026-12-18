@@ -58,6 +58,14 @@ erDiagram
   Attendance ||--o| AttendanceRequest : may_have
   Attendance ||--o{ AttendanceLog : changes
   Member ||--o{ PushSubscription : has
+  Member ||--o{ Post : writes
+  Post ||--o{ PostTargetPart : targets
+  Part ||--o{ PostTargetPart : targeted_by
+  Post ||--o{ PostRead : read_by
+  Post ||--o{ PostReaction : has
+  Post ||--o{ PostComment : has
+  Post ||--o{ PostImage : has
+  Member ||--o| NotificationPreference : sets
 ```
 
 | 모델 | 주요 필드 | 비고 |
@@ -84,6 +92,13 @@ erDiagram
 | Piece | concertId, title, composer, half, sortOrder | half는 1부(1), 2부(2). 더 나뉘게 되면 구조를 바꾼다. 일정에서 고른 곡은 삭제하지 않는다(409 `PIECE_IN_USE`) |
 | EventPiece | eventId, pieceId, segment | 곡을 골라 연습하는 일정의 연습곡. segment는 1부(1), 2부(2)이고 나누지 않은 연습은 1. 런쓰루(`runThrough`, 2부는 `secondRunThrough`)는 곡을 저장하지 않는다 |
 | EventSegmentPart | eventId, segment, partId | 1부·2부로 나눈 연습에서 그 부의 참석 파트. 행이 없으면 대상 전체 |
+| Post | kind(NOTICE, NEWS), title(소식은 비어 있을 수 있음), body, authorId, targetScope(ALL, PARTS), notifiedAt, editedAt, createdAt | 공지와 소식을 한 표에 둔다. 읽음 기록은 kind=NOTICE일 때만 쓴다. 글을 지우면 아래 연결 표 행도 함께 지운다 |
+| PostTargetPart | postId, partId | targetScope=PARTS일 때 대상 파트. 파트 묶음은 저장할 때 개별 파트로 펼친다(EventTargetPart와 같음) |
+| PostRead | postId, memberId, readAt | (postId, memberId) 유니크. 처음 읽은 시각만 남긴다. 작성자와 대상이 아닌 사람은 만들지 않는다 |
+| PostReaction | postId, memberId, emoji | (postId, memberId, emoji) 유니크. emoji는 shared의 고정 세트 |
+| PostComment | postId, authorId, body, createdAt | body 500자 이하. 대댓글, 수정 없음 |
+| PostImage | postId, objectKey, thumbKey, width, height, position | R2 객체 키(본 이미지, 썸네일). 가로·세로는 화면 자리를 먼저 잡아 레이아웃이 흔들리지 않게 한다. 글당 최대 20장 |
+| NotificationPreference | memberId(PK), notice(기본 true), news(기본 true) | 기기별 푸시 구독(PushSubscription)과 별개인 사람 단위 설정. 행이 없으면 둘 다 켜짐 |
 | Score | M5에서 추가 | |
 
 - 시간은 모두 `timestamptz`(UTC)로 저장하고 화면에서 Asia/Seoul로 바꾼다.
@@ -116,6 +131,31 @@ erDiagram
 - 알림: `AFTER_PARTY_START`(뒤풀이 시작 시각 예약, 보내는 시점에 링크와 참석자를 다시 조회), `AFTER_PARTY_CHAT_NUDGE`(담당자 직접 발송). 푸시 payload의 `chatUrl`은 service worker가 `https://open.kakao.com/`, `https://invite.kakao.com/`일 때만 앱 밖으로 열고, 누름 기록을 남긴 뒤 열지 못하면 일정 화면을 연다.
 - `POST /events/:id/after-party/chat-click`, `POST /events/:id/after-party/chat-nudge`.
 - 일정 저장의 `afterParty`(null이면 없앰), `PUT /events/:id/after-party/me`, `POST /events/:id/after-party/nudge`(`AFTER_PARTY_NUDGE`, 1시간 제한).
+
+### 4.2 공지와 소식 (M7, #99)
+
+- 기획은 product-spec 4.7. 모듈은 `apps/api/src/posts/`.
+- 목록과 상세는 `visibleTo(member)` 한 곳에서 거른다: 운영진 이상은 전부, 그 밖은 `targetScope=ALL`이거나 내 파트가 `PostTargetPart`에 있는 글. 대상이 아닌 글의 상세는 404로 응답해 글이 있다는 사실도 알리지 않는다.
+- 신입도 쓰므로 MemberAccessGuard의 신입 허용 경로에 `/posts`, `/push/preferences`를 추가한다.
+
+| 메서드와 경로 | 권한 | 설명 |
+| --- | --- | --- |
+| `GET /posts?kind=&cursor=` | 로그인 | 목록(커서 페이징). `unread` 표시 포함 |
+| `GET /posts/unread-count` | 로그인 | 안 읽은 공지 수(게시판 탭 표시, 홈 카드) |
+| `GET /posts/:id` | 로그인, 대상 | 상세. 반응 수, 내가 누른 반응, 공지는 읽음 N/M |
+| `POST /posts` | 공지는 운영진, 소식은 단원 | 작성. 소식은 `notify`(알림 보내기) 선택. 단원의 소식 대상 파트는 자기 파트만 허용(아니면 403) |
+| `PATCH /posts/:id` | 작성자 | 수정. `editedAt` 갱신, 알림 없음 |
+| `DELETE /posts/:id` | 작성자, 운영진 | 삭제 |
+| `POST /posts/:id/read` | 로그인, 대상 | 읽음 기록(멱등). web이 공지 상세를 열 때 한 번 부른다 |
+| `GET /posts/:id/reads` | 로그인, 대상 | 읽은 사람과 시각. 안 읽은 사람(`unread`)은 작성자, 운영진에게만 내려준다 |
+| `PUT`·`DELETE /posts/:id/reactions/:emoji` | 로그인, 대상 | 반응 켜기, 취소 |
+| `GET`·`POST /posts/:id/comments`, `DELETE /posts/:id/comments/:commentId` | 로그인, 대상(삭제는 작성자, 운영진) | 댓글 |
+| `POST /posts/image-uploads` | 로그인 | 글 저장 전에 올릴 사진의 R2 presigned PUT 주소를 장수만큼 발급(임시 키 `tmp/<memberId>/<uuid>`). 형식, 크기, 장수(20장)를 검증 |
+| `GET`·`PUT /push/preferences` | 로그인 | `NotificationPreference` 조회, 저장 |
+
+- 요청 스키마는 `@gentle-brothers/shared`(`createPostSchema`: kind로 나눈 discriminated union, 공지는 title 필수, 소식은 title 선택, body 필수). 반응 이모지 세트와 상한(제목, 본문, 댓글 글자 수, 이미지 20장)도 shared에 둔다.
+- 알림: `NotificationJobType`에 `POST_CREATED`(kind로 공지/소식 구분), `POST_COMMENT`를 추가한다. 글을 만드는 요청 안에서 작업을 만들고 바로 `runDue`로 처리해 스케줄러를 기다리지 않는다(7장과 같은 방식). 수신자는 handler가 보내는 시점에 대상 파트 단원 중 ACTIVE이고 작성자가 아니며 `NotificationPreference`가 켜진 단원으로 정한다. 알림 예약에 실패해도 글 저장은 성공한다.
+- 안 읽은 공지 수는 내가 볼 수 있는 공지 중 내 `PostRead`가 없는 것의 개수다. 읽음은 상세를 열 때만 쓰므로 쓰기는 열람 한 번에 한 번이다.
 
 ## 5. 인증
 
@@ -282,10 +322,19 @@ isTarget(event, member) =
 - 로컬에는 스케줄러가 없어 `pnpm --filter api jobs:dev`가 20초마다 실행 엔드포인트를 부른다.
 - 투표 알림(`VoteNotificationsService`): `EVENT_CREATED`(등록 직후, 일괄 등록은 한 건), `VOTE_REMINDER`(시작 3일·1일 전, 미투표자). 시작 시각이 바뀌면 사전 알림을 다시 잡는다. 직접 발송은 `POST /events/:id/vote-nudge`로 바로 보내고, `VOTE_NUDGE` 행(일정당 하나, status DONE)으로 1시간 제한(429)을 지킨다. 알림 예약에 실패해도 일정 저장은 성공한다.
 
-## 8. 파일 (M5)
+## 8. 파일 (M5, M7 이미지)
 
 - 업로드: api가 R2 presigned PUT URL을 발급하고 web이 직접 올린다.
 - 다운로드: 로그인한 단원에게만 짧은 만료의 presigned GET URL을 준다.
+- 글 이미지(M7): 글을 저장하기 전에 올리는 방식이다.
+  1. 작성 화면은 사진을 브라우저 메모리에만 담아 두고 저장할 때 한 장씩 줄인다(한꺼번에 줄이면 모바일 메모리가 모자란다). 라이브러리 없이 canvas로 본 이미지(긴 변 1600px)와 썸네일(400px)을 `image/webp`로 만들고, 브라우저가 WebP로 저장하지 못하면 JPEG로 만든다. 다시 그리면서 EXIF(촬영 위치 등)가 지워진다. 사진 방향은 `createImageBitmap`의 `imageOrientation: 'from-image'`로 맞춘다.
+  2. `POST /posts/image-uploads`로 받은 주소(본 이미지와 썸네일 각각)로 R2에 직접 올린다. 서버를 거치지 않는다. 키는 `tmp/<memberId>/<uuid>`, 썸네일은 `<uuid>_t`.
+  3. 모두 올라가면 `POST /posts`에 키 목록을 보낸다. 서버는 키가 본인의 `tmp/` 접두사인지, 객체가 있는지, 크기와 형식이 맞는지 확인한 뒤 `posts/<postId>/<uuid>`로 옮기고 `PostImage`를 만든다. 하나라도 실패하면 글을 저장하지 않는다.
+  4. 저장하지 않고 남은 `tmp/` 객체는 R2 수명 주기 규칙으로 하루 뒤 지운다.
+  - 글을 볼 수 있는 단원에게만 presigned GET을 주고(`GET /posts/:id`가 `images: [{ url, thumbUrl, width, height }]`를 돌려준다), 글을 지우면 객체도 지운다. JPG·PNG·WebP, 줄인 뒤 5MB 이하, 글당 20장. 보기는 목록과 글에는 썸네일, 탭하면 전체 화면 뷰어(한 장씩, 좌우 넘기기, 확대)에서 본 이미지를 불러온다.
+  - 다운로드(뷰어 오른쪽 위 버튼): 한 장은 `GET /posts/:id/images/:imageId/download`가 `response-content-disposition=attachment`를 붙인 presigned GET 주소를 돌려주고 브라우저가 그 주소로 받는다. 모두 받기는 서버가 묶지 않고(Cloud Run의 CPU와 메모리를 쓰므로) 브라우저가 사진을 받아 `fflate`로 zip 하나로 묶는다(WebP는 이미 압축돼 있어 저장만 하고 다시 압축하지 않는다). 이를 위해 R2 버킷에 web 주소를 허용하는 CORS 규칙(GET)이 필요하다. 아이폰 Safari는 여러 파일 내려받기가 불편하므로 가능하면 공유 시트(`navigator.share`)로 사진 앱에 저장하게 하고, 안 되면 zip으로 받는다. 받는 파일은 줄인 본 이미지다.
+  - 비용 원칙: R2는 내려받는 트래픽이 무료이고 무료 구간(저장 10GB, 쓰기 요청 월 100만, 읽기 월 1000만, 요금 페이지에서 확인)이 우리 규모를 넉넉히 덮는다. 압축으로 용량과 요청 크기를 줄이고, 서버를 거치지 않으며, 임시 객체는 수명 주기로 지워 쌓지 않는다. 같은 사진을 다시 받지 않도록 presigned 주소의 서명 시각을 한 시간 단위로 맞춰 한 시간 안에는 같은 주소를 돌려주는 방안을 구현할 때 검토한다.
+  - 악보(M5)의 PDF는 브라우저에서 줄이지 않고 그대로 저장하며 용량 상한(예: 20MB)만 둔다. 스캔 이미지는 위와 같은 압축을 쓴다.
 
 ## 9. 배포와 CI/CD
 
@@ -297,4 +346,5 @@ isTarget(event, member) =
 
 - 전화번호는 앱 레벨 암호화(AES-256-GCM)로 저장한다. 키는 환경 변수 `PHONE_ENCRYPTION_KEY`(base64 32바이트)이고, 저장 형식은 `v1.<iv>.<tag>.<암호문>`이다. 키를 바꾸면 기존 값을 풀 수 없으므로 운영에서는 바꾸지 않는다(바꿔야 하면 재암호화 작업이 필요).
 - 로그와 오류 보고에 연락처, 원본 좌표를 남기지 않는다
+- 공지 읽음 기록(이름, 읽은 시각)은 단원에게 보이므로 개인정보 처리방침에 적는다. 안 읽은 사람 명단은 작성자와 운영진 응답에만 넣는다. 글 본문과 댓글은 로그와 오류 보고에 남기지 않는다.
 - 백업: Neon 복원 기능 + 매일 `pg_dump`를 R2 또는 NAS에 보관, 월 1회 복원 테스트
