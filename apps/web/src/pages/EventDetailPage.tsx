@@ -6,57 +6,72 @@ import type { EventDetailDto } from '@gentle-brothers/shared'
 import { Link, useNavigate, useParams } from 'react-router'
 import { isStaffRole } from '@/app/navItems'
 import { Button } from '@/components/ui/button'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useMe } from '@/features/auth/hooks'
-import { AfterPartyCard } from '@/features/events/AfterPartyCard'
+import { AfterPartyRoster } from '@/features/events/AfterPartyRoster'
 import { EventBadge } from '@/features/events/EventBadge'
 import { useEvent } from '@/features/events/hooks'
+import { hasInfo, InfoCard } from '@/features/events/InfoCard'
 import { attendanceLabel, EVENT_TYPE_LABEL, formatEventTime, toKstParts } from '@/features/events/labels'
-import { MusicSection } from '@/features/events/MusicSection'
-import { VenueActions } from '@/features/events/VenueActions'
-import { VoteCard } from '@/features/events/VoteCard'
+import { MyResponse } from '@/features/events/MyResponse'
+import { PlaceCard } from '@/features/events/PlaceCard'
 import { VoteStatus } from '@/features/events/VoteStatus'
-import { FormCard } from '@/features/registration/FormCard'
 import { ApiError } from '@/lib/api'
+import { useMediaQuery } from '@/lib/useMediaQuery'
 import { cn } from '@/lib/utils'
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex gap-3 border-t border-border py-2.5">
-      <dt className="w-14 shrink-0 text-caption text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 text-label">{children}</dd>
-    </div>
-  )
-}
+/** 탭 이름 옆의 점. 놓치기 쉬운 내용이 있다는 표시 */
+const Dot = () => (
+  <>
+    <span aria-hidden className="size-1.5 rounded-full bg-destructive" />
+    <span className="sr-only">(확인할 내용 있음)</span>
+  </>
+)
 
-/** 1부·2부로 나눈 연습에서 내 출석 기준 */
-function MyWindow({ event }: { event: EventDetailDto }) {
-  const { mine } = event
-  if (!mine) return null
-  const { window } = mine
-  const late = window && Date.parse(window.startsAt) > Date.parse(event.startsAt)
-  const early = window && Date.parse(window.endsAt) < Date.parse(event.endsAt)
+/** 운영진이 알림을 보낼 수 있는 미응답자가 있는지 */
+const hasWaiting = (event: EventDetailDto) =>
+  (event.voteNudge !== null && event.votes.none > 0) || (event.afterPartyStatus?.nudge?.waiting ?? 0) > 0
+
+/** 제목 아래 한 줄 요약: 모임 일시·장소, 뒤풀이 시각·장소 */
+function Summary({ event }: { event: EventDetailDto }) {
+  const party = event.afterParty
   return (
-    <div className="border border-l-4 border-highlight bg-card px-4 py-3">
-      <p className="text-caption text-muted-foreground">내 출석 기준 ({mine.partName})</p>
-      <p className="text-heading">
-        {window ? `${toKstParts(window.startsAt).time} ~ ${toKstParts(window.endsAt).time}` : '참석하는 부가 없어요'}
+    <div className="flex flex-col gap-0.5">
+      <p className="text-label">
+        {formatEventTime(event)} · {event.venue.name}
       </p>
-      {window && (
-        <p className="text-caption text-muted-foreground">
-          {late ? '2부부터 참석해요.' : early ? '1부까지만 참석해요.' : '처음부터 끝까지 참석해요.'}
+      {party && (
+        <p className="text-label font-normal text-muted-foreground">
+          뒤풀이 {toKstParts(party.startsAt).time}
+          {party.place && ` · ${party.place.name}`}
         </p>
       )}
     </div>
   )
 }
 
-/** 일정 상세 (EVT-02) */
+/** 현황: 모임 참석 투표와 뒤풀이 */
+function Status({ event }: { event: EventDetailDto }) {
+  return (
+    <>
+      <VoteStatus event={event} />
+      <AfterPartyRoster event={event} />
+    </>
+  )
+}
+
+/**
+ * 일정 상세 (EVT-02).
+ * 위쪽(제목, 요약, 내 응답)은 항상 보이고, 휴대폰에서는 장소, 안내, 현황을 탭으로 나눈다.
+ * 운영진이 넓은 화면에서 볼 때는 탭 없이 두 열로 모두 펼친다.
+ */
 export function EventDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { data: me } = useMe()
   const { data: event, isPending, error } = useEvent(id)
   const wide = isStaffRole(me?.role)
+  const desktop = useMediaQuery('(min-width: 768px)')
   const now = useNow()
 
   return (
@@ -78,13 +93,22 @@ export function EventDetailPage() {
       {event && (
         <>
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex flex-col gap-2">
-              <span className="flex gap-1.5">
-                <EventBadge tone="highlight">{EVENT_TYPE_LABEL[event.type]}</EventBadge>
-                {!event.isTarget && <EventBadge>대상 아님</EventBadge>}
-                {event.myAttendance && <EventBadge tone="highlight">{attendanceLabel(event.myAttendance, event.endsAt)}</EventBadge>}
-              </span>
-              <h1 className="text-title">{event.title}</h1>
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <div className="flex items-start gap-2">
+                <span className="flex h-9 items-center">
+                  <EventBadge tone="highlight">{EVENT_TYPE_LABEL[event.type]}</EventBadge>
+                </span>
+                <h1 className="min-w-0 text-title break-words">{event.title}</h1>
+              </div>
+              {(!event.isTarget || event.myAttendance) && (
+                <span className="flex gap-1.5">
+                  {!event.isTarget && <EventBadge>대상 아님</EventBadge>}
+                  {event.myAttendance && (
+                    <EventBadge tone="highlight">{attendanceLabel(event.myAttendance, event.endsAt)}</EventBadge>
+                  )}
+                </span>
+              )}
+              <Summary event={event} />
             </div>
             {event.canManage && (
               <Button
@@ -106,36 +130,45 @@ export function EventDetailPage() {
               출석 현황 보기
             </Button>
           )}
-          <VoteCard event={event} />
-          <MyWindow event={event} />
-          <div className={cn('grid gap-3', wide && 'md:grid-cols-2 md:items-start')}>
-            <div className="flex min-w-0 flex-col gap-3">
-              <VoteStatus event={event} />
-              <FormCard title="일시와 장소">
-                <dl>
-                  <Row label="일시">{formatEventTime(event)}</Row>
-                  <Row label="장소">
-                    {event.venue.name}
-                    <span className="block text-caption font-normal text-muted-foreground">{event.venue.address}</span>
-                  </Row>
-                  <Row label="대상">
-                    {event.targetScope === 'ALL' ? '전체 단원' : event.parts.map((p) => p.name).join(', ')}
-                  </Row>
-                  {event.countsAttendance && <Row label="출석">출석 점수에 반영해요</Row>}
-                </dl>
-                <VenueActions venue={event.venue} />
-              </FormCard>
-              {event.memo && (
-                <FormCard title="메모">
-                  <p className="text-label font-normal whitespace-pre-line">{event.memo}</p>
-                </FormCard>
+          <MyResponse event={event} />
+          {wide && desktop ? (
+            <div className="grid gap-3 md:grid-cols-2 md:items-start">
+              <div className="flex min-w-0 flex-col gap-3">
+                <PlaceCard event={event} />
+                {hasInfo(event) && <InfoCard event={event} />}
+              </div>
+              <div className="flex min-w-0 flex-col gap-3">
+                <Status event={event} />
+              </div>
+            </div>
+          ) : (
+            <Tabs key={event.id} defaultValue="place" className="gap-3">
+              <TabsList variant="line">
+                <TabsTrigger value="place">장소</TabsTrigger>
+                {hasInfo(event) && (
+                  <TabsTrigger value="info">
+                    안내
+                    {event.memo && <Dot />}
+                  </TabsTrigger>
+                )}
+                <TabsTrigger value="status">
+                  현황
+                  {hasWaiting(event) && <Dot />}
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="place" className="flex flex-col gap-3">
+                <PlaceCard event={event} />
+              </TabsContent>
+              {hasInfo(event) && (
+                <TabsContent value="info" className="flex flex-col gap-3">
+                  <InfoCard event={event} />
+                </TabsContent>
               )}
-            </div>
-            <div className="flex min-w-0 flex-col gap-3">
-              <MusicSection event={event} />
-              <AfterPartyCard key={event.id} event={event} />
-            </div>
-          </div>
+              <TabsContent value="status" className="flex flex-col gap-3">
+                <Status event={event} />
+              </TabsContent>
+            </Tabs>
+          )}
         </>
       )}
       {event && showsDock(event, now) && (

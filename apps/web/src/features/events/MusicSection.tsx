@@ -1,5 +1,4 @@
 import type { EventDetailDto, PieceDto } from '@gentle-brothers/shared'
-import { FormCard } from '@/features/registration/FormCard'
 import { cn } from '@/lib/utils'
 import { EventBadge } from './EventBadge'
 import { toKstParts } from './labels'
@@ -37,7 +36,11 @@ function Pieces({ all, music }: { all: PieceDto[]; music: Music }) {
   )
 }
 
-export function MusicSection({ event }: { event: EventDetailDto }) {
+/** 연습곡이 있는 일정인지 */
+export const hasMusic = ({ concert, split }: EventDetailDto) => Boolean(concert || split)
+
+/** 연습곡. 안내 카드 안에 들어간다. */
+export function MusicBody({ event }: { event: EventDetailDto }) {
   const { concert, split, segmentLabels, mine } = event
   if (!concert && !split) return null
   const at = (iso: string) => toKstParts(iso).time
@@ -51,7 +54,8 @@ export function MusicSection({ event }: { event: EventDetailDto }) {
     Boolean(mine?.window && Date.parse(mine.window.startsAt) < Date.parse(to) && Date.parse(mine.window.endsAt) > Date.parse(from))
 
   return (
-    <FormCard title="연습곡">
+    <div className="flex flex-col gap-3">
+      <h3 className="text-caption font-bold text-highlight-text">연습곡</h3>
       {concert && <p className="text-caption text-muted-foreground">{concert.name}</p>}
       {segments ? (
         segments.map((segment) => (
@@ -73,6 +77,6 @@ export function MusicSection({ event }: { event: EventDetailDto }) {
       ) : (
         <Pieces all={concert!.pieces} music={event} />
       )}
-    </FormCard>
+    </div>
   )
 }
