@@ -8,13 +8,14 @@ import { EventsController } from './events.controller.js';
 import { EventsService } from './events.service.js';
 import { VotesService } from './votes.service.js';
 import { AfterPartyService } from './after-party.service.js';
+import { AfterPartyNoticeService } from './after-party-notice.service.js';
 import { VenuesController } from './venues.controller.js';
 import { VenuesService } from './venues.service.js';
 
 @Module({
   imports: [AttendanceModule, MembersModule, NotificationsModule, ScoresModule],
   controllers: [VenuesController, EventsController],
-  providers: [VenuesService, EventsService, VotesService, VoteNotificationsService, AfterPartyService],
+  providers: [VenuesService, EventsService, VotesService, VoteNotificationsService, AfterPartyService, AfterPartyNoticeService],
   exports: [VenuesService, EventsService],
 })
 export class EventsModule {}

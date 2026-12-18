@@ -16,10 +16,14 @@ export function AfterPartyFields({
   value,
   onChange,
   error,
+  chatError,
+  links,
 }: {
   value: PartyDraft
   onChange: (next: PartyDraft) => void
   error?: string
+  chatError?: string
+  links: { url: string; label: string }[]
 }) {
   const [searching, setSearching] = useState(false)
   const { place } = value
@@ -71,6 +75,49 @@ export function AfterPartyFields({
                 </Button>
                 <FieldDescription>아직 안 정했으면 비워 두고 나중에 채워 주세요.</FieldDescription>
               </>
+            )}
+          </Field>
+          <Field data-invalid={chatError ? true : undefined}>
+            <FieldLabel htmlFor="party-chat">
+              채팅방 링크<span className="font-normal text-muted-foreground">(선택)</span>
+            </FieldLabel>
+            <Input
+              id="party-chat"
+              type="url"
+              inputMode="url"
+              className="h-11"
+              value={value.chatUrl}
+              placeholder="채팅방 링크를 붙여 넣어 주세요"
+              aria-invalid={chatError ? true : undefined}
+              onChange={(e) => onChange({ ...value, chatUrl: e.target.value })}
+            />
+            {chatError ? (
+              <FieldError>{chatError}</FieldError>
+            ) : (
+              <FieldDescription>
+                오픈채팅방(open.kakao.com)이나 팀채팅(invite.kakao.com) 주소만 넣을 수 있어요. 참석한 단원에게만 보여요.
+              </FieldDescription>
+            )}
+            {value.chatUrl && (
+              <button type="button" className={`${link} self-start`} onClick={() => onChange({ ...value, chatUrl: '' })}>
+                링크 지우기
+              </button>
+            )}
+            {!value.chatUrl && links.length > 0 && (
+              <div className="flex flex-col gap-1.5">
+                <p className="text-label font-bold">지난 링크</p>
+                {links.map((past) => (
+                  <button
+                    key={past.url}
+                    type="button"
+                    className="flex min-h-12 flex-col justify-center border border-border bg-card px-3 py-1.5 text-left"
+                    onClick={() => onChange({ ...value, chatUrl: past.url })}
+                  >
+                    <span className="text-label font-bold break-all">{past.url.replace('https://', '')}</span>
+                    <span className="text-caption font-normal text-muted-foreground">{past.label}</span>
+                  </button>
+                ))}
+              </div>
             )}
           </Field>
         </>

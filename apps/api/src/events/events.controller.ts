@@ -87,6 +87,20 @@ export class EventsController {
     return this.parties.respond(user, id, body.attending);
   }
 
+  /** 오픈채팅방 링크를 눌렀다는 기록 */
+  @Post(':id/after-party/chat-click')
+  @HttpCode(204)
+  @AllowNewMember()
+  chatClick(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.parties.recordChatClick(user, id);
+  }
+
+  /** 아직 링크를 누르지 않은 참석자에게 알림 보내기 */
+  @Post(':id/after-party/chat-nudge')
+  nudgeChat(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.parties.nudgeChat(user, id);
+  }
+
   /** 뒤풀이 미응답자에게 알림 보내기. 권한은 참석 투표 알림과 같다. */
   @Post(':id/after-party/nudge')
   nudgeAfterParty(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {

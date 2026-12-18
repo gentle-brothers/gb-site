@@ -132,8 +132,8 @@ export function EventDetailPage() {
               )}
             </div>
             <div className="flex min-w-0 flex-col gap-3">
-              <AfterPartyCard key={event.id} event={event} />
               <MusicSection event={event} />
+              <AfterPartyCard key={event.id} event={event} />
             </div>
           </div>
         </>

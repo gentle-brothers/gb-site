@@ -12,6 +12,7 @@ import {
   ApiErrorCode,
   EventType,
   isAllDay,
+  type PushMessage,
   VOTE_NUDGE_COOLDOWN_MIN,
   type VoteNudgeResult,
 } from '@gentle-brothers/shared';
@@ -53,7 +54,7 @@ interface Scheduled {
 const allDay = (event: { startsAt: Date; endsAt: Date }) =>
   isAllDay({ startsAt: event.startsAt.toISOString(), endsAt: event.endsAt.toISOString() });
 
-type NudgeType = 'VOTE_NUDGE' | 'AFTER_PARTY_NUDGE';
+export type NudgeType = 'VOTE_NUDGE' | 'AFTER_PARTY_NUDGE' | 'AFTER_PARTY_CHAT_NUDGE';
 
 interface PartyTarget {
   id: string;
@@ -69,7 +70,7 @@ interface Nudgeable {
 }
 
 /** 운영진, 또는 파트 일정을 만든 파트 담당 */
-const canNudge = (user: AuthUser, event: Nudgeable) =>
+export const canNudge = (user: AuthUser, event: Nudgeable) =>
   isStaff(user) ||
   (event.targetScope === 'PARTS' && event.createdById === user.id && leadingPartId(user) !== null);
 
@@ -192,13 +193,23 @@ export class VoteNotificationsService implements OnModuleInit {
     return members.map((m) => m.id);
   }
 
-  private async sendNudge(
+  /** 지난 직접 발송의 결과 */
+  async lastSent(type: NudgeType, eventId: string): Promise<VoteNudgeResult | null> {
+    const job = await this.prisma.notificationJob.findUnique({ where: { dedupeKey: `${type}:${eventId}` } });
+    if (!job) return null;
+    const { total = 0, reached = 0 } = job.payload as { total?: number; reached?: number };
+    return { sentAt: job.runAt.toISOString(), total, reached };
+  }
+
+  /** 직접 발송. 1시간에 한 번만 통과하고 결과를 남긴다. */
+  async sendNudge(
     type: NudgeType,
     eventId: string,
     now: Date,
     memberIds: string[],
-    message: { title: string; body: string; url: string },
+    message: Omit<PushMessage, 'tag'>,
   ): Promise<VoteNudgeResult> {
+    if (!this.push.isConfigured()) throw new ServiceUnavailableException('아직 알림을 보낼 수 없어요');
     const job = await this.claim(type, eventId, now);
     const results = await this.runner.deliver(job, { memberIds, message });
     const reached = new Set(results.filter((r) => r.result === 'sent').map((r) => r.memberId)).size;
@@ -304,7 +315,7 @@ export class VoteNotificationsService implements OnModuleInit {
     return { type: event.type, targetScope: event.targetScope, partIds: event.targetParts.map((t) => t.partId) };
   }
 
-  private describe(event: { title: string; startsAt: Date; endsAt: Date }) {
+  describe(event: { title: string; startsAt: Date; endsAt: Date }) {
     const when = allDay(event) ? `${DAY_ONLY.format(event.startsAt)} 종일` : DAY_TIME.format(event.startsAt);
     return `${when} · ${event.title}`;
   }

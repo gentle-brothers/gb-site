@@ -35,6 +35,8 @@ export interface PushMessage {
   body: string;
   /** 알림을 눌렀을 때 열 화면. 앱 안의 경로 */
   url: string;
+  /** 알림을 바로 채팅방으로 열 때의 주소. 카카오톡 오픈채팅방, 팀채팅 주소만 허용한다. */
+  chatUrl?: string;
   /** 같은 tag의 알림은 기기에서 하나로 겹친다. */
   tag?: string;
 }

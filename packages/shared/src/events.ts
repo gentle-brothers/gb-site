@@ -45,6 +45,19 @@ const splitSchema = z.object({
 export type EventSplit = z.infer<typeof splitSchema>;
 export type EventSegment = EventSplit['first'];
 
+/** 뒤풀이 채팅방 링크로 받는 카카오톡 주소. 오픈채팅방과 팀채팅 */
+export const CHAT_URL_HOSTS = ['open.kakao.com', 'invite.kakao.com'] as const;
+
+/** 카카오톡 채팅방(오픈채팅방, 팀채팅) 주소인지 */
+export const isChatUrl = (value: string) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && (CHAT_URL_HOSTS as readonly string[]).includes(url.hostname) && url.pathname.length > 1;
+  } catch {
+    return false;
+  }
+};
+
 /** 뒤풀이를 둘 수 있는 일정 종류 */
 export const AFTER_PARTY_TYPES: readonly EventType[] = ['REHEARSAL', 'ETC'];
 
@@ -58,6 +71,14 @@ const afterPartySchema = z.object({
       lat: z.number().min(-90).max(90),
       lng: z.number().min(-180).max(180),
     })
+    .nullable()
+    .default(null),
+  /** 참석으로 응답한 단원에게만 보인다. */
+  chatUrl: z
+    .string()
+    .trim()
+    .max(300)
+    .refine(isChatUrl, { error: '카카오톡 오픈채팅방(open.kakao.com)이나 팀채팅(invite.kakao.com) 주소만 넣을 수 있어요' })
     .nullable()
     .default(null),
 });
@@ -77,6 +98,12 @@ export interface AfterPartyStatus {
   absent: number;
   /** 미응답자에게 알림을 보낼 수 있는 사람에게만. waiting은 미응답 대상 수 */
   nudge: { last: VoteNudgeResult | null; waiting: number } | null;
+  /** 채팅방 링크를 눌렀는지. 알림을 보낼 수 있는 사람에게만, 링크가 있을 때만 */
+  chat: {
+    clicked: number;
+    notClicked: { name: string; partName: string | null }[];
+    last: VoteNudgeResult | null;
+  } | null;
 }
 
 /**
@@ -225,6 +252,8 @@ export interface EventFormOptions {
   groups: PartGroupOption[];
   /** 새 연습의 곡을 고를 준비 중인 공연. 없으면 null */
   concert: { id: string; name: string; pieces: PieceDto[] } | null;
+  /** 지난 뒤풀이의 채팅방 링크(최근 순). 다시 고를 수 있다. */
+  afterPartyLinks: { url: string; label: string }[];
 }
 
 /**

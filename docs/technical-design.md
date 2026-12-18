@@ -112,6 +112,9 @@ erDiagram
 ### 4.1 뒤풀이
 
 - `after_party`(일정당 하나: 시작 시각, 장소 이름·주소·좌표), `after_party_response`(일정·단원 유니크, `attending`, `respondedAt`이 명단 순서). 일정이나 뒤풀이를 지우면 함께 지워진다.
+- `after_party.chat_url`(채팅방 링크: open.kakao.com 또는 invite.kakao.com), `after_party_chat_click`(일정·단원 유니크, 처음 누른 시각). 링크는 상세 응답에서 참석 응답자와 일정 담당에게만 내려준다.
+- 알림: `AFTER_PARTY_START`(뒤풀이 시작 시각 예약, 보내는 시점에 링크와 참석자를 다시 조회), `AFTER_PARTY_CHAT_NUDGE`(담당자 직접 발송). 푸시 payload의 `chatUrl`은 service worker가 `https://open.kakao.com/`, `https://invite.kakao.com/`일 때만 앱 밖으로 열고, 누름 기록을 남긴 뒤 열지 못하면 일정 화면을 연다.
+- `POST /events/:id/after-party/chat-click`, `POST /events/:id/after-party/chat-nudge`.
 - 일정 저장의 `afterParty`(null이면 없앰), `PUT /events/:id/after-party/me`, `POST /events/:id/after-party/nudge`(`AFTER_PARTY_NUDGE`, 1시간 제한).
 
 ## 5. 인증

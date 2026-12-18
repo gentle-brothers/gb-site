@@ -50,5 +50,11 @@ export const putAfterPartyResponse = ({ id, attending }: { id: string; attending
 export const postAfterPartyNudge = (eventId: string) =>
   api<VoteNudgeResult>(`/events/${eventId}/after-party/nudge`, { method: 'POST' })
 
+export const postChatClick = (eventId: string) =>
+  api<void>(`/events/${eventId}/after-party/chat-click`, { method: 'POST' })
+
+export const postChatNudge = (eventId: string) =>
+  api<VoteNudgeResult>(`/events/${eventId}/after-party/chat-nudge`, { method: 'POST' })
+
 export const createEventVenue = (body: EventVenueRequest) =>
   api<{ id: string }>('/events/venue', json('POST', body))

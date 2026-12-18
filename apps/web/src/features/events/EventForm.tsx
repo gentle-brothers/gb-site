@@ -40,7 +40,7 @@ import { AfterPartyFields } from './AfterPartyFields'
 import { partyFrom, partyInput } from './afterPartyForm'
 import { DateTimeRange } from './DateTimeRange'
 
-type ErrorKey = 'title' | 'venueId' | 'partIds' | 'memo' | 'afterParty'
+type ErrorKey = 'title' | 'venueId' | 'partIds' | 'memo' | 'afterParty' | 'chatUrl'
 type Errors = Partial<Record<ErrorKey, string>>
 
 /** 일정 만들기와 수정(ST-04). event가 있으면 수정이고, template은 복제해서 만들 때 채울 내용이다. */
@@ -156,7 +156,10 @@ export function EventForm({
     })
     const next: Errors = {}
     if (!parsed.success) {
-      for (const issue of parsed.error.issues) next[issue.path[0] as ErrorKey] ??= issue.message
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0] === 'afterParty' && issue.path[1] === 'chatUrl' ? 'chatUrl' : issue.path[0]
+        next[key as ErrorKey] ??= issue.message
+      }
     }
     if (scope === 'PARTS' && required && !partIds.includes(required.id)) {
       next.partIds = `내 파트(${required.name})를 하나 이상 골라 주세요`
@@ -323,9 +326,12 @@ export function EventForm({
             <AfterPartyFields
               value={party}
               error={errors.afterParty}
+              chatError={errors.chatUrl}
+              links={options.afterPartyLinks}
               onChange={(next) => {
                 setParty(next)
                 clear('afterParty')
+                clear('chatUrl')
               }}
             />
           )}

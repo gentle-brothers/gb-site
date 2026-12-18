@@ -103,6 +103,8 @@ enum NotificationJobType {
   SIGNUP_DECIDED
   MEMBER_JOINED
   AFTER_PARTY_NUDGE
+  AFTER_PARTY_START
+  AFTER_PARTY_CHAT_NUDGE
 }
 
 enum NotificationJobStatus {
@@ -203,6 +205,7 @@ model Member {
   unlinkLogsActed      AuthAccountUnlinkLog[] @relation("UnlinkLogActor")
 
   afterPartyResponses AfterPartyResponse[]
+  afterPartyChatClicks AfterPartyChatClick[]
   @@index([partId])
   @@index([status])
   @@index([mergedIntoId])
@@ -535,8 +538,11 @@ model AfterParty {
   address   String?
   lat       Float?
   lng       Float?
+  /// 채팅방(오픈채팅방, 팀채팅) 링크. 참석으로 응답한 단원과 일정 담당에게만 내려준다.
+  chatUrl   String? @map("chat_url")
 
   responses AfterPartyResponse[]
+  chatClicks AfterPartyChatClick[]
 
   @@map("after_party")
 }
@@ -553,6 +559,19 @@ model AfterPartyResponse {
 
   @@unique([eventId, memberId])
   @@map("after_party_response")
+}
+
+/// 채팅방 링크를 누른 기록. 단원마다 처음 누른 시각 한 건이다. 실제 입장 여부는 알 수 없다.
+model AfterPartyChatClick {
+  id        String     @id @default(uuid(7)) @db.Uuid
+  eventId   String     @map("event_id") @db.Uuid
+  party     AfterParty @relation(fields: [eventId], references: [eventId], onDelete: Cascade)
+  memberId  String     @map("member_id") @db.Uuid
+  member    Member     @relation(fields: [memberId], references: [id])
+  clickedAt DateTime   @default(now()) @map("clicked_at") @db.Timestamptz(3)
+
+  @@unique([eventId, memberId])
+  @@map("after_party_chat_click")
 }
 
 model Vote {

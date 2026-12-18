@@ -5,7 +5,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { FormCard } from '@/features/registration/FormCard'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { postAfterPartyNudge } from './api'
+import { postAfterPartyNudge, postChatClick, postChatNudge } from './api'
 import { useAfterPartyResponse } from './hooks'
 import { toKstParts } from './labels'
 import { NudgeButton } from './VoteNudge'
@@ -43,6 +43,23 @@ export function AfterPartyCard({ event }: { event: EventDetailDto }) {
       {mapUrl && (
         <Button variant="outline" nativeButton={false} render={<a href={mapUrl} target="_blank" rel="noreferrer" />}>
           카카오맵으로 열기
+        </Button>
+      )}
+
+      {status.myResponse === true && party.chatUrl && (
+        <Button
+          nativeButton={false}
+          render={
+            <a
+              href={party.chatUrl}
+              target="_blank"
+              rel="noreferrer"
+              // 열리는 것을 막지 않도록 기록은 따로 보낸다. 실패해도 괜찮다.
+              onClick={() => void postChatClick(event.id).catch(() => undefined)}
+            />
+          }
+        >
+          채팅방 들어가기
         </Button>
       )}
 
@@ -108,6 +125,39 @@ export function AfterPartyCard({ event }: { event: EventDetailDto }) {
           </p>
         )}
       </div>
+
+      {status.chat && (
+        <div className="flex flex-col gap-2.5 border-t border-border pt-3">
+          <p className="text-label font-bold">채팅방 안내</p>
+          <p className="text-label font-bold">
+            링크 누름 {status.chat.clicked}명{' '}
+            <span className="font-normal text-muted-foreground">· 안 누름 {status.chat.notClicked.length}명</span>
+          </p>
+          {status.chat.notClicked.length > 0 && (
+            <div>
+              <p className="text-caption text-muted-foreground">아직 누르지 않은 참석자</p>
+              <ul>
+                {status.chat.notClicked.map((member, index) => (
+                  <li key={index} className="flex min-h-9 items-center border-t border-border text-label font-normal">
+                    {[member.name, member.partName].filter(Boolean).join(' · ')}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <NudgeButton
+            send={() => postChatNudge(event.id)}
+            last={status.chat.last}
+            count={status.chat.notClicked.length}
+            label={`안 누른 ${status.chat.notClicked.length}명에게 알림 보내기`}
+            target={`아직 채팅방 링크를 누르지 않은 ${status.chat.notClicked.length}명`}
+          />
+          <p className="text-caption text-muted-foreground">
+            뒤풀이 시작 시각({toKstParts(party.startsAt).time})에 참석자에게 자동으로 알려요. 들어왔는지는 앱이
+            알 수 없어서 링크를 누른 기록만 보여요.
+          </p>
+        </div>
+      )}
 
       {status.nudge && (
         <NudgeButton
