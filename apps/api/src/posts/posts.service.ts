@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   ApiErrorCode,
+  POST_BODY_MAX_LENGTH,
   POST_PREVIEW_LENGTH,
   PostKind,
   type CreatePostRequest,
@@ -12,7 +13,9 @@ import {
   type UpdatePostRequest,
 } from '@gentle-brothers/shared';
 import type { AuthUser } from '../common/current-user.decorator.js';
+import { PartGroupsService } from '../members/part-groups.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { preparePostBody, type PostBody } from './post-body.js';
 import { canDelete, canEdit, canSee, canTarget, canWrite, isPostTarget, isStaff, visibleWhere } from './post-access.js';
 
 const include = (memberId: string) =>
@@ -25,27 +28,38 @@ const include = (memberId: string) =>
 type Row = Awaited<ReturnType<PostsService['find']>>;
 
 const forbidden = (message: string) => new ForbiddenException({ code: ApiErrorCode.POST_FORBIDDEN, message });
+/** 본문을 정리하고, 태그를 뺀 글자 수를 검사한다. */
+function checkedBody(raw: string): PostBody {
+  const body = preparePostBody(raw);
+  const fail = (message: string) =>
+    new BadRequestException({ code: ApiErrorCode.VALIDATION_FAILED, message });
+  if (!body.text) throw fail('내용을 입력해 주세요');
+  if (body.text.length > POST_BODY_MAX_LENGTH) throw fail(`내용은 ${POST_BODY_MAX_LENGTH}자까지 입력할 수 있어요`);
+  return body;
+}
+
 const notFound = () => new NotFoundException('글을 찾을 수 없어요');
 
 /** 공지와 소식 (PO-01~03). 보이는 범위와 쓰는 권한은 post-access.ts에 있다. */
 @Injectable()
 export class PostsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly partGroups: PartGroupsService,
+  ) {}
 
   /** 작성 화면의 선택지 */
   async formOptions(user: AuthUser): Promise<PostFormOptions> {
+    const select = { id: true, name: true, section: true, isActive: true } as const;
     if (isStaff(user)) {
-      const parts = await this.prisma.part.findMany({
-        where: { isActive: true },
-        orderBy: { sortOrder: 'asc' },
-        select: { id: true, name: true },
-      });
-      return { canWriteNotice: true, parts };
+      const [parts, groups] = await Promise.all([
+        this.prisma.part.findMany({ where: { isActive: true }, orderBy: { sortOrder: 'asc' }, select }),
+        this.partGroups.options(),
+      ]);
+      return { canWriteNotice: true, parts, groups };
     }
-    const mine = user.partId
-      ? await this.prisma.part.findUnique({ where: { id: user.partId }, select: { id: true, name: true } })
-      : null;
-    return { canWriteNotice: false, parts: mine ? [mine] : [] };
+    const mine = user.partId ? await this.prisma.part.findUnique({ where: { id: user.partId }, select }) : null;
+    return { canWriteNotice: false, parts: mine ? [mine] : [], groups: [] };
   }
 
   async list(user: AuthUser, query: PostListQuery): Promise<PostListPage> {
@@ -73,12 +87,13 @@ export class PostsService {
       throw forbidden(input.kind === PostKind.NOTICE ? '공지는 운영진만 쓸 수 있어요' : '지금은 글을 쓸 수 없어요');
     }
     if (!canTarget(user, input)) throw forbidden('내 파트가 아닌 파트에는 글을 보낼 수 없어요');
+    const body = checkedBody(input.body);
     await this.assertParts(input.partIds);
     const row = await this.prisma.post.create({
       data: {
         kind: input.kind,
         title: input.title || null,
-        body: input.body,
+        body: body.html,
         targetScope: input.targetScope,
         authorId: user.id,
         targetParts: { create: input.partIds.map((partId) => ({ partId })) },
@@ -96,8 +111,9 @@ export class PostsService {
       throw new BadRequestException({ code: ApiErrorCode.VALIDATION_FAILED, message: '공지는 제목을 입력해 주세요' });
     }
     const title = input.title || null;
-    if (title !== row.title || input.body !== row.body) {
-      await this.prisma.post.update({ where: { id }, data: { title, body: input.body, editedAt: new Date() } });
+    const body = checkedBody(input.body);
+    if (title !== row.title || body.html !== row.body) {
+      await this.prisma.post.update({ where: { id }, data: { title, body: body.html, editedAt: new Date() } });
     }
     return this.detail(user, id);
   }
@@ -136,7 +152,7 @@ export class PostsService {
       id: row.id,
       kind: row.kind,
       title: row.title,
-      preview: row.body.slice(0, POST_PREVIEW_LENGTH),
+      preview: preparePostBody(row.body).text.slice(0, POST_PREVIEW_LENGTH),
       author: { id: row.author.id, name: row.author.name, partName: row.author.part?.name ?? null },
       targetScope: row.targetScope,
       targetParts: row.targetParts

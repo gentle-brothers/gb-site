@@ -16,8 +16,8 @@ describe('글 스키마', () => {
 
   it('본문은 필수이고 길이 제한이 있다', () => {
     expect(createPostSchema.safeParse({ kind: 'NEWS', body: '   ' }).success).toBe(false);
-    expect(createPostSchema.safeParse({ kind: 'NEWS', body: 'ㄱ'.repeat(3001) }).success).toBe(false);
-    expect(createPostSchema.safeParse({ kind: 'NEWS', body: 'ㄱ'.repeat(3000) }).success).toBe(true);
+    expect(createPostSchema.safeParse({ kind: 'NEWS', body: 'ㄱ'.repeat(30001) }).success).toBe(false);
+    expect(createPostSchema.safeParse({ kind: 'NEWS', body: 'ㄱ'.repeat(30000) }).success).toBe(true);
     expect(createPostSchema.safeParse({ kind: 'NEWS', title: 'ㄱ'.repeat(61), body: '내용' }).success).toBe(false);
   });
 

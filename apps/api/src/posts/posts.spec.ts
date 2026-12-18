@@ -19,7 +19,8 @@ const row = (over: object = {}) => ({
 describe('공지와 소식', () => {
   const post = { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() };
   const part = { findMany: vi.fn(), findUnique: vi.fn(), count: vi.fn() };
-  const service = new PostsService({ post, part } as never);
+  const groupOptions = vi.fn();
+  const service = new PostsService({ post, part } as never, { options: groupOptions } as never);
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -120,6 +121,13 @@ describe('공지와 소식', () => {
       post.findUnique.mockResolvedValue(row({ kind: 'NEWS', authorId: 'm1' }));
     });
 
+    it('본문 HTML에서 스크립트와 허용하지 않은 스타일을 지우고 글자 수는 태그를 빼고 센다', async () => {
+      await service.create(user(), input({ body: '<p style="color:#ff0000;position:fixed">안녕</p><script>alert(1)</script>' }));
+      expect(post.create.mock.calls[0]![0].data.body).toBe('<p style="color:#ff0000">안녕</p>');
+      await expect(service.create(user(), input({ body: '<p>' + 'ㄱ'.repeat(3001) + '</p>' }))).rejects.toMatchObject({ status: 400 });
+      await expect(service.create(user(), input({ body: '<p> </p>' }))).rejects.toMatchObject({ status: 400 });
+    });
+
     it('단원이 공지를 쓰면 403 POST_FORBIDDEN', async () => {
       await expect(service.create(user(), input({ kind: 'NOTICE', title: '공지' }))).rejects.toMatchObject({
         status: 403, response: { code: 'POST_FORBIDDEN' },
@@ -210,16 +218,19 @@ describe('공지와 소식', () => {
 
   describe('작성 화면 선택지', () => {
     it('운영진은 공지를 쓰고 모든 공개 파트를 고른다', async () => {
-      part.findMany.mockResolvedValue([{ id: 'a', name: '바이올린' }]);
+      const a = { id: 'a', name: '바이올린', section: null, isActive: true };
+      part.findMany.mockResolvedValue([a]);
+      groupOptions.mockResolvedValue([{ key: 'g', name: '현악' }]);
       await expect(service.formOptions(staff)).resolves.toEqual({
-        canWriteNotice: true, parts: [{ id: 'a', name: '바이올린' }],
+        canWriteNotice: true, parts: [a], groups: [{ key: 'g', name: '현악' }],
       });
     });
 
     it('단원은 자기 파트만 고른다', async () => {
-      part.findUnique.mockResolvedValue({ id: 'flute', name: '플루트' });
+      const flute = { id: 'flute', name: '플루트', section: null, isActive: true };
+      part.findUnique.mockResolvedValue(flute);
       await expect(service.formOptions(user())).resolves.toEqual({
-        canWriteNotice: false, parts: [{ id: 'flute', name: '플루트' }],
+        canWriteNotice: false, parts: [flute], groups: [],
       });
     });
   });

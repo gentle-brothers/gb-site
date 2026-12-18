@@ -2,7 +2,7 @@ import { Outlet } from 'react-router'
 import { useMe } from '@/features/auth/hooks'
 import { cn } from '@/lib/utils'
 import { BottomTabs } from './BottomTabs'
-import { isNewMember, isStaffRole, navItemsFor } from './navItems'
+import { isStaffRole, navItemsFor } from './navItems'
 import { StaffSidebar } from './StaffSidebar'
 
 /**
@@ -12,7 +12,7 @@ import { StaffSidebar } from './StaffSidebar'
  */
 export function AppShell() {
   const { data: me } = useMe()
-  const items = navItemsFor(me?.role, isNewMember(me))
+  const items = navItemsFor(me?.role)
   const staff = isStaffRole(me?.role)
 
   return (

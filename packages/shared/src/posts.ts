@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { EventTargetScope } from './index.js';
+import type { EventTargetScope, PartGroupOption, PartSection } from './index.js';
 
 /** 공지는 운영진만 쓰고 읽음 기록이 있다. 소식은 누구나 쓰고 읽음 기록이 없다. */
 export const PostKind = {
@@ -9,7 +9,10 @@ export const PostKind = {
 export type PostKind = (typeof PostKind)[keyof typeof PostKind];
 
 export const POST_TITLE_MAX_LENGTH = 60;
+/** 본문 글자 수(태그 제외) */
 export const POST_BODY_MAX_LENGTH = 3000;
+/** 본문 HTML 전체 크기. 표와 서식 태그 때문에 글자 수보다 넉넉하다. */
+export const POST_BODY_HTML_MAX_LENGTH = 30000;
 /** 목록에 보이는 본문 미리보기 길이 */
 export const POST_PREVIEW_LENGTH = 100;
 
@@ -29,7 +32,7 @@ export const createPostSchema = z
       .string()
       .trim()
       .min(1, { error: '내용을 입력해 주세요' })
-      .max(POST_BODY_MAX_LENGTH, { error: `내용은 ${POST_BODY_MAX_LENGTH}자까지 입력할 수 있어요` }),
+      .max(POST_BODY_HTML_MAX_LENGTH, { error: '내용이 너무 길어요. 표나 서식을 줄여 주세요' }),
     targetScope: z.enum(['ALL', 'PARTS']).default('ALL'),
     partIds: z
       .array(z.uuid())
@@ -62,7 +65,7 @@ export const updatePostSchema = z.object({
     .string()
     .trim()
     .min(1, { error: '내용을 입력해 주세요' })
-    .max(POST_BODY_MAX_LENGTH, { error: `내용은 ${POST_BODY_MAX_LENGTH}자까지 입력할 수 있어요` }),
+    .max(POST_BODY_HTML_MAX_LENGTH, { error: '내용이 너무 길어요. 표나 서식을 줄여 주세요' }),
 });
 export type UpdatePostRequest = z.output<typeof updatePostSchema>;
 
@@ -109,9 +112,11 @@ export interface PostListPage {
   nextCursor: string | null;
 }
 
-/** 글 작성 화면의 선택지 */
+/** 글 작성 화면의 선택지. 대상 파트 고르기는 일정 화면과 같은 모양이다. */
 export interface PostFormOptions {
   canWriteNotice: boolean;
-  /** 소식에서 고를 수 있는 대상. 운영진은 모든 파트, 그 밖은 자기 파트 하나 */
-  parts: { id: string; name: string }[];
+  /** 소식에서 고를 수 있는 대상. 운영진은 모든 공개 파트, 그 밖은 자기 파트 하나 */
+  parts: { id: string; name: string; section: PartSection | null; isActive: boolean }[];
+  /** 파트 묶음. 운영진만 받는다(그 밖은 파트가 하나라 필요 없다). */
+  groups: PartGroupOption[];
 }

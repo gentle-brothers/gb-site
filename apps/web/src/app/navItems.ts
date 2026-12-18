@@ -12,13 +12,13 @@ export const isStaffRole = (role: Role | undefined) =>
 export const isNewMember = (me: { role: Role; memberType: MemberType } | null | undefined) =>
   me?.memberType === MemberType.NEW && !isStaffRole(me.role)
 
-/** 운영진은 "관리"가 있어 5개, 단원은 4개. 출석은 홈의 입장 버튼으로 하고 기록은 내 정보에서 본다. */
-export function navItemsFor(role: Role | undefined, newMember = false): NavItem[] {
+/** 운영진은 "관리"가 있어 5개, 단원은 4개. 신입도 게시판에서 공지·소식을 본다. 출석은 홈의 입장 버튼으로 하고 기록은 내 정보에서 본다. */
+export function navItemsFor(role: Role | undefined): NavItem[] {
   if (isStaffRole(role)) {
     return [
       { label: '홈', to: '/' },
       { label: '일정', to: '/schedule' },
-      { label: '악보', to: '/scores' },
+      { label: '게시판', to: '/board' },
       { label: '관리', to: '/staff' },
       { label: '내 정보', to: '/me' },
     ]
@@ -26,7 +26,7 @@ export function navItemsFor(role: Role | undefined, newMember = false): NavItem[
   return [
     { label: '홈', to: '/' },
     { label: '일정', to: '/schedule' },
-    ...(newMember ? [] : [{ label: '악보', to: '/scores' }]),
+    { label: '게시판', to: '/board' },
     { label: '내 정보', to: '/me' },
   ]
 }

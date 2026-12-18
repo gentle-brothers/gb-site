@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router'
+import { createBrowserRouter, Navigate } from 'react-router'
 import { AttendanceRequestsPage } from '@/pages/AttendanceRequestsPage'
 import { PromotionsPage } from '@/pages/PromotionsPage'
 import { AttendancePage } from '@/pages/AttendancePage'
@@ -7,7 +7,6 @@ import { LoginPage } from '@/pages/LoginPage'
 import { InviteCodePage } from '@/pages/InviteCodePage'
 import { InviteInfoPage } from '@/pages/InviteInfoPage'
 import { MePage } from '@/pages/MePage'
-import { PlaceholderPage } from '@/pages/PlaceholderPage'
 import { ConcertsPage } from '@/pages/staff/ConcertsPage'
 import { VenuesPage } from '@/pages/staff/VenuesPage'
 import { PartGroupsPage } from '@/pages/staff/PartGroupsPage'
@@ -21,6 +20,7 @@ import { MembersPage } from '@/pages/staff/MembersPage'
 import { InvitesPage } from '@/pages/staff/InvitesPage'
 import { PartsPage } from '@/pages/staff/PartsPage'
 import { StaffMenuPage } from '@/pages/staff/StaffMenuPage'
+import { BoardIndex, BoardScoresPage, PostFormPage, PostsPage } from '@/pages/BoardPages'
 import { PrivacyPage } from '@/pages/PrivacyPage'
 import { AppShell } from './AppShell'
 import { RequireAuth } from './RequireAuth'
@@ -46,9 +46,15 @@ export const router = createBrowserRouter([
           { path: '/schedule/:id/edit', element: <EventFormPage /> },
           { path: '/schedule/:id/attendance', element: <EventAttendancePage /> },
           { path: '/attendance', element: <AttendancePage /> },
+          { path: '/scores', element: <Navigate to="/board/scores" replace /> },
+          { path: '/board', element: <BoardIndex /> },
+          { path: '/board/posts', element: <PostsPage /> },
+          { path: '/board/posts/new', element: <PostFormPage /> },
+          { path: '/board/posts/:id', element: <PostsPage /> },
+          { path: '/board/posts/:id/edit', element: <PostFormPage /> },
           {
             element: <RequireRegular />,
-            children: [{ path: '/scores', element: <PlaceholderPage title="악보" /> }],
+            children: [{ path: '/board/scores', element: <BoardScoresPage /> }],
           },
           { path: '/me', element: <MePage /> },
           // 운영진과 파트장. 권한은 API가 검사한다.

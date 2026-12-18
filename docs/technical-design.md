@@ -155,6 +155,7 @@ erDiagram
 | `POST /posts/image-uploads` | 로그인 | 글 저장 전에 올릴 사진의 R2 presigned PUT 주소를 장수만큼 발급(임시 키 `tmp/<memberId>/<uuid>`). 형식, 크기, 장수(20장)를 검증 |
 | `GET`·`PUT /push/preferences` | 로그인 | `NotificationPreference` 조회, 저장 |
 
+- 본문은 에디터(Tiptap)가 만든 HTML 문자열이다. 서버가 저장 전에 `sanitize-html`로 허용한 태그(p, br, strong, em, u, s, h2, h3, ul, ol, li, blockquote, hr, span, a, 표 태그)와 속성(style의 color `#rrggbb`·text-align, 표 colspan/rowspan, 링크 href http(s))만 남긴다(`posts/post-body.ts`). 글자 수 상한(3000)은 태그를 뺀 글자로 검사하고, 목록 미리보기도 태그를 뺀 글자에서 자른다. 화면은 저장된 HTML을 그대로 그리므로 정리는 반드시 서버에서 한다.
 - 요청 스키마는 `@gentle-brothers/shared`(`createPostSchema`: kind로 나눈 discriminated union, 공지는 title 필수, 소식은 title 선택, body 필수). 반응 이모지 세트와 상한(제목, 본문, 댓글 글자 수, 이미지 20장)도 shared에 둔다.
 - 알림: `NotificationJobType`에 `POST_CREATED`(kind로 공지/소식 구분), `POST_COMMENT`를 추가한다. 글을 만드는 요청 안에서 작업을 만들고 바로 `runDue`로 처리해 스케줄러를 기다리지 않는다(7장과 같은 방식). 수신자는 handler가 보내는 시점에 대상 파트 단원 중 ACTIVE이고 작성자가 아니며 `NotificationPreference`가 켜진 단원으로 정한다. 알림 예약에 실패해도 글 저장은 성공한다.
 - 안 읽은 공지 수는 내가 볼 수 있는 공지 중 내 `PostRead`가 없는 것의 개수다. 읽음은 상세를 열 때만 쓰므로 쓰기는 열람 한 번에 한 번이다.

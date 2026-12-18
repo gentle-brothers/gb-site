@@ -4,7 +4,7 @@ import {
   CalendarDays,
   CircleUserRound,
   ClipboardCheck,
-  FileMusic,
+  ClipboardList,
   House,
   Layers,
   ListMusic,
@@ -20,7 +20,7 @@ import {
 export const NAV_ICONS: Record<string, LucideIcon> = {
   '/': House,
   '/schedule': CalendarDays,
-  '/scores': FileMusic,
+  '/board': ClipboardList,
   '/staff': Settings2,
   '/me': CircleUserRound,
   '/staff/invites': Ticket,

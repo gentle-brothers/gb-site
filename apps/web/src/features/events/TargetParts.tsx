@@ -15,7 +15,7 @@ export function TargetParts({
   requiredName,
   error,
 }: {
-  options: EventFormOptions
+  options: Pick<EventFormOptions, 'parts' | 'groups'>
   value: string[]
   onChange: (partIds: string[]) => void
   /** 반드시 들어가야 하는 내 파트 이름. 제한이 없으면 생략한다. */
