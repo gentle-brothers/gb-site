@@ -485,6 +485,8 @@ model EventPiece {
   piece   Piece  @relation(fields: [pieceId], references: [id])
   /// 1부(1), 2부(2). 나누지 않은 연습은 1
   segment Int    @default(1)
+  /// 연습하는 순서. 부(segment) 안에서 0부터
+  position Int   @default(0)
 
   @@id([eventId, pieceId, segment])
   @@index([pieceId])

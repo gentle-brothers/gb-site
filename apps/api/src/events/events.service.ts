@@ -52,7 +52,7 @@ const include = {
   venue: { select: { id: true, name: true } },
   targetParts: { include: { part: { select: { id: true, name: true, sortOrder: true } } } },
   concert: { include: { pieces: { orderBy: pieceOrderBy } } },
-  pieces: { select: { pieceId: true, segment: true } },
+  pieces: { select: { pieceId: true, segment: true }, orderBy: { position: 'asc' } },
   segmentParts: { select: { partId: true, segment: true } },
   afterParty: true,
 } as const;
@@ -518,7 +518,7 @@ export class EventsService {
       concertId: null,
       runThrough: false,
       secondRunThrough: false,
-      pieces: [] as { pieceId: string; segment: number }[],
+      pieces: [] as { pieceId: string; segment: number; position: number }[],
     };
     if (input.type !== 'REHEARSAL') return none;
     const segments = input.split ? [input.split.first, input.split.second] : [input];
@@ -534,7 +534,7 @@ export class EventsService {
       if (!segment.pieceIds.every((id) => known.has(id))) {
         throw new BadRequestException('공연에 없는 곡이 있어요. 새로고침한 뒤 다시 골라 주세요');
       }
-      return segment.pieceIds.map((pieceId) => ({ pieceId, segment: index + 1 }));
+      return segment.pieceIds.map((pieceId, position) => ({ pieceId, segment: index + 1, position }));
     });
     return {
       concertId: concert.id,
