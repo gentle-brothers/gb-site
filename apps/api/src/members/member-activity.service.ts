@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AttendanceStatus, EventType } from '@gentle-brothers/shared';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-/** 정단원 전환 조건에 세는 출석 상태. 결석, 승인 대기(PENDING), 반려는 세지 않는다. */
+/** 정단원 전환 조건에 세는 출석 상태. 결석, 승인 대기 중인 임시 출석, 반려는 세지 않는다. */
 const COUNTED_STATUSES = [
   AttendanceStatus.PRESENT,
   AttendanceStatus.LATE,

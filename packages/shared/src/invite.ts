@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { MemberType } from './index.js';
 import { BULK_MAX_ROWS, nameSchema } from './registration.js';
-import { signupRequestSchema } from './signup.js';
+import { kakaoTalkIdSchema, phoneSchema } from './member-fields.js';
 
 export const INVITE_CODE_LENGTH = 6;
 /** 개별 발급, 재발급한 코드의 유효 시간 */
@@ -56,7 +56,11 @@ export const redeemInviteSchema = z.object({
 export type RedeemInviteRequest = z.infer<typeof redeemInviteSchema>;
 
 /** 초대받은 단원이 마저 적는 정보. 이름과 파트는 운영진이 등록한 값을 쓴다. */
-export const onboardingSchema = signupRequestSchema.pick({ kakaoTalkId: true, phone: true, privacyConsent: true });
+export const onboardingSchema = z.object({
+  kakaoTalkId: kakaoTalkIdSchema,
+  phone: phoneSchema,
+  privacyConsent: z.literal(true, { error: '동의해야 가입할 수 있어요' }),
+});
 export type OnboardingRequest = z.input<typeof onboardingSchema>;
 
 export interface OnboardingInfo {

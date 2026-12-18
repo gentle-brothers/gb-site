@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ApiErrorCode, INVITE_CODE_LENGTH, MemberStatus } from '@gentle-brothers/shared'
+import { ApiErrorCode, INVITE_CODE_LENGTH } from '@gentle-brothers/shared'
 import { Button } from '@/components/ui/button'
 import { useLogout, useMe } from '@/features/auth/hooks'
 import { redeemInvite } from '@/features/invite/api'
@@ -24,7 +24,7 @@ export function InviteCodePage() {
   const relogin = () => logout.mutate(undefined, { onSuccess: () => navigate('/login', { replace: true }) })
 
   if (isPending) return <p className="p-6 text-sm text-muted-foreground">불러오는 중이에요</p>
-  if (me && me.status !== MemberStatus.PENDING) return <Navigate to="/" replace />
+  if (me) return <Navigate to="/" replace />
 
   const submit = (event: FormEvent) => {
     event.preventDefault()

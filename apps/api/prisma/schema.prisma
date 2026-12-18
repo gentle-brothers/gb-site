@@ -38,7 +38,6 @@ enum Role {
 }
 
 enum MemberStatus {
-  PENDING
   ACTIVE
   ON_LEAVE
   LEFT
@@ -155,7 +154,7 @@ model Member {
   position     Position     @default(TUTTI)
   isPartLeader Boolean      @default(false) @map("is_part_leader")
   role         Role         @default(MEMBER)
-  status       MemberStatus @default(PENDING)
+  status       MemberStatus @default(ACTIVE)
 
   kakaoTalkId    String? @map("kakao_talk_id")
   /// AES-GCM으로 암호화한 값. 운영진 이상 권한의 API에서만 복호화한다.

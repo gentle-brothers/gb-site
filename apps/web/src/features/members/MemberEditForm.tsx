@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { formatPhone } from '@/features/approvals/labels'
+import { formatPhone } from './format'
 import { useParts } from '@/features/parts/hooks'
 import { FormCard, FormField, type Errors } from '@/features/registration/FormCard'
 import { PartChips } from '@/features/registration/PartChips'
@@ -124,7 +124,7 @@ export function MemberEditForm({
         <FormField
           label="입단년월"
           required
-          hint={initialJoined ? undefined : '가입 승인으로 만든 단원은 월이 비어 있어요. 아는 경우에 골라 주세요.'}
+          hint={initialJoined ? undefined : '입단 월이 비어 있어요. 아는 경우에 골라 주세요.'}
           error={errors.joinedYear ?? errors.joinedMonth}
         >
           <MonthPicker

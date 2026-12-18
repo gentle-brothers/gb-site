@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { MemberType, Position } from './index.js';
-import { KAKAO_TALK_ID_MAX_LENGTH, NAME_MAX_LENGTH, phoneSchema } from './signup.js';
+import { KAKAO_TALK_ID_MAX_LENGTH, NAME_MAX_LENGTH, phoneSchema } from './member-fields.js';
 
 /** 입단년월, 과거 출석 날짜, 연도별 점수에 쓸 수 있는 가장 이른 연도 */
 export const MIN_RECORD_YEAR = 2007;

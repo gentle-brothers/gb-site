@@ -80,7 +80,7 @@ export function PartsPage() {
     <div className="mx-auto max-w-4xl">
       <PageHeader
         title="파트 관리"
-        description="공개한 파트만 가입 신청의 선택창에 나와요. 단원이 없는 파트만 삭제할 수 있고, 쓰지 않으면 비공개로 바꿔요."
+        description="공개한 파트만 선택창에 나와요. 단원이 없는 파트만 삭제할 수 있고, 쓰지 않으면 비공개로 바꿔요."
         action={
           <Button
             variant="outline"
@@ -145,11 +145,11 @@ export function PartsPage() {
                   <span className="block text-caption text-muted-foreground">
                     {part.section ? `${PART_SECTION_LABEL[part.section]} · ` : ''}
                     {part.abbreviation ? `${part.abbreviation} · ` : ''}단원 {part.memberCount}명 ·{' '}
-                    {part.isActive ? '공개' : '비공개 (가입 신청에 안 보여요)'}
+                    {part.isActive ? '공개' : '비공개 (선택창에 안 보여요)'}
                   </span>
                 </button>
                 <Switch
-                  aria-label={`${part.name} 가입 신청에 공개`}
+                  aria-label={`${part.name} 선택창에 공개`}
                   checked={part.isActive}
                   disabled={busy}
                   onCheckedChange={(checked) => toggle(part, checked)}
@@ -219,7 +219,7 @@ export function PartsPage() {
                     <td className="border-b border-border px-4">
                       <span className="flex items-center gap-3 text-label font-normal">
                         <Switch
-                          aria-label={`${part.name} 가입 신청에 공개`}
+                          aria-label={`${part.name} 선택창에 공개`}
                           checked={part.isActive}
                           disabled={busy}
                           onCheckedChange={(checked) => toggle(part, checked)}
@@ -442,13 +442,13 @@ function PartDialog({
           {part && (
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-label">가입 신청에 공개</p>
+                <p className="text-label">선택창에 공개</p>
                 <DialogDescription>
-                  끄면 새 신청자에게 보이지 않아요. 기존 단원은 그대로예요.
+                  끄면 초대할 때 고를 수 없어요. 기존 단원은 그대로예요.
                 </DialogDescription>
               </div>
               <Switch
-                aria-label="가입 신청에 공개"
+                aria-label="선택창에 공개"
                 checked={isActive}
                 onCheckedChange={setIsActive}
               />

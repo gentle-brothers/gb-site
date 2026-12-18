@@ -8,7 +8,6 @@ import { InviteCodePage } from '@/pages/InviteCodePage'
 import { InviteInfoPage } from '@/pages/InviteInfoPage'
 import { MePage } from '@/pages/MePage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
-import { ApprovalsPage } from '@/pages/staff/ApprovalsPage'
 import { ConcertsPage } from '@/pages/staff/ConcertsPage'
 import { VenuesPage } from '@/pages/staff/VenuesPage'
 import { PartGroupsPage } from '@/pages/staff/PartGroupsPage'
@@ -24,8 +23,6 @@ import { InvitesPage } from '@/pages/staff/InvitesPage'
 import { PartsPage } from '@/pages/staff/PartsPage'
 import { StaffMenuPage } from '@/pages/staff/StaffMenuPage'
 import { PrivacyPage } from '@/pages/PrivacyPage'
-import { SignupPage } from '@/pages/SignupPage'
-import { SignupStatusPage } from '@/pages/SignupStatusPage'
 import { AppShell } from './AppShell'
 import { RequireAuth } from './RequireAuth'
 import { RequireRegular } from './RequireRegular'
@@ -39,8 +36,6 @@ export const router = createBrowserRouter([
     element: <RequireAuth />,
     children: [
       { path: '/invite/info', element: <InviteInfoPage /> },
-      { path: '/signup', element: <SignupPage /> },
-      { path: '/signup/status', element: <SignupStatusPage /> },
       {
         element: <AppShell />,
         children: [
@@ -65,8 +60,6 @@ export const router = createBrowserRouter([
               { path: '/staff', element: <StaffMenuPage /> },
               { path: '/staff/invites', element: <InvitesPage /> },
               { path: '/staff/promotions', element: <PromotionsPage /> },
-              { path: '/staff/approvals', element: <ApprovalsPage /> },
-              { path: '/staff/approvals/:id', element: <ApprovalsPage /> },
               { path: '/staff/members', element: <MembersPage /> },
               { path: '/staff/members/new', element: <MemberNewPage /> },
               { path: '/staff/members/:id', element: <MembersPage /> },

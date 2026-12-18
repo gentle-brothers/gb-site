@@ -22,6 +22,6 @@ export const deletePart = (id: string) => api<void>(`/parts/${id}`, { method: 'D
 export const reorderParts = (ids: string[]) =>
   api<void>('/parts/order', json('PUT', { ids }))
 
-/** 가입 신청의 파트 선택지. 공개한 파트만 온다. */
+/** 파트 선택창의 선택지. 공개한 파트만 온다. */
 export const getPartOptions = () =>
   api<{ items: PartOption[] }>('/parts/options').then((r) => r.items)

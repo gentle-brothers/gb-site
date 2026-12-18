@@ -26,7 +26,7 @@ import {
 import type { Request, Response } from 'express';
 import type { z } from 'zod';
 import { CurrentUser, type AuthUser } from '../common/current-user.decorator.js';
-import { AllowNewMember, AllowPending } from '../common/member-access.decorator.js';
+import { AllowNewMember, AllowBeforeInfo } from '../common/member-access.decorator.js';
 import { Public } from '../common/public.decorator.js';
 import { InvitesService } from '../members/invites.service.js';
 import { MembersService } from '../members/members.service.js';
@@ -58,8 +58,8 @@ interface CallbackQuery {
 const cookiesOf = (req: Request) =>
   req.cookies as Record<string, string | undefined>;
 
-/** 로그인, 세션, 내 정보는 승인 전과 신입도 써야 한다. */
-@AllowPending()
+/** 로그인, 세션, 내 정보는 남은 정보를 적기 전과 신입도 써야 한다. */
+@AllowBeforeInfo()
 @AllowNewMember()
 @Controller('auth')
 export class AuthController {
@@ -199,7 +199,7 @@ export class AuthController {
       memberType: member.memberType,
       partId: member.partId,
       isPartLeader: member.isPartLeader,
-      needsInfo: member.status !== MemberStatus.PENDING && member.privacyConsentedAt === null,
+      needsInfo: member.privacyConsentedAt === null,
     };
   }
 
@@ -268,7 +268,7 @@ export class AuthController {
 
     const member = await this.auth.findMember(provider, profile);
     // 처음 보는 계정(이전 방식의 승인 대기 포함)은 초대 코드를 확인해야 한다.
-    if (!member || member.status === MemberStatus.PENDING) {
+    if (!member) {
       this.cookies.clearTokens(res);
       this.cookies.setInvite(res, await this.tokens.signInviteTicket(provider, profile.id));
       return res.redirect(`${webOrigin}/invite`);

@@ -114,13 +114,10 @@ describe('InvitesService', () => {
       expect(tx.refreshToken.updateMany).toHaveBeenCalled();
     });
 
-    it('승인 대기로 남은 계정은 옮기고, 이미 다른 단원의 계정이면 409', async () => {
-      tx.authAccount.findUnique.mockResolvedValueOnce({ id: 'a1', memberId: 'p1', member: { status: 'PENDING' } });
-      await service.redeem(account, '123456');
-      expect(tx.authAccount.update).toHaveBeenCalledWith({ where: { id: 'a1' }, data: { memberId: 'm1' } });
-      expect(tx.member.update).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { status: 'LEFT', mergedIntoId: 'm1' } });
-      tx.authAccount.findUnique.mockResolvedValueOnce({ id: 'a2', memberId: 'x', member: { status: 'ACTIVE' } });
+    it('이미 다른 단원의 계정이면 409이고 코드를 쓰지 않는다', async () => {
+      tx.authAccount.findUnique.mockResolvedValueOnce({ memberId: 'x' });
       await expect(service.redeem(account, '123456')).rejects.toMatchObject({ status: 409 });
+      expect(tx.inviteCode.update).not.toHaveBeenCalled();
     });
   });
 

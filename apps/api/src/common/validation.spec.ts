@@ -1,4 +1,4 @@
-import { createPartSchema, signupRequestSchema } from '@gentle-brothers/shared';
+import { createPartSchema, onboardingSchema } from '@gentle-brothers/shared';
 import { createSchemaPipe } from './validation.js';
 
 const body = (schema: unknown) => ({ type: 'body' as const, schema });
@@ -27,9 +27,9 @@ describe('전역 스키마 파이프', () => {
 
   it('여러 항목이 틀리면 첫 이유를 message로, 전부를 issues로 준다', async () => {
     const error = await pipe
-      .transform({ partId: 'x', name: '', kakaoTalkId: '', privacyConsent: false }, body(signupRequestSchema) as never)
+      .transform({ phone: '1', kakaoTalkId: '', privacyConsent: false }, body(onboardingSchema) as never)
       .catch((e: unknown) => e as { response: { details: { issues: unknown[] } } });
-    expect(error.response.details.issues).toHaveLength(4);
+    expect(error.response.details.issues).toHaveLength(3);
   });
 
   it('스키마가 없는 파라미터는 그대로 통과한다', async () => {

@@ -191,9 +191,9 @@ export class InvitesService implements OnModuleInit {
 
       const owner = await tx.authAccount.findUnique({
         where: { provider_providerUserId: { provider, providerUserId } },
-        select: { id: true, memberId: true, member: { select: { status: true } } },
+        select: { memberId: true },
       });
-      if (owner && owner.memberId !== invite.memberId && owner.member.status !== MemberStatus.PENDING) {
+      if (owner && owner.memberId !== invite.memberId) {
         return { kind: 'linked' as const };
       }
       const { memberId } = invite;
@@ -209,10 +209,6 @@ export class InvitesService implements OnModuleInit {
       }
       if (!owner) {
         await tx.authAccount.create({ data: { provider, providerUserId, memberId } });
-      } else if (owner.memberId !== memberId) {
-        await tx.authAccount.update({ where: { id: owner.id }, data: { memberId } });
-        await tx.member.update({ where: { id: owner.memberId }, data: { status: MemberStatus.LEFT, mergedIntoId: memberId } });
-        await revoke(owner.memberId);
       }
       await tx.inviteAttempt.deleteMany({ where: { accountKey } });
       const member = await tx.member.findUniqueOrThrow({ where: { id: memberId }, select: { id: true, role: true } });

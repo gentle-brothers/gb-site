@@ -2,7 +2,6 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import { ROLES_KEY } from '../common/roles.decorator.js';
 import {
   ApiErrorCode,
-  changeMemberStatusSchema,
   memberListQuerySchema,
   updateMemberSchema,
 } from '@gentle-brothers/shared';
@@ -92,7 +91,7 @@ describe('MemberManagementService', () => {
       const { items, counts } = await service.list(memberListQuerySchema.parse({}));
       expect(items.map((i) => i.name)).toEqual(['김서연', '홍길동', '한소율']);
       expect(items[1]!.noLogin).toBe(true);
-      expect(counts).toEqual({ active: 3, onLeave: 0, pending: 0, left: 1 });
+      expect(counts).toEqual({ active: 3, onLeave: 0, left: 1 });
     });
   });
 
@@ -178,12 +177,6 @@ describe('MemberManagementService', () => {
       expect(refreshToken.updateMany).not.toHaveBeenCalled();
     });
 
-    it('승인 대기 단원은 여기서 바꿀 수 없고, 승인 대기로는 바꾸는 값이 없다', async () => {
-      member.findFirst.mockResolvedValue({ status: 'PENDING' });
-      const err = await service.changeStatus(ID, 'actor', { status: 'ACTIVE' }).catch((e) => e);
-      expect(codeOf(err)).toBe(ApiErrorCode.MEMBER_STATE_INVALID);
-      expect(changeMemberStatusSchema.safeParse({ status: 'PENDING' }).success).toBe(false);
-    });
   });
 
   describe('로그인 수단 해제', () => {

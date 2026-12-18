@@ -19,7 +19,7 @@ import {
   type ReorderPartsRequest,
   type UpdatePartRequest,
 } from '@gentle-brothers/shared';
-import { AllowNewMember, AllowPending } from '../common/member-access.decorator.js';
+import { AllowNewMember } from '../common/member-access.decorator.js';
 import { Roles } from '../common/roles.decorator.js';
 import { PartsService } from './parts.service.js';
 
@@ -27,9 +27,8 @@ import { PartsService } from './parts.service.js';
 export class PartsController {
   constructor(private readonly parts: PartsService) {}
 
-  /** 가입 신청 화면의 선택지. 승인 전 신청자도 불러야 하므로 로그인만 하면 된다. */
+  /** 파트 선택창의 선택지 */
   @Get('options')
-  @AllowPending()
   @AllowNewMember()
   async options() {
     return { items: await this.parts.options() };

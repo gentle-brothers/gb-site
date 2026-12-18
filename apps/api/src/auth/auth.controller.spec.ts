@@ -78,8 +78,8 @@ describe('AuthController 콜백', () => {
   describe('로그인 흐름', () => {
     const jar = { [OAUTH_STATE_COOKIE]: 's' };
 
-    it.each([null, { id: 'm9', status: 'PENDING' }])('연결된 단원이 없으면 세션 없이 코드 입력 화면으로 (%o)', async (member) => {
-      auth.findMember.mockResolvedValue(member);
+    it('연결된 단원이 없으면 세션 없이 코드 입력 화면으로', async () => {
+      auth.findMember.mockResolvedValue(null);
       tokens.signInviteTicket.mockResolvedValue('ticket');
       await call(jar);
       expect(tokens.signInviteTicket).toHaveBeenCalledWith('GOOGLE', 'g1');

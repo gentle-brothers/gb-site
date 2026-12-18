@@ -97,7 +97,7 @@ describe('알림 작업 큐', () => {
     await queue.schedule({ type: 'VOTE_REMINDER', runAt: NOW, dedupeKey: 'k', eventId: 'e' });
     await runner.runDue(NOW);
     expect(prisma.member.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: { in: ['m1'] }, mergedIntoId: null, status: { in: ['ACTIVE'] } } }),
+      expect.objectContaining({ where: { id: { in: ['m1'] }, mergedIntoId: null, status: 'ACTIVE' } }),
     );
     expect(prisma.pushSubscription.findMany).toHaveBeenCalledWith({ where: { memberId: { in: [] }, id: { notIn: [] } } });
   });

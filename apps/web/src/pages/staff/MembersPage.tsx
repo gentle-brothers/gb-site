@@ -34,7 +34,6 @@ const STATUS_ITEMS: Record<string, string> = {
   ACTIVE: '활동',
   ON_LEAVE: '휴단',
   LEFT: '탈단',
-  PENDING: '승인 대기',
 }
 const TYPE_ITEMS: Record<string, string> = { [ALL]: '신분 전체', ...MEMBER_TYPE_LABEL }
 
@@ -133,7 +132,7 @@ export function MembersPage() {
           title="단원 목록"
           description={
             counts
-              ? `${counts.active + counts.onLeave + counts.left + counts.pending}명 · 활동 ${counts.active} · 휴단 ${counts.onLeave} · 승인 대기 ${counts.pending}`
+              ? `${counts.active + counts.onLeave + counts.left}명 · 활동 ${counts.active} · 휴단 ${counts.onLeave}`
               : undefined
           }
           action={
