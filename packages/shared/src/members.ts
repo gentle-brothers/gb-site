@@ -7,7 +7,7 @@ import {
   legacyDatesSchema,
   nameSchema,
   yearScoreSchema,
-} from './registration.js';
+} from './member-records.js';
 import { KAKAO_TALK_ID_MAX_LENGTH, phoneSchema } from './member-fields.js';
 
 export const MEMBER_STATUS_LABEL: Record<MemberStatus, string> = {

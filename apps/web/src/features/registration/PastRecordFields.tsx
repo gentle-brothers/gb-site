@@ -12,7 +12,7 @@ export interface ScoreDraft {
   score: string
 }
 
-/** 과거 출석 날짜와 앱 도입 전 연도별 점수 입력. 단원 등록과 단원 수정이 함께 쓴다. */
+/** 과거 출석 날짜와 앱 도입 전 연도별 점수 입력. 단원 수정에서 쓴다. */
 export function PastRecordFields({
   dates,
   setDates,

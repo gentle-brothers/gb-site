@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { MemberType } from './index.js';
-import { BULK_MAX_ROWS, nameSchema } from './registration.js';
+import { BULK_MAX_ROWS, nameSchema } from './member-records.js';
 import { kakaoTalkIdSchema, phoneSchema } from './member-fields.js';
 
 export const INVITE_CODE_LENGTH = 6;
@@ -62,6 +62,10 @@ export const onboardingSchema = z.object({
   privacyConsent: z.literal(true, { error: '동의해야 가입할 수 있어요' }),
 });
 export type OnboardingRequest = z.input<typeof onboardingSchema>;
+
+/** 내 정보에서 고치는 연락처. 전화번호를 비우면 있던 값을 둔다. */
+export const contactSchema = onboardingSchema.omit({ privacyConsent: true });
+export type ContactRequest = z.input<typeof contactSchema>;
 
 export interface OnboardingInfo {
   name: string;

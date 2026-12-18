@@ -125,8 +125,8 @@ export function MembersPage() {
               : undefined
           }
           action={
-            <Button render={<Link to="/staff/members/new" />} nativeButton={false}>
-              <Plus aria-hidden /> 단원 등록하기
+            <Button render={<Link to="/staff/invites" />} nativeButton={false}>
+              <Plus aria-hidden /> 단원 초대하기
             </Button>
           }
         />

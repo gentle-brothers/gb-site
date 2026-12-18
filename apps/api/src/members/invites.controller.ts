@@ -1,10 +1,10 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
-import { inviteBulkSchema, inviteMemberSchema, registerMemberSchema, Role, todayKst } from '@gentle-brothers/shared';
+import { inviteBulkSchema, inviteMemberSchema, Role } from '@gentle-brothers/shared';
 import type { z } from 'zod';
 import { CurrentUser, type AuthUser } from '../common/current-user.decorator.js';
 import { Roles } from '../common/roles.decorator.js';
 import { InvitesService } from './invites.service.js';
-import { RegistrationService } from './registration.service.js';
+import { MemberInviteService } from './member-invite.service.js';
 
 /** 단원 초대 코드. 운영진 이상만 쓴다. */
 @Roles(Role.STAFF)
@@ -12,7 +12,7 @@ import { RegistrationService } from './registration.service.js';
 export class InvitesController {
   constructor(
     private readonly invites: InvitesService,
-    private readonly registration: RegistrationService,
+    private readonly memberInvites: MemberInviteService,
   ) {}
 
   @Get()
@@ -26,15 +26,7 @@ export class InvitesController {
     @CurrentUser() user: AuthUser,
     @Body({ schema: inviteMemberSchema }) body: z.infer<typeof inviteMemberSchema>,
   ) {
-    const today = todayKst();
-    return this.registration.register(
-      user.id,
-      registerMemberSchema.parse({
-        ...body,
-        joinedYear: Number(today.slice(0, 4)),
-        joinedMonth: Number(today.slice(5, 7)),
-      }),
-    );
+    return this.memberInvites.invite(user.id, body);
   }
 
   /** 여러 명을 등록하고 7일 코드를 만든다. */
@@ -44,7 +36,7 @@ export class InvitesController {
     @CurrentUser() user: AuthUser,
     @Body({ schema: inviteBulkSchema }) body: z.output<typeof inviteBulkSchema>,
   ) {
-    return this.registration.inviteBulk(user.id, body);
+    return this.memberInvites.inviteBulk(user.id, body);
   }
 
   /** 코드가 없는 기존 단원에게 발급 */
