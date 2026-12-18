@@ -62,7 +62,7 @@ export function PostsPage() {
   const { data: me } = useMe()
   const [params, setParams] = useSearchParams()
   const staff = isStaffRole(me?.role)
-  const split = useMediaQuery('(min-width: 768px)') && staff
+  const split = useMediaQuery('(min-width: 768px)')
   const kindParam = params.get('kind')
   const kind: 'ALL' | PostKind = kindParam === 'NOTICE' || kindParam === 'NEWS' ? kindParam : 'ALL'
 
