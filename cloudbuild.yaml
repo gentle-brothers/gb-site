@@ -1,0 +1,7 @@
+# api 이미지를 Cloud Build에서 만든다(Apple 실리콘 Mac에서 직접 만들면 Cloud Run과 CPU 종류가 달라 실행되지 않는다).
+# gcloud builds submit --config cloudbuild.yaml --substitutions=_IMAGE=<리전>-docker.pkg.dev/<프로젝트>/gb/api:<태그> .
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ['build', '-f', 'apps/api/Dockerfile', '-t', '${_IMAGE}', '.']
+images:
+  - '${_IMAGE}'
