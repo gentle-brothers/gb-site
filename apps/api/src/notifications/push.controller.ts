@@ -1,7 +1,9 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Post, Put } from '@nestjs/common';
 import {
+  notificationPreferenceSchema,
   pushEndpointSchema,
   pushSubscriptionSchema,
+  type NotificationPreferenceDto,
   type PushEndpointInput,
   type PushSubscriptionInput,
 } from '@gentle-brothers/shared';
@@ -18,6 +20,19 @@ export class PushController {
   @Get('public-key')
   publicKey() {
     return this.push.publicKey();
+  }
+
+  @Get('preferences')
+  preference(@CurrentUser() user: AuthUser) {
+    return this.push.preference(user.id);
+  }
+
+  @Put('preferences')
+  setPreference(
+    @CurrentUser() user: AuthUser,
+    @Body({ schema: notificationPreferenceSchema }) body: NotificationPreferenceDto,
+  ) {
+    return this.push.setPreference(user.id, body);
   }
 
   @Put('subscription')

@@ -134,6 +134,15 @@ export class PartsService {
             details: { eventCount },
           });
         }
+        // 글(공지, 소식)의 대상 파트로 쓰인 파트도 지우지 않는다.
+        const postCount = await tx.postTargetPart.count({ where: { partId: id } });
+        if (postCount > 0) {
+          throw new ConflictException({
+            code: ApiErrorCode.PART_IN_USE,
+            message: '공지나 소식의 대상으로 쓰인 파트라 삭제할 수 없어요',
+            details: { postCount },
+          });
+        }
         // 파트 묶음은 고를 때 쓰는 목록이라 파트를 지우면 묶음에서 빼 준다.
         await tx.partGroupPart.deleteMany({ where: { partId: id } });
         await tx.part.delete({ where: { id } });

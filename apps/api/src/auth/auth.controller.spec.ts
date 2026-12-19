@@ -37,6 +37,7 @@ describe('AuthController 콜백', () => {
       {} as MembersService,
       { getOrThrow: () => WEB } as unknown as ConfigService,
       {} as never,
+      { urlOf: () => null } as never,
     );
     google.fetchProfile.mockResolvedValue({ id: 'g1', nickname: 'Kim' });
   });

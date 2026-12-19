@@ -51,6 +51,8 @@
 | 임시 출석 신청 | attendanceRequest |
 | 출석 규칙 | attendancePolicy |
 | 악보 | score |
+| 공지 / 소식 | post (kind: NOTICE / NEWS) |
+| 읽음 기록 | postRead |
 
 ## 작업 방식
 

@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router'
+import { useUnreadNoticeCount } from '@/features/posts/hooks'
 import { cn } from '@/lib/utils'
 import { NAV_ICONS } from './navIcons'
 import type { NavItem } from './navItems'
@@ -11,6 +12,7 @@ export function BottomTabs({
   items: NavItem[]
   className?: string
 }) {
+  const unreadNotices = useUnreadNoticeCount()
   return (
     <nav
       aria-label="하단 메뉴"
@@ -37,7 +39,12 @@ export function BottomTabs({
                   isActive ? 'bg-highlight' : 'bg-transparent',
                 )}
               />
-              <Glyph aria-hidden strokeWidth={isActive ? 2 : 1.5} className="size-6" />
+              <span className="relative">
+                <Glyph aria-hidden strokeWidth={isActive ? 2 : 1.5} className="size-6" />
+                {item.to === '/board' && unreadNotices > 0 && (
+                  <span role="img" aria-label="안 읽은 공지 있음" className="absolute -top-0.5 -right-1 size-2.5 rounded-full border-2 border-background bg-destructive" />
+                )}
+              </span>
               {item.label}
             </>
             )

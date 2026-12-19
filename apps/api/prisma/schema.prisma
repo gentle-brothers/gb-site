@@ -105,6 +105,8 @@ enum NotificationJobType {
   AFTER_PARTY_NUDGE
   AFTER_PARTY_START
   AFTER_PARTY_CHAT_NUDGE
+  POST_CREATED
+  POST_COMMENT
 }
 
 enum NotificationJobStatus {
@@ -135,6 +137,7 @@ model Part {
   members      Member[]
 
   eventTargets      EventTargetPart[]
+  postTargets       PostTargetPart[]
   eventSegmentParts EventSegmentPart[]
   groupLinks        PartGroupPart[]
 
@@ -146,6 +149,8 @@ model Member {
   id String @id @default(uuid(7)) @db.Uuid
 
   name         String
+  /// 프로필 사진(작은 것)의 R2 키. 큰 사진은 `_s.`를 `_l.`로 바꾼 같은 경로. 없으면 null
+  avatarKey    String?      @map("avatar_key")
   /// 로그인 직후 가입 대기 단원이 만들어질 때는 아직 파트를 고르기 전이라 비어 있다.
   partId       String?      @map("part_id") @db.Uuid
   part         Part?        @relation(fields: [partId], references: [id])
@@ -196,16 +201,24 @@ model Member {
   approvalLogsActed    MemberApprovalLog[]    @relation("ApprovalLogActor")
   approvalLogsMerged   MemberApprovalLog[]    @relation("ApprovalLogMergedInto")
   eventsCreated        Event[]                @relation("EventCreator")
+  posts                Post[]                 @relation("PostAuthor")
+  postReads            PostRead[]             @relation("PostReader")
+  postReactions        PostReaction[]
+  postComments         PostComment[]          @relation("PostCommentAuthor")
+  postCommentsHidden   PostComment[]          @relation("PostCommentHider")
+  postCommentVotes     PostCommentVote[]
   votes                Vote[]
   attendances          Attendance[]
   requestsDecided      AttendanceRequest[]    @relation("RequestDecider")
   attendanceChanges    AttendanceLog[]        @relation("AttendanceLogActor")
   pushSubscriptions    PushSubscription[]
+  notificationPreference NotificationPreference?
   unlinkLogs           AuthAccountUnlinkLog[] @relation("UnlinkLogMember")
   unlinkLogsActed      AuthAccountUnlinkLog[] @relation("UnlinkLogActor")
 
-  afterPartyResponses AfterPartyResponse[]
+  afterPartyResponses  AfterPartyResponse[]
   afterPartyChatClicks AfterPartyChatClick[]
+
   @@index([partId])
   @@index([status])
   @@index([mergedIntoId])
@@ -479,14 +492,14 @@ model EventSegmentPart {
 
 /// 곡을 골라서 연습하는 일정의 연습곡. 일정에 쓰인 곡은 지우지 못한다.
 model EventPiece {
-  eventId String @map("event_id") @db.Uuid
-  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  pieceId String @map("piece_id") @db.Uuid
-  piece   Piece  @relation(fields: [pieceId], references: [id])
+  eventId  String @map("event_id") @db.Uuid
+  event    Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  pieceId  String @map("piece_id") @db.Uuid
+  piece    Piece  @relation(fields: [pieceId], references: [id])
   /// 1부(1), 2부(2). 나누지 않은 연습은 1
-  segment Int    @default(1)
+  segment  Int    @default(1)
   /// 연습하는 순서. 부(segment) 안에서 0부터
-  position Int   @default(0)
+  position Int    @default(0)
 
   @@id([eventId, pieceId, segment])
   @@index([pieceId])
@@ -532,18 +545,18 @@ model PartGroupPart {
 /// 참석 투표. 단원은 일정마다 한 번만 응답하고 바꿀 수 있다.
 /// 연습, 기타 일정의 뒤풀이. 장소는 장소 목록(venue)에 넣지 않고 여기에만 둔다.
 model AfterParty {
-  eventId  String   @id @map("event_id") @db.Uuid
-  event    Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  startsAt DateTime @map("starts_at") @db.Timestamptz(3)
+  eventId   String   @id @map("event_id") @db.Uuid
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  startsAt  DateTime @map("starts_at") @db.Timestamptz(3)
   /// 장소를 아직 정하지 않았으면 네 칸이 모두 비어 있다.
-  placeName String? @map("place_name")
+  placeName String?  @map("place_name")
   address   String?
   lat       Float?
   lng       Float?
   /// 채팅방(오픈채팅방, 팀채팅) 링크. 참석으로 응답한 단원과 일정 담당에게만 내려준다.
-  chatUrl   String? @map("chat_url")
+  chatUrl   String?  @map("chat_url")
 
-  responses AfterPartyResponse[]
+  responses  AfterPartyResponse[]
   chatClicks AfterPartyChatClick[]
 
   @@map("after_party")
@@ -710,4 +723,124 @@ model NotificationJob {
   @@index([status, runAt])
   @@index([eventId])
   @@map("notification_job")
+}
+
+enum PostKind {
+  NOTICE
+  NEWS
+}
+
+/// 공지(운영진)와 소식(누구나). 읽음 기록은 NOTICE일 때만 쓴다.
+model Post {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  kind        PostKind
+  /// 소식은 제목 없이 본문만 쓸 수 있다.
+  title       String?
+  body        String
+  targetScope EventTargetScope @default(ALL) @map("target_scope")
+  authorId    String           @map("author_id") @db.Uuid
+  author      Member           @relation("PostAuthor", fields: [authorId], references: [id])
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// 제목이나 본문을 고친 마지막 시각. 고친 적이 없으면 비어 있다.
+  editedAt    DateTime?        @map("edited_at") @db.Timestamptz(3)
+
+  targetParts PostTargetPart[]
+  reads       PostRead[]
+  reactions   PostReaction[]
+  comments    PostComment[]
+
+  @@index([kind, id(sort: Desc)])
+  @@map("post")
+}
+
+model PostTargetPart {
+  postId String @map("post_id") @db.Uuid
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  partId String @map("part_id") @db.Uuid
+  part   Part   @relation(fields: [partId], references: [id])
+
+  @@id([postId, partId])
+  @@index([partId])
+  @@map("post_target_part")
+}
+
+/// 공지를 처음 읽은 시각. 작성자와 대상이 아닌 사람은 만들지 않는다.
+/// 글의 이모지 반응. 한 사람이 한 글에 여러 종류를 누를 수 있고, 같은 종류는 한 번만 된다.
+model PostReaction {
+  postId    String   @map("post_id") @db.Uuid
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  memberId  String   @map("member_id") @db.Uuid
+  member    Member   @relation(fields: [memberId], references: [id])
+  /// 이모지 문자 그대로(예: 👍). 허용 목록 없이 shared의 postReactionEmojiSchema로 모양만 검사한다.
+  emoji     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([postId, memberId, emoji])
+  @@map("post_reaction")
+}
+
+model PostRead {
+  postId   String   @map("post_id") @db.Uuid
+  post     Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  memberId String   @map("member_id") @db.Uuid
+  member   Member   @relation("PostReader", fields: [memberId], references: [id])
+  readAt   DateTime @default(now()) @map("read_at") @db.Timestamptz(3)
+
+  @@id([postId, memberId])
+  @@index([memberId])
+  @@map("post_read")
+}
+
+/// 단원이 공지와 소식 알림을 받을지. 행이 없으면 둘 다 받는다(기본값).
+model NotificationPreference {
+  memberId  String   @id @map("member_id") @db.Uuid
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  notice    Boolean  @default(true)
+  news      Boolean  @default(true)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("notification_preference")
+}
+
+enum PostCommentVoteValue {
+  LIKE
+  DISLIKE
+}
+
+/// 글 댓글. 답글은 한 단계만(parent가 있는 댓글은 답글을 가질 수 없다).
+/// 답글이 달린 댓글을 지우면 행을 남기고 deletedAt만 채운다(본문은 비운다). 답글이 없으면 행을 지운다.
+model PostComment {
+  id         String        @id @default(uuid(7)) @db.Uuid
+  postId     String        @map("post_id") @db.Uuid
+  post       Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId   String        @map("author_id") @db.Uuid
+  author     Member        @relation("PostCommentAuthor", fields: [authorId], references: [id])
+  parentId   String?       @map("parent_id") @db.Uuid
+  parent     PostComment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies    PostComment[] @relation("CommentReplies")
+  body       String
+  /// 운영진이 가린 시각. 가려도 본문은 남기고 화면에서만 숨긴다.
+  hiddenAt   DateTime?     @map("hidden_at") @db.Timestamptz(3)
+  hiddenById String?       @map("hidden_by_id") @db.Uuid
+  hiddenBy   Member?       @relation("PostCommentHider", fields: [hiddenById], references: [id])
+  deletedAt  DateTime?     @map("deleted_at") @db.Timestamptz(3)
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  votes PostCommentVote[]
+
+  @@index([postId, createdAt])
+  @@index([parentId])
+  @@map("post_comment")
+}
+
+model PostCommentVote {
+  commentId String               @map("comment_id") @db.Uuid
+  comment   PostComment          @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  memberId  String               @map("member_id") @db.Uuid
+  member    Member               @relation(fields: [memberId], references: [id])
+  value     PostCommentVoteValue
+  createdAt DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([commentId, memberId])
+  @@map("post_comment_vote")
 }

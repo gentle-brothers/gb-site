@@ -21,6 +21,7 @@ src/
 ├─ auth/            # 카카오, 구글 OAuth, 세션/JWT, 권한 가드
 ├─ members/         # 단원, 파트, 신분, 직책
 ├─ events/          # 모임 일정, 장소, 참석 투표
+├─ posts/           # 공지, 소식(글, 대상 파트, 읽음, 반응, 댓글)
 ├─ attendance/      # 입장/퇴장, 점수 계산, 임시 출석, 수정 이력
 ├─ notifications/   # 웹 푸시 구독, 알림 작업 큐
 ├─ scores/          # 악보 (Cloudflare R2)

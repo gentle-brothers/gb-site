@@ -1,5 +1,9 @@
 /** API 오류 응답의 `code`. web은 이 값으로 화면을 나눈다. */
 export const ApiErrorCode = {
+  /** 파일 저장소(R2)가 설정돼 있지 않거나 응답하지 않는다. */
+  STORAGE_UNAVAILABLE: 'STORAGE_UNAVAILABLE',
+  /** 올렸다고 한 파일이 저장소에 없거나 약속한 크기, 형식과 다르다. */
+  UPLOAD_INVALID: 'UPLOAD_INVALID',
   /** 요청 본문, 쿼리가 스키마 검증에 실패했다. details.issues에 항목별 이유가 있다. */
   VALIDATION_FAILED: 'VALIDATION_FAILED',
   /** 탈단(LEFT) 단원이다. */
@@ -58,6 +62,8 @@ export const ApiErrorCode = {
   MEMBER_STATE_INVALID: 'MEMBER_STATE_INVALID',
   /** 이미 승인하거나 반려한 임시 출석 신청이다. */
   ATTENDANCE_REQUEST_DECIDED: 'ATTENDANCE_REQUEST_DECIDED',
+  /** 이 글을 쓰거나 고치거나 지울 권한이 없다. */
+  POST_FORBIDDEN: 'POST_FORBIDDEN',
   /** 운영진이 결석으로 처리해 입장할 수 없음 */
   ATTENDANCE_MARKED_ABSENT: 'ATTENDANCE_MARKED_ABSENT',
 } as const;

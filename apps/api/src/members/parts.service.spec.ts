@@ -14,6 +14,7 @@ describe('PartsService', () => {
   };
   const member = { count: vi.fn() };
   const event = { count: vi.fn() };
+  const postTargetPart = { count: vi.fn() };
   const partGroupPart = { deleteMany: vi.fn() };
   const prisma = {
     part,
@@ -26,7 +27,7 @@ describe('PartsService', () => {
     // 콜백 형태와 배열 형태 트랜잭션 모두 흉내 낸다.
     prisma.$transaction.mockImplementation((arg: unknown) =>
       typeof arg === 'function'
-        ? (arg as (tx: unknown) => unknown)({ part, member, event, partGroupPart })
+        ? (arg as (tx: unknown) => unknown)({ part, member, event, postTargetPart, partGroupPart })
         : Promise.all(arg as unknown[]),
     );
   });
@@ -113,6 +114,15 @@ describe('PartsService', () => {
       const error = await service.remove('a').catch((e) => e);
       expect(error.getResponse()).toMatchObject({ code: 'PART_IN_USE', details: { memberCount: 3 } });
       expect(member.count).toHaveBeenCalledWith({ where: { partId: 'a' } });
+      expect(part.delete).not.toHaveBeenCalled();
+    });
+
+    it('공지나 소식의 대상으로 쓰인 파트는 409 PART_IN_USE', async () => {
+      member.count.mockResolvedValue(0);
+      event.count.mockResolvedValue(0);
+      postTargetPart.count.mockResolvedValue(3);
+      const error = await service.remove('p1').catch((e) => e);
+      expect(error.getResponse()).toMatchObject({ code: 'PART_IN_USE', details: { postCount: 3 } });
       expect(part.delete).not.toHaveBeenCalled();
     });
 

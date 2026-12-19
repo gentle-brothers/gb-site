@@ -111,6 +111,8 @@ export const NotificationJobType = {
   AFTER_PARTY_NUDGE: 'AFTER_PARTY_NUDGE',
   AFTER_PARTY_START: 'AFTER_PARTY_START',
   AFTER_PARTY_CHAT_NUDGE: 'AFTER_PARTY_CHAT_NUDGE',
+  POST_CREATED: 'POST_CREATED',
+  POST_COMMENT: 'POST_COMMENT',
 } as const;
 export type NotificationJobType = (typeof NotificationJobType)[keyof typeof NotificationJobType];
 
@@ -129,6 +131,8 @@ export * from './member-fields.js';
 export * from './parts.js';
 export * from './hangul-search.js';
 export * from './member-records.js';
+export * from './avatar.js';
+export * from './post-comments.js';
 export * from './members.js';
 export * from './attendance-policy.js';
 export * from './attendance.js';
@@ -141,3 +145,4 @@ export { distanceMeters, type Coordinates } from './geo.js';
 export * from './push.js';
 export * from './promotion.js';
 export * from './invite.js';
+export * from './posts.js';

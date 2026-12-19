@@ -40,3 +40,10 @@ export interface PushMessage {
   /** 같은 tag의 알림은 기기에서 하나로 겹친다. */
   tag?: string;
 }
+
+/** 알림 종류별 수신 설정(ME-02). 일정과 출석 알림은 끌 수 없고 공지와 소식만 고른다. */
+export const notificationPreferenceSchema = z.object({
+  notice: z.boolean(),
+  news: z.boolean(),
+});
+export type NotificationPreferenceDto = z.infer<typeof notificationPreferenceSchema>;

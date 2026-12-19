@@ -2,8 +2,10 @@ import type {
   AuthProvider,
   MemberStatus,
   MemberType,
+  Position,
   Role,
 } from '@gentle-brothers/shared'
+import { POSITION_LABEL } from '@gentle-brothers/shared'
 import { api } from '@/lib/api'
 
 export interface Me {
@@ -14,6 +16,9 @@ export interface Me {
   memberType: MemberType
   partId: string | null
   partName: string | null
+  partAbbreviation: string | null
+  avatarUrl: string | null
+  position: Position
   isPartLeader: boolean
   /** 초대 코드로 연결한 뒤 남은 정보와 동의를 아직 적지 않았다. */
   needsInfo: boolean
@@ -46,3 +51,11 @@ export async function startLink(provider: AuthProvider) {
   window.location.href = `${loginUrl(provider)}/link`
 }
 export const logout = () => api<void>('/auth/logout', { method: 'POST' })
+
+/** 내 이름 · 악기 약어 · 직책. 약어가 없으면 파트 이름을 쓰고, 일반 단원은 직책을 생략한다. */
+export function meLabel(me: Me | undefined): string {
+  if (!me) return ''
+  return [me.name, me.partAbbreviation ?? me.partName, me.position === 'TUTTI' ? null : POSITION_LABEL[me.position]]
+    .filter(Boolean)
+    .join(' · ')
+}
