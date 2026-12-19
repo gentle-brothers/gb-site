@@ -5,6 +5,7 @@ import { PromotionCard } from '@/features/promotions/PromotionCard'
 import { AttendanceDock } from '@/features/attendance/AttendanceDock'
 import { showsDock } from '@/features/attendance/state'
 import { useNow } from '@/features/attendance/hooks'
+import { meLabel } from '@/features/auth/api'
 import { useMe } from '@/features/auth/hooks'
 import { NotificationPrompt } from '@/features/notifications/NotificationPrompt'
 import { useEvent, useEvents } from '@/features/events/hooks'
@@ -35,7 +36,7 @@ export function HomePage() {
       <section className="bg-hero px-5 pb-5 text-hero-foreground md:col-start-1 md:row-start-1 md:border md:border-hero md:px-8 md:pb-8">
         <div className="flex h-14 items-center justify-between text-caption text-hero-muted md:justify-end">
           <span className="font-semibold tracking-widest md:hidden">GENTLE BROTHERS</span>
-          <span>{[me?.name && `${me.name}님`, me?.partName].filter(Boolean).join(' · ')}</span>
+          <span>{meLabel(me)}</span>
         </div>
         {hero ? (
           <HomeHero event={hero} detail={detail.data} isToday={isToday} />

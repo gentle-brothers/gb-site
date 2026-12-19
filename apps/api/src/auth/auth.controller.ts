@@ -210,6 +210,8 @@ export class AuthController {
       memberType: member.memberType,
       partId: member.partId,
       partName: member.part?.name ?? null,
+      partAbbreviation: member.part?.abbreviation ?? null,
+      position: member.position,
       isPartLeader: member.isPartLeader,
       needsInfo: member.privacyConsentedAt === null,
     };
