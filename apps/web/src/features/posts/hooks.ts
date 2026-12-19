@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@/components/ui/toast'
-import type { PostDetailDto, PostKind, UpdatePostRequest } from '@gentle-brothers/shared'
-import { createPost, deletePost, getPost, getPostFormOptions, getPostsHome, getPostReads, getPosts, markPostRead, updatePostReactions, updatePost } from './api'
+import type { CreateCommentRequest, PostCommentDto, PostCommentVote, PostDetailDto, PostKind, UpdatePostRequest } from '@gentle-brothers/shared'
+import { createComment, deleteComment, getComments, setCommentHidden, voteComment, createPost, deletePost, getPost, getPostFormOptions, getPostsHome, getPostReads, getPosts, markPostRead, updatePostReactions, updatePost } from './api'
 
 export const postsQueryKey = ['posts'] as const
 
@@ -103,6 +103,70 @@ export function useReact(postId: string) {
     },
     onSuccess: (reactions) => {
       queryClient.setQueryData<PostDetailDto>(key, (current) => current && { ...current, reactions })
+    },
+    onError: (_e, _v, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous)
+      toast.add({ title: '반응을 남기지 못했어요. 다시 눌러 주세요.', priority: 'high' })
+    },
+  })
+}
+
+const commentsKey = (postId: string) => [...postsQueryKey, 'comments', postId]
+
+export function useComments(postId: string) {
+  return useQuery({ queryKey: commentsKey(postId), queryFn: () => getComments(postId) })
+}
+
+export function useCreateComment(postId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: CreateCommentRequest) => createComment(postId, body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: commentsKey(postId) }),
+  })
+}
+
+export function useDeleteComment(postId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (commentId: string) => deleteComment(postId, commentId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: commentsKey(postId) }),
+  })
+}
+
+export function useSetCommentHidden(postId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ commentId, hidden }: { commentId: string; hidden: boolean }) => setCommentHidden(postId, commentId, hidden),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: commentsKey(postId) }),
+  })
+}
+
+/** 좋아요, 싫어요. 누르는 즉시 보여 주고 실패하면 되돌린다. */
+export function useVoteComment(postId: string) {
+  const queryClient = useQueryClient()
+  const key = commentsKey(postId)
+  const patch = (list: PostCommentDto[], id: string, fn: (c: PostCommentDto) => PostCommentDto): PostCommentDto[] =>
+    list.map((c) => (c.id === id ? fn(c) : { ...c, replies: patch(c.replies, id, fn) }))
+  return useMutation({
+    mutationFn: ({ commentId, vote }: { commentId: string; vote: PostCommentVote | null }) => voteComment(postId, commentId, vote),
+    onMutate: async ({ commentId, vote }) => {
+      await queryClient.cancelQueries({ queryKey: key })
+      const previous = queryClient.getQueryData<PostCommentDto[]>(key)
+      if (previous) {
+        queryClient.setQueryData<PostCommentDto[]>(
+          key,
+          patch(previous, commentId, (c) => ({
+            ...c,
+            myVote: vote,
+            likes: c.likes - (c.myVote === 'LIKE' ? 1 : 0) + (vote === 'LIKE' ? 1 : 0),
+            dislikes: c.dislikes - (c.myVote === 'DISLIKE' ? 1 : 0) + (vote === 'DISLIKE' ? 1 : 0),
+          })),
+        )
+      }
+      return { previous }
+    },
+    onSuccess: (result, { commentId }) => {
+      queryClient.setQueryData<PostCommentDto[]>(key, (current) => current && patch(current, commentId, (c) => ({ ...c, ...result })))
     },
     onError: (_e, _v, context) => {
       if (context?.previous) queryClient.setQueryData(key, context.previous)

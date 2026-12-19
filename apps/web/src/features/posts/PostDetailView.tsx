@@ -22,6 +22,7 @@ import { toast } from '@/components/ui/toast'
 import { useDeletePost, useMarkRead, usePostReads } from './hooks'
 import { PostReaders } from './PostReaders'
 import { MemberAvatar } from '@/components/MemberAvatar'
+import { CommentSection } from './CommentSection'
 import { ReactionBar } from './ReactionBar'
 import { KIND_LABEL, postDateTime, targetLabel } from './format'
 
@@ -97,6 +98,8 @@ export function PostDetailView({
       />
 
       <ReactionBar post={post} />
+
+      <CommentSection postId={post.id} />
 
       {isNotice && inlineReaders && <PostReaders postId={post.id} maxHeight />}
       {isNotice && !inlineReaders && reads.data && (

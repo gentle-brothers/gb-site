@@ -25,6 +25,7 @@ export class PostNotificationsService implements OnModuleInit {
 
   onModuleInit() {
     this.queue.register('POST_CREATED', (job) => this.createdPlan(job));
+    this.queue.register('POST_COMMENT', (job) => this.commentPlan(job));
   }
 
   /** 알림 실패가 글 저장을 막지 않는다. */
@@ -70,6 +71,50 @@ export class PostNotificationsService implements OnModuleInit {
             body: post.title ? post.title : preview,
             url: `/board/posts/${post.id}`,
           },
+    };
+  }
+
+  /** 댓글, 답글 알림. 알림 실패가 댓글 저장을 막지 않는다. */
+  async commented(commentId: string) {
+    try {
+      const now = new Date();
+      await this.queue.scheduleNew([
+        { type: 'POST_COMMENT', runAt: now, dedupeKey: `POST_COMMENT:${commentId}`, payload: { commentId } },
+      ]);
+      await this.runner.runDue(now);
+    } catch (error) {
+      this.logger.error(`댓글 알림 예약 실패 (${error instanceof Error ? error.name : 'Error'})`);
+    }
+  }
+
+  /** 글쓴이와 (답글이면) 부모 댓글 쓴 사람에게 보낸다. 내가 쓴 댓글의 알림은 나에게 가지 않는다. */
+  private async commentPlan(job: NotificationJob): Promise<NotificationPlan> {
+    const { commentId } = job.payload as { commentId: string };
+    const comment = await this.prisma.postComment.findUnique({
+      where: { id: commentId },
+      select: {
+        body: true, authorId: true, postId: true, deletedAt: true, hiddenAt: true,
+        author: { select: { name: true } },
+        post: { select: { authorId: true } },
+        parent: { select: { authorId: true } },
+      },
+    });
+    if (!comment || comment.deletedAt || comment.hiddenAt) return null;
+    const ids = [...new Set([comment.post.authorId, comment.parent?.authorId].filter((id): id is string => !!id))].filter(
+      (id) => id !== comment.authorId,
+    );
+    if (ids.length === 0) return null;
+    const members = await this.prisma.member.findMany({
+      where: { id: { in: ids }, status: MemberStatus.ACTIVE, mergedIntoId: null },
+      select: { id: true },
+    });
+    return {
+      memberIds: members.map((m) => m.id),
+      message: {
+        title: `${comment.author.name}님이 ${comment.parent ? '답글' : '댓글'}을 남겼어요`,
+        body: comment.body.slice(0, BODY_LENGTH),
+        url: `/board/posts/${comment.postId}`,
+      },
     };
   }
 }

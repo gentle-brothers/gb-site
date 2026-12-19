@@ -204,6 +204,9 @@ model Member {
   posts                Post[]                 @relation("PostAuthor")
   postReads            PostRead[]             @relation("PostReader")
   postReactions        PostReaction[]
+  postComments         PostComment[]          @relation("PostCommentAuthor")
+  postCommentsHidden   PostComment[]          @relation("PostCommentHider")
+  postCommentVotes     PostCommentVote[]
   votes                Vote[]
   attendances          Attendance[]
   requestsDecided      AttendanceRequest[]    @relation("RequestDecider")
@@ -744,6 +747,7 @@ model Post {
   targetParts PostTargetPart[]
   reads       PostRead[]
   reactions   PostReaction[]
+  comments    PostComment[]
 
   @@index([kind, id(sort: Desc)])
   @@map("post")
@@ -796,4 +800,47 @@ model NotificationPreference {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("notification_preference")
+}
+
+enum PostCommentVoteValue {
+  LIKE
+  DISLIKE
+}
+
+/// 글 댓글. 답글은 한 단계만(parent가 있는 댓글은 답글을 가질 수 없다).
+/// 답글이 달린 댓글을 지우면 행을 남기고 deletedAt만 채운다(본문은 비운다). 답글이 없으면 행을 지운다.
+model PostComment {
+  id         String        @id @default(uuid(7)) @db.Uuid
+  postId     String        @map("post_id") @db.Uuid
+  post       Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId   String        @map("author_id") @db.Uuid
+  author     Member        @relation("PostCommentAuthor", fields: [authorId], references: [id])
+  parentId   String?       @map("parent_id") @db.Uuid
+  parent     PostComment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies    PostComment[] @relation("CommentReplies")
+  body       String
+  /// 운영진이 가린 시각. 가려도 본문은 남기고 화면에서만 숨긴다.
+  hiddenAt   DateTime?     @map("hidden_at") @db.Timestamptz(3)
+  hiddenById String?       @map("hidden_by_id") @db.Uuid
+  hiddenBy   Member?       @relation("PostCommentHider", fields: [hiddenById], references: [id])
+  deletedAt  DateTime?     @map("deleted_at") @db.Timestamptz(3)
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  votes PostCommentVote[]
+
+  @@index([postId, createdAt])
+  @@index([parentId])
+  @@map("post_comment")
+}
+
+model PostCommentVote {
+  commentId String               @map("comment_id") @db.Uuid
+  comment   PostComment          @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  memberId  String               @map("member_id") @db.Uuid
+  member    Member               @relation(fields: [memberId], references: [id])
+  value     PostCommentVoteValue
+  createdAt DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([commentId, memberId])
+  @@map("post_comment_vote")
 }

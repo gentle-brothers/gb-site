@@ -1,5 +1,9 @@
 import type {
+  CreateCommentRequest,
   CreatePostInput,
+  PostCommentDto,
+  PostCommentVote,
+  PostCommentVoteDto,
   PostDetailDto,
   PostFormOptions,
   PostKind,
@@ -37,3 +41,13 @@ export const getPostReads = (id: string) => api<PostReadsDto>(`/posts/${id}/read
 export const getPostsHome = () => api<PostHomeDto>('/posts/home')
 export const updatePostReactions = (id: string, body: { add: string[]; remove: string[] }) =>
   api<PostReactionDto[]>(`/posts/${id}/reactions`, json('PATCH', body))
+
+export const getComments = (postId: string) => api<PostCommentDto[]>(`/posts/${postId}/comments`)
+export const createComment = (postId: string, body: CreateCommentRequest) =>
+  api<PostCommentDto>(`/posts/${postId}/comments`, json('POST', body))
+export const deleteComment = (postId: string, commentId: string) =>
+  api<void>(`/posts/${postId}/comments/${commentId}`, { method: 'DELETE' })
+export const setCommentHidden = (postId: string, commentId: string, hidden: boolean) =>
+  api<void>(`/posts/${postId}/comments/${commentId}/hidden`, json('PATCH', { hidden }))
+export const voteComment = (postId: string, commentId: string, vote: PostCommentVote | null) =>
+  api<PostCommentVoteDto>(`/posts/${postId}/comments/${commentId}/vote`, json('PUT', { vote }))

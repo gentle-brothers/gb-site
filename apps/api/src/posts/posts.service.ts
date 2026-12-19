@@ -257,7 +257,7 @@ export class PostsService {
   }
 
   /** 있고 내가 볼 수 있는 글. 대상이 아닌 글은 있다는 사실도 알리지 않도록 404로 답한다. */
-  private async visible(user: AuthUser, id: string) {
+  async visible(user: AuthUser, id: string) {
     const row = await this.find(id, user.id);
     if (!row || !canSee(user, { authorId: row.authorId, targetScope: row.targetScope, partIds: partIdsOf(row) })) {
       throw notFound();

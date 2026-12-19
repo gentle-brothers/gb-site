@@ -1,7 +1,7 @@
 import { PostNotificationsService } from './post-notifications.service.js';
 
 describe('공지와 소식 알림', () => {
-  const prisma = { post: { findUnique: vi.fn() }, member: { findMany: vi.fn() } };
+  const prisma = { post: { findUnique: vi.fn() }, member: { findMany: vi.fn() }, postComment: { findUnique: vi.fn() } };
   const queue = { register: vi.fn(), scheduleNew: vi.fn() };
   const runner = { runDue: vi.fn() };
   const service = new PostNotificationsService(prisma as never, queue as never, runner as never);
@@ -49,5 +49,33 @@ describe('공지와 소식 알림', () => {
   it('지워진 글은 보내지 않는다', async () => {
     prisma.post.findUnique.mockResolvedValue(null);
     await expect(plan()).resolves.toBeNull();
+  });
+
+  describe('댓글 알림', () => {
+    const commentPlan = () => (service as unknown as { commentPlan: (j: unknown) => Promise<{ memberIds: string[]; message: { title: string } } | null> })
+      .commentPlan({ payload: { commentId: 'c1' } });
+    const comment = (over: object = {}) => ({
+      body: '확인했어요', authorId: 'm3', postId: 'p1', deletedAt: null, hiddenAt: null,
+      author: { name: '박서준' }, post: { authorId: 's1' }, parent: null, ...over,
+    });
+
+    it('댓글은 글쓴이에게, 답글은 글쓴이와 부모 댓글 쓴 사람에게 한 번씩 보낸다', async () => {
+      prisma.postComment.findUnique.mockResolvedValue(comment());
+      prisma.member.findMany.mockImplementation(async ({ where }) => where.id.in.map((id: string) => ({ id })));
+      expect(await commentPlan()).toMatchObject({ memberIds: ['s1'], message: { title: '박서준님이 댓글을 남겼어요' } });
+      prisma.postComment.findUnique.mockResolvedValue(comment({ parent: { authorId: 'm9' } }));
+      expect(await commentPlan()).toMatchObject({ memberIds: ['s1', 'm9'], message: { title: '박서준님이 답글을 남겼어요' } });
+      prisma.postComment.findUnique.mockResolvedValue(comment({ parent: { authorId: 's1' } }));
+      expect((await commentPlan())?.memberIds).toEqual(['s1']);
+    });
+
+    it('내 글에 내가 단 댓글, 지워지거나 가려진 댓글은 보내지 않는다', async () => {
+      prisma.postComment.findUnique.mockResolvedValue(comment({ authorId: 's1' }));
+      expect(await commentPlan()).toBeNull();
+      prisma.postComment.findUnique.mockResolvedValue(comment({ deletedAt: new Date() }));
+      expect(await commentPlan()).toBeNull();
+      prisma.postComment.findUnique.mockResolvedValue(comment({ hiddenAt: new Date() }));
+      expect(await commentPlan()).toBeNull();
+    });
   });
 });

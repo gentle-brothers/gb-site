@@ -151,7 +151,12 @@ erDiagram
 | `POST /posts/:id/read` | 로그인, 대상 | 읽음 기록(멱등). web이 공지 상세를 열 때 한 번 부른다 |
 | `GET /posts/:id/reads` | 로그인, 대상 | 읽은 사람과 시각. 안 읽은 사람(`unread`)은 작성자, 운영진에게만 내려준다 |
 | `PATCH /posts/:id/reactions` | 로그인, 대상 | 반응 켜기·취소(`{add, remove}` 이모지 배열). 이모지 문자를 그대로 저장하고 모양만 검사한다. 한 글에 서로 다른 이모지는 최대 30개 |
-| `GET`·`POST /posts/:id/comments`, `DELETE /posts/:id/comments/:commentId` | 로그인, 대상(삭제는 작성자, 운영진) | 댓글 |
+| `GET /posts/:id/comments` | 로그인, 대상 | 댓글(오래된 순)과 답글을 묶어서 준다. 지운 댓글(`DELETED`)은 작성자와 본문 없이 자리만, 가린 댓글(`HIDDEN`)은 본문 없이 온다 |
+| `POST /posts/:id/comments` | 로그인, 대상 | 댓글·답글(`parentId`, 한 단계만, 500자). 글쓴이와 부모 댓글 쓴 사람에게 알림(`POST_COMMENT`) |
+| `DELETE /posts/:id/comments/:commentId` | 작성자만 | 답글이 없으면 행을 지우고, 있으면 `deletedAt`만 채워 자리를 남긴다(마지막 답글이 지워지면 부모도 정리). 운영진도 남의 댓글은 지울 수 없다 |
+| `PATCH /posts/:id/comments/:commentId/hidden` | 운영진 이상 | 가리기, 해제(`{hidden}`). 본문은 지우지 않는다 |
+| `PUT /posts/:id/comments/:commentId/vote` | 로그인, 대상 | 좋아요·싫어요 하나만(`{vote: LIKE|DISLIKE|null}`). 가린·지운 댓글에는 불가 |
+| `POST /profile/avatar/upload`, `PUT`·`DELETE /profile/avatar` | 로그인(신입 포함) | 내 프로필 사진. 작은 사진(256px)과 큰 사진(1024px)을 R2 임시 경로에 올린 뒤 저장 때 `avatars/<memberId>/<uuid>_s·_l`로 옮긴다 |
 | `POST /posts/image-uploads` | 로그인 | 글 저장 전에 올릴 사진의 R2 presigned PUT 주소를 장수만큼 발급(임시 키 `tmp/<memberId>/<uuid>`). 형식, 크기, 장수(20장)를 검증 |
 | `GET`·`PUT /push/preferences` | 로그인 | `NotificationPreference` 조회, 저장 |
 
