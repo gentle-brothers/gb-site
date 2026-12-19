@@ -1,5 +1,9 @@
 /** API 오류 응답의 `code`. web은 이 값으로 화면을 나눈다. */
 export const ApiErrorCode = {
+  /** 파일 저장소(R2)가 설정돼 있지 않거나 응답하지 않는다. */
+  STORAGE_UNAVAILABLE: 'STORAGE_UNAVAILABLE',
+  /** 올렸다고 한 파일이 저장소에 없거나 약속한 크기, 형식과 다르다. */
+  UPLOAD_INVALID: 'UPLOAD_INVALID',
   /** 요청 본문, 쿼리가 스키마 검증에 실패했다. details.issues에 항목별 이유가 있다. */
   VALIDATION_FAILED: 'VALIDATION_FAILED',
   /** 탈단(LEFT) 단원이다. */
