@@ -2,9 +2,11 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, P
 import {
   createPostSchema,
   postListQuerySchema,
+  updatePostReactionsSchema,
   updatePostSchema,
   type CreatePostRequest,
   type PostListQuery,
+  type UpdatePostReactionsRequest,
   type UpdatePostRequest,
 } from '@gentle-brothers/shared';
 import { CurrentUser, type AuthUser } from '../common/current-user.decorator.js';
@@ -49,6 +51,16 @@ export class PostsController {
   @Get(':id/reads')
   reads(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.posts.reads(user, id);
+  }
+
+  /** 반응을 한꺼번에 켜고 끈다. 이미 켠 것을 또 켜도 같은 결과다. */
+  @Patch(':id/reactions')
+  react(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body({ schema: updatePostReactionsSchema }) body: UpdatePostReactionsRequest,
+  ) {
+    return this.posts.react(user, id, body);
   }
 
   @Post()

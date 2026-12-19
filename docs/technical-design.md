@@ -95,7 +95,7 @@ erDiagram
 | Post | kind(NOTICE, NEWS), title(소식은 비어 있을 수 있음), body, authorId, targetScope(ALL, PARTS), notifiedAt, editedAt, createdAt | 공지와 소식을 한 표에 둔다. 읽음 기록은 kind=NOTICE일 때만 쓴다. 글을 지우면 아래 연결 표 행도 함께 지운다 |
 | PostTargetPart | postId, partId | targetScope=PARTS일 때 대상 파트. 파트 묶음은 저장할 때 개별 파트로 펼친다(EventTargetPart와 같음) |
 | PostRead | postId, memberId, readAt | (postId, memberId) 유니크. 처음 읽은 시각만 남긴다. 작성자와 대상이 아닌 사람은 만들지 않는다 |
-| PostReaction | postId, memberId, emoji | (postId, memberId, emoji) 유니크. emoji는 shared의 고정 세트 |
+| PostReaction | postId, memberId, emoji | (postId, memberId, emoji) 유니크. emoji 열에는 shared `POST_REACTIONS`의 키(LIKE, HEART, LAUGH, CLAP, PRAY)를 저장하고 화면에서 이모지로 바꿔 보인다 |
 | PostComment | postId, authorId, body, createdAt | body 500자 이하. 대댓글, 수정 없음 |
 | PostImage | postId, objectKey, thumbKey, width, height, position | R2 객체 키(본 이미지, 썸네일). 가로·세로는 화면 자리를 먼저 잡아 레이아웃이 흔들리지 않게 한다. 글당 최대 20장 |
 | NotificationPreference | memberId(PK), notice(기본 true), news(기본 true) | 기기별 푸시 구독(PushSubscription)과 별개인 사람 단위 설정. 행이 없으면 둘 다 켜짐 |
@@ -150,13 +150,13 @@ erDiagram
 | `DELETE /posts/:id` | 작성자, 운영진 | 삭제 |
 | `POST /posts/:id/read` | 로그인, 대상 | 읽음 기록(멱등). web이 공지 상세를 열 때 한 번 부른다 |
 | `GET /posts/:id/reads` | 로그인, 대상 | 읽은 사람과 시각. 안 읽은 사람(`unread`)은 작성자, 운영진에게만 내려준다 |
-| `PUT`·`DELETE /posts/:id/reactions/:emoji` | 로그인, 대상 | 반응 켜기, 취소 |
+| `PATCH /posts/:id/reactions` | 로그인, 대상 | 반응 켜기·취소(`{add, remove}` 이모지 배열). 이모지 문자를 그대로 저장하고 모양만 검사한다. 한 글에 서로 다른 이모지는 최대 30개 |
 | `GET`·`POST /posts/:id/comments`, `DELETE /posts/:id/comments/:commentId` | 로그인, 대상(삭제는 작성자, 운영진) | 댓글 |
 | `POST /posts/image-uploads` | 로그인 | 글 저장 전에 올릴 사진의 R2 presigned PUT 주소를 장수만큼 발급(임시 키 `tmp/<memberId>/<uuid>`). 형식, 크기, 장수(20장)를 검증 |
 | `GET`·`PUT /push/preferences` | 로그인 | `NotificationPreference` 조회, 저장 |
 
 - 본문은 에디터(Tiptap)가 만든 HTML 문자열이다. 서버가 저장 전에 `sanitize-html`로 허용한 태그(p, br, strong, em, u, s, h2, h3, ul, ol, li, blockquote, hr, span, a, 표 태그)와 속성(style의 color `#rrggbb`·text-align, 표 colspan/rowspan, 링크 href http(s))만 남긴다(`posts/post-body.ts`). 글자 수 상한(3000)은 태그를 뺀 글자로 검사하고, 목록 미리보기도 태그를 뺀 글자에서 자른다. 화면은 저장된 HTML을 그대로 그리므로 정리는 반드시 서버에서 한다.
-- 요청 스키마는 `@gentle-brothers/shared`(`createPostSchema`: kind로 나눈 discriminated union, 공지는 title 필수, 소식은 title 선택, body 필수). 반응 이모지 세트와 상한(제목, 본문, 댓글 글자 수, 이미지 20장)도 shared에 둔다.
+- 요청 스키마는 `@gentle-brothers/shared`(`createPostSchema`: kind로 나눈 discriminated union, 공지는 title 필수, 소식은 title 선택, body 필수). 반응 이모지 검사와 상한(제목, 본문, 댓글 글자 수, 이미지 20장)도 shared에 둔다.
 - 알림: `NotificationJobType`에 `POST_CREATED`(kind로 공지/소식 구분), `POST_COMMENT`를 추가한다. 글을 만드는 요청 안에서 작업을 만들고 바로 `runDue`로 처리해 스케줄러를 기다리지 않는다(7장과 같은 방식). 수신자는 handler가 보내는 시점에 대상 파트 단원 중 ACTIVE이고 작성자가 아니며 `NotificationPreference`가 켜진 단원으로 정한다. 알림 예약에 실패해도 글 저장은 성공한다.
 - 안 읽은 공지 수는 내가 볼 수 있는 공지 중 내 `PostRead`가 없는 것의 개수다. 읽음은 상세를 열 때만 쓰므로 쓰기는 열람 한 번에 한 번이다.
 

@@ -20,13 +20,15 @@ describe('공지와 소식', () => {
   const post = { findFirst: vi.fn(), count: vi.fn(), findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() };
   const part = { findMany: vi.fn(), findUnique: vi.fn(), count: vi.fn() };
   const postRead = { createMany: vi.fn() };
+  const postReaction = { findMany: vi.fn(), createMany: vi.fn(), deleteMany: vi.fn() };
   const member = { findMany: vi.fn() };
   const groupOptions = vi.fn();
   const notified = vi.fn();
-  const service = new PostsService({ post, part, postRead, member } as never, { options: groupOptions } as never, { created: notified } as never);
+  const service = new PostsService({ post, part, postRead, member, postReaction } as never, { options: groupOptions } as never, { created: notified } as never);
 
   beforeEach(() => {
     vi.resetAllMocks();
+    postReaction.findMany.mockResolvedValue([]);
     // 고른 파트가 모두 공개 파트인 것으로 둔다.
     part.count.mockImplementation(({ where }: { where: { id: { in: string[] } } }) => Promise.resolve(where.id.in.length));
   });
@@ -246,6 +248,49 @@ describe('공지와 소식', () => {
       post.findFirst.mockResolvedValue(null);
       post.count.mockResolvedValue(0);
       await expect(service.home(user())).resolves.toEqual({ unreadCount: 0, latestNotice: null });
+    });
+  });
+
+  describe('반응', () => {
+    beforeEach(() => post.findUnique.mockResolvedValue(row()));
+
+    it('반응을 켜면 한 번만 저장하고 먼저 달린 순서로 수와 내 반응을 준다', async () => {
+      postReaction.findMany
+        .mockResolvedValueOnce([{ emoji: '👍' }])
+        .mockResolvedValueOnce([
+          { emoji: '👍', memberId: 'm2', member: { name: '이서연', part: { abbreviation: 'Vc', name: '첼로' } } },
+          { emoji: '🎻', memberId: 'm1', member: { name: '김도윤', part: { abbreviation: null, name: '호른' } } },
+          { emoji: '🎻', memberId: 'm2', member: { name: '이서연', part: null } },
+        ]);
+      const res = await service.react(user(), 'p1', { add: ['🎻', '🎻'], remove: [] });
+      expect(postReaction.createMany).toHaveBeenCalledWith({
+        data: [{ postId: 'p1', memberId: 'm1', emoji: '🎻' }], skipDuplicates: true,
+      });
+      expect(res).toEqual([
+        { emoji: '👍', count: 1, mine: false, people: [{ id: 'm2', name: '이서연', partLabel: 'Vc' }] },
+        {
+          emoji: '🎻', count: 2, mine: true,
+          people: [{ id: 'm1', name: '김도윤', partLabel: '호른' }, { id: 'm2', name: '이서연', partLabel: null }],
+        },
+      ]);
+    });
+
+    it('다시 누르면 내 반응만 지운다', async () => {
+      await service.react(user(), 'p1', { add: [], remove: ['👍'] });
+      expect(postReaction.deleteMany).toHaveBeenCalledWith({ where: { postId: 'p1', memberId: 'm1', emoji: { in: ['👍'] } } });
+    });
+
+    it('서로 다른 이모지가 30개를 넘으면 400', async () => {
+      postReaction.findMany.mockResolvedValueOnce(Array.from({ length: 30 }, (_, i) => ({ emoji: `e${i}` })));
+      await expect(service.react(user(), 'p1', { add: ['🎻'], remove: [] })).rejects.toMatchObject({ status: 400 });
+      expect(postReaction.createMany).not.toHaveBeenCalled();
+    });
+
+    it('볼 수 없는 글에는 누를 수 없다(404)', async () => {
+      post.findUnique.mockResolvedValue(
+        row({ targetScope: 'PARTS', targetParts: [{ part: { id: 'cello', name: '첼로', sortOrder: 4 } }] }),
+      );
+      await expect(service.react(user(), 'p1', { add: ['👍'], remove: [] })).rejects.toMatchObject({ status: 404 });
     });
   });
 

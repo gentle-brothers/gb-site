@@ -1,4 +1,4 @@
-import { createPostSchema, postListQuerySchema, updatePostSchema } from '@gentle-brothers/shared';
+import { createPostSchema, postListQuerySchema, postReactionEmojiSchema, updatePostSchema } from '@gentle-brothers/shared';
 
 const part = '0190c2f0-0000-7000-8000-000000000001';
 
@@ -44,5 +44,14 @@ describe('글 스키마', () => {
     expect(postListQuerySchema.parse({}).limit).toBe(20);
     expect(postListQuerySchema.parse({ limit: '30', kind: 'NEWS' })).toMatchObject({ limit: 30, kind: 'NEWS' });
     expect(postListQuerySchema.safeParse({ limit: '51' }).success).toBe(false);
+  });
+
+  it('반응은 이모지 한 개만 받는다(피부색, 가족, 국기, 키캡 포함)', () => {
+    for (const ok of ['👍', '❤️', '👍🏽', '👨‍👩‍👧', '🇰🇷', '1️⃣', '🎻']) {
+      expect(postReactionEmojiSchema.safeParse(ok).success, ok).toBe(true);
+    }
+    for (const bad of ['', 'a', '1', '좋아요', '👍👍a', '<b>', ' 👍']) {
+      expect(postReactionEmojiSchema.safeParse(bad).success, bad).toBe(false);
+    }
   });
 });

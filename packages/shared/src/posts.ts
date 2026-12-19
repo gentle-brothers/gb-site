@@ -13,6 +13,23 @@ export const POST_TITLE_MAX_LENGTH = 60;
 export const POST_BODY_MAX_LENGTH = 3000;
 /** 본문 HTML 전체 크기. 표와 서식 태그 때문에 글자 수보다 넉넉하다. */
 export const POST_BODY_HTML_MAX_LENGTH = 30000;
+/** 한 글에 붙일 수 있는 서로 다른 이모지 수 */
+export const POST_REACTION_MAX_KINDS = 30;
+/**
+ * 반응 이모지 한 개. 이모지 목록은 미리 등록하지 않고 모양만 검사한다.
+ * (그림 문자 하나, 국기, 키캡 + 피부색·ZWJ 조합)
+ * 디자인 가이드의 "이모지를 쓰지 않는다"는 장식 기준이라 반응은 예외다.
+ */
+const EMOJI_PATTERN =
+  /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3)(?:[\uFE0F\u200D\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]|\p{Extended_Pictographic}|\p{Regional_Indicator})*$/u;
+export const postReactionEmojiSchema = z.string().max(32).regex(EMOJI_PATTERN, '이모지만 고를 수 있어요');
+export const updatePostReactionsSchema = z
+  .object({
+    add: z.array(postReactionEmojiSchema).max(POST_REACTION_MAX_KINDS).default([]),
+    remove: z.array(postReactionEmojiSchema).max(POST_REACTION_MAX_KINDS).default([]),
+  });
+export type UpdatePostReactionsRequest = z.infer<typeof updatePostReactionsSchema>;
+
 /** 목록에 보이는 본문 미리보기 길이 */
 export const POST_PREVIEW_LENGTH = 100;
 
@@ -102,8 +119,26 @@ export interface PostSummaryDto {
   unread: boolean;
 }
 
+/** 반응을 남긴 사람. partLabel은 악기 약어(없으면 파트 이름) */
+export interface PostReactorDto {
+  id: string;
+  name: string;
+  partLabel: string | null;
+}
+
+export interface PostReactionDto {
+  emoji: string;
+  count: number;
+  /** 내가 눌렀는지 */
+  mine: boolean;
+  /** 누른 사람, 먼저 누른 순서 */
+  people: PostReactorDto[];
+}
+
 export interface PostDetailDto extends PostSummaryDto {
   body: string;
+  /** 먼저 달린 순서. 누른 사람이 있는 이모지만 온다 */
+  reactions: PostReactionDto[];
   /** 내가 고치고 지울 수 있는 글인지 (화면의 버튼 표시용. 최종 판단은 서버가 한다) */
   canEdit: boolean;
   canDelete: boolean;

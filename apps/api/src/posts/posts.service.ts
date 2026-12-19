@@ -3,6 +3,7 @@ import {
   ApiErrorCode,
   MemberStatus,
   POST_BODY_MAX_LENGTH,
+  POST_REACTION_MAX_KINDS,
   POST_PREVIEW_LENGTH,
   PostKind,
   type CreatePostRequest,
@@ -11,9 +12,11 @@ import {
   type PostListPage,
   type PostHomeDto,
   type PostListQuery,
+  type PostReactionDto,
   type PostReaderDto,
   type PostReadsDto,
   type PostSummaryDto,
+  type UpdatePostReactionsRequest,
   type UpdatePostRequest,
 } from '@gentle-brothers/shared';
 import type { AuthUser } from '../common/current-user.decorator.js';
@@ -109,6 +112,46 @@ export class PostsService {
 
   async detail(user: AuthUser, id: string): Promise<PostDetailDto> {
     return this.toDetail(user, await this.visible(user, id));
+  }
+
+  /** 반응을 한꺼번에 켜고 끈다. 이미 켠 것을 또 켜도 같은 결과다. */
+  async react(user: AuthUser, id: string, input: UpdatePostReactionsRequest): Promise<PostReactionDto[]> {
+    await this.visible(user, id);
+    const add = [...new Set(input.add)].filter((e) => !input.remove.includes(e));
+    if (add.length > 0) {
+      const kinds = new Set((await this.prisma.postReaction.findMany({ where: { postId: id }, select: { emoji: true } })).map((r) => r.emoji));
+      for (const e of input.remove) kinds.delete(e);
+      for (const e of add) kinds.add(e);
+      if (kinds.size > POST_REACTION_MAX_KINDS) {
+        throw new BadRequestException({ code: ApiErrorCode.VALIDATION_FAILED, message: '이 글에는 이모지를 더 붙일 수 없어요' });
+      }
+      await this.prisma.postReaction.createMany({
+        data: add.map((emoji) => ({ postId: id, memberId: user.id, emoji })),
+        skipDuplicates: true,
+      });
+    }
+    if (input.remove.length > 0) {
+      await this.prisma.postReaction.deleteMany({ where: { postId: id, memberId: user.id, emoji: { in: input.remove } } });
+    }
+    return this.reactions(id, user.id);
+  }
+
+  /** 먼저 달린 이모지 순서로 수와 내 반응을 만든다. */
+  private async reactions(postId: string, memberId: string): Promise<PostReactionDto[]> {
+    const rows = await this.prisma.postReaction.findMany({
+      where: { postId },
+      select: { emoji: true, memberId: true, member: { select: { name: true, part: { select: { abbreviation: true, name: true } } } } },
+      orderBy: { createdAt: 'asc' },
+    });
+    const byEmoji = new Map<string, PostReactionDto>();
+    for (const r of rows) {
+      const item = byEmoji.get(r.emoji) ?? { emoji: r.emoji, count: 0, mine: false, people: [] };
+      item.count += 1;
+      item.people.push({ id: r.memberId, name: r.member.name, partLabel: r.member.part?.abbreviation ?? r.member.part?.name ?? null });
+      if (r.memberId === memberId) item.mine = true;
+      byEmoji.set(r.emoji, item);
+    }
+    return [...byEmoji.values()];
   }
 
   async create(user: AuthUser, input: CreatePostRequest): Promise<PostDetailDto> {
@@ -251,10 +294,11 @@ export class PostsService {
     };
   }
 
-  private toDetail(user: AuthUser, row: NonNullable<Row>): PostDetailDto {
+  private async toDetail(user: AuthUser, row: NonNullable<Row>): Promise<PostDetailDto> {
     return {
       ...this.summary(user, row),
       body: row.body,
+      reactions: await this.reactions(row.id, user.id),
       canEdit: canEdit(user, row),
       canDelete: canDelete(user, row),
     };

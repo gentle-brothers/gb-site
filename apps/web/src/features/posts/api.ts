@@ -5,6 +5,7 @@ import type {
   PostKind,
   PostHomeDto,
   PostListPage,
+  PostReactionDto,
   PostReadsDto,
   UpdatePostRequest,
 } from '@gentle-brothers/shared'
@@ -34,3 +35,5 @@ export const deletePost = (id: string) => api<void>(`/posts/${id}`, { method: 'D
 export const markPostRead = (id: string) => api<void>(`/posts/${id}/read`, { method: 'POST' })
 export const getPostReads = (id: string) => api<PostReadsDto>(`/posts/${id}/reads`)
 export const getPostsHome = () => api<PostHomeDto>('/posts/home')
+export const updatePostReactions = (id: string, body: { add: string[]; remove: string[] }) =>
+  api<PostReactionDto[]>(`/posts/${id}/reactions`, json('PATCH', body))

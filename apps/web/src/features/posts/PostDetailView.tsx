@@ -21,6 +21,7 @@ import {
 import { toast } from '@/components/ui/toast'
 import { useDeletePost, useMarkRead, usePostReads } from './hooks'
 import { PostReaders } from './PostReaders'
+import { ReactionBar } from './ReactionBar'
 import { KIND_LABEL, postDateTime, targetLabel } from './format'
 
 /**
@@ -90,6 +91,8 @@ export function PostDetailView({
         className="post-content border border-border bg-card p-4"
         dangerouslySetInnerHTML={{ __html: post.body }}
       />
+
+      <ReactionBar post={post} />
 
       {isNotice && inlineReaders && <PostReaders postId={post.id} maxHeight />}
       {isNotice && !inlineReaders && reads.data && (

@@ -201,6 +201,7 @@ model Member {
   eventsCreated        Event[]                @relation("EventCreator")
   posts                Post[]                 @relation("PostAuthor")
   postReads            PostRead[]             @relation("PostReader")
+  postReactions        PostReaction[]
   votes                Vote[]
   attendances          Attendance[]
   requestsDecided      AttendanceRequest[]    @relation("RequestDecider")
@@ -740,6 +741,7 @@ model Post {
 
   targetParts PostTargetPart[]
   reads       PostRead[]
+  reactions   PostReaction[]
 
   @@index([kind, id(sort: Desc)])
   @@map("post")
@@ -757,6 +759,20 @@ model PostTargetPart {
 }
 
 /// 공지를 처음 읽은 시각. 작성자와 대상이 아닌 사람은 만들지 않는다.
+/// 글의 이모지 반응. 한 사람이 한 글에 여러 종류를 누를 수 있고, 같은 종류는 한 번만 된다.
+model PostReaction {
+  postId    String   @map("post_id") @db.Uuid
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  memberId  String   @map("member_id") @db.Uuid
+  member    Member   @relation(fields: [memberId], references: [id])
+  /// 이모지 문자 그대로(예: 👍). 허용 목록 없이 shared의 postReactionEmojiSchema로 모양만 검사한다.
+  emoji     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([postId, memberId, emoji])
+  @@map("post_reaction")
+}
+
 model PostRead {
   postId   String   @map("post_id") @db.Uuid
   post     Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
