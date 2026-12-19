@@ -108,10 +108,20 @@ export class StorageService {
   }
 
   /** 임시 파일을 정식 경로로 옮긴다(복사 뒤 원본 삭제). */
-  async move(from: string, to: string) {
+  async move(from: string, to: string, options: { cacheControl?: string; contentType?: string } = {}) {
     const { s3, bucket } = this.ready();
     try {
-      await s3.send(new CopyObjectCommand({ Bucket: bucket, Key: to, CopySource: `${bucket}/${from}` }));
+      await s3.send(
+        new CopyObjectCommand({
+          Bucket: bucket,
+          Key: to,
+          CopySource: `${bucket}/${from}`,
+          // 키에 파일마다 고유 값이 들어 있어 바뀌지 않는 파일은 오래 캐시해도 된다.
+          ...(options.cacheControl
+            ? { MetadataDirective: 'REPLACE' as const, CacheControl: options.cacheControl, ContentType: options.contentType }
+            : {}),
+        }),
+      );
       await this.remove([from]);
     } catch (error) {
       this.logger.error(`R2 이동 실패 (${(error as Error).name})`);
@@ -128,6 +138,12 @@ export class StorageService {
     } catch (error) {
       this.logger.warn(`R2 삭제 실패 (${(error as Error).name}, ${keys.length}개)`);
     }
+  }
+
+  /** 키가 있고 저장소가 설정돼 있을 때만 공개 주소를 준다. 목록 응답에 쓰므로 설정이 없어도 오류를 내지 않는다. */
+  urlOf(key: string | null | undefined): string | null {
+    const s = this.settings();
+    return key && s ? `${s.publicUrl}/${key}` : null;
   }
 
   /** 화면에 바로 보이는 공개 주소. */

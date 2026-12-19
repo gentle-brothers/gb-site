@@ -21,6 +21,7 @@ import {
 import { toast } from '@/components/ui/toast'
 import { useDeletePost, useMarkRead, usePostReads } from './hooks'
 import { PostReaders } from './PostReaders'
+import { MemberAvatar } from '@/components/MemberAvatar'
 import { ReactionBar } from './ReactionBar'
 import { KIND_LABEL, postDateTime, targetLabel } from './format'
 
@@ -60,11 +61,14 @@ export function PostDetailView({
             {target && <Badge variant="outline" className="text-highlight-text">{target}</Badge>}
           </div>
           {post.title && <h1 className="text-heading md:text-title">{post.title}</h1>}
-          <p className="text-caption text-muted-foreground">
-            {post.author.name}
-            {post.author.partName && ` · ${post.author.partName}`} · {postDateTime(post.createdAt)}
-            {post.editedAt && ' · 수정됨'}
-          </p>
+          <div className="flex items-center gap-2 text-caption text-muted-foreground">
+            <MemberAvatar name={post.author.name} url={post.author.avatarUrl} size="sm" viewable />
+            <p>
+              {post.author.name}
+              {post.author.partName && ` · ${post.author.partName}`} · {postDateTime(post.createdAt)}
+              {post.editedAt && ' · 수정됨'}
+            </p>
+          </div>
         </div>
         {(post.canEdit || post.canDelete) && (
           <DropdownMenu>

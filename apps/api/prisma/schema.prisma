@@ -149,6 +149,8 @@ model Member {
   id String @id @default(uuid(7)) @db.Uuid
 
   name         String
+  /// 프로필 사진(작은 것)의 R2 키. 큰 사진은 `_s.`를 `_l.`로 바꾼 같은 경로. 없으면 null
+  avatarKey    String?      @map("avatar_key")
   /// 로그인 직후 가입 대기 단원이 만들어질 때는 아직 파트를 고르기 전이라 비어 있다.
   partId       String?      @map("part_id") @db.Uuid
   part         Part?        @relation(fields: [partId], references: [id])

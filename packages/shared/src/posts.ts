@@ -100,6 +100,7 @@ export interface PostAuthorDto {
   id: string;
   name: string;
   partName: string | null;
+  avatarUrl: string | null;
 }
 
 export interface PostSummaryDto {
@@ -124,6 +125,7 @@ export interface PostReactorDto {
   id: string;
   name: string;
   partLabel: string | null;
+  avatarUrl: string | null;
 }
 
 export interface PostReactionDto {
@@ -162,6 +164,7 @@ export interface PostReaderDto {
   id: string;
   name: string;
   partName: string | null;
+  avatarUrl: string | null;
   /** 읽은 시각. 안 읽은 사람은 null */
   readAt: string | null;
 }

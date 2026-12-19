@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, User } from 'lucide-react'
 import type { PostReactionDto } from '@gentle-brothers/shared'
+import { MemberAvatar } from '@/components/MemberAvatar'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ResponsiveOverlay } from './ResponsiveOverlay'
@@ -72,9 +73,12 @@ function Reactors({ reactions }: { reactions: PostReactionDto[] }) {
           <ul className="max-h-64 overflow-y-auto">
             {r.people.map((p) => (
               <li key={p.id} className="flex min-h-9 items-center border-b border-border py-1.5 text-label last:border-b-0">
-                <span className="min-w-0">
-                  <b className="font-bold">{p.name}</b>
-                  {p.partLabel && <span className="font-normal text-muted-foreground"> · {p.partLabel}</span>}
+                <span className="flex min-w-0 items-center gap-2">
+                  <MemberAvatar name={p.name} url={p.avatarUrl} size="sm" viewable />
+                  <span className="min-w-0">
+                    <b className="font-bold">{p.name}</b>
+                    {p.partLabel && <span className="font-normal text-muted-foreground"> · {p.partLabel}</span>}
+                  </span>
                 </span>
               </li>
             ))}

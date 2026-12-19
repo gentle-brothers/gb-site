@@ -13,6 +13,8 @@ import { PartGroupsController } from './part-groups.controller.js';
 import { PartGroupsService } from './part-groups.service.js';
 import { PartsController } from './parts.controller.js';
 import { PartsService } from './parts.service.js';
+import { AvatarController } from './avatar.controller.js';
+import { AvatarService } from './avatar.service.js';
 import { MemberInviteService } from './member-invite.service.js';
 
 @Module({
@@ -20,11 +22,13 @@ import { MemberInviteService } from './member-invite.service.js';
   controllers: [
     PartsController,
     PartGroupsController,
+    AvatarController,
     MembersController,
     PromotionsController,
     InvitesController,
   ],
   providers: [
+    AvatarService,
     MembersService,
     PartsService,
     PartGroupsService,

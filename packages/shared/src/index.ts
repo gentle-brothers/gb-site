@@ -131,6 +131,7 @@ export * from './member-fields.js';
 export * from './parts.js';
 export * from './hangul-search.js';
 export * from './member-records.js';
+export * from './avatar.js';
 export * from './members.js';
 export * from './attendance-policy.js';
 export * from './attendance.js';

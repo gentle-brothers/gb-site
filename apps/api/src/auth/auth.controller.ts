@@ -44,6 +44,7 @@ import { GoogleService } from './google.service.js';
 import { KakaoService } from './kakao.service.js';
 import type { OAuthClient } from './oauth.types.js';
 import { TokenService } from './token.service.js';
+import { StorageService } from '../storage/storage.service.js';
 
 const safeEqual = (a: string, b: string) => {
   const x = Buffer.from(a);
@@ -74,6 +75,7 @@ export class AuthController {
     private readonly members: MembersService,
     private readonly config: ConfigService,
     private readonly invites: InvitesService,
+    private readonly storage: StorageService,
   ) {}
 
   // ── 로그인 시작 (web이 이 경로로 이동하면 해당 로그인 화면으로 보낸다) ──
@@ -211,6 +213,7 @@ export class AuthController {
       partId: member.partId,
       partName: member.part?.name ?? null,
       partAbbreviation: member.part?.abbreviation ?? null,
+      avatarUrl: this.storage.urlOf(member.avatarKey),
       position: member.position,
       isPartLeader: member.isPartLeader,
       needsInfo: member.privacyConsentedAt === null,

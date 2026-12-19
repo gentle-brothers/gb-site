@@ -24,7 +24,7 @@ describe('공지와 소식', () => {
   const member = { findMany: vi.fn() };
   const groupOptions = vi.fn();
   const notified = vi.fn();
-  const service = new PostsService({ post, part, postRead, member, postReaction } as never, { options: groupOptions } as never, { created: notified } as never);
+  const service = new PostsService({ post, part, postRead, member, postReaction } as never, { options: groupOptions } as never, { created: notified } as never, { urlOf: (key: string | null) => (key ? `https://cdn/${key}` : null) } as never);
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -258,7 +258,7 @@ describe('공지와 소식', () => {
       postReaction.findMany
         .mockResolvedValueOnce([{ emoji: '👍' }])
         .mockResolvedValueOnce([
-          { emoji: '👍', memberId: 'm2', member: { name: '이서연', part: { abbreviation: 'Vc', name: '첼로' } } },
+          { emoji: '👍', memberId: 'm2', member: { name: '이서연', avatarKey: 'avatars/m2/a_s.webp', part: { abbreviation: 'Vc', name: '첼로' } } },
           { emoji: '🎻', memberId: 'm1', member: { name: '김도윤', part: { abbreviation: null, name: '호른' } } },
           { emoji: '🎻', memberId: 'm2', member: { name: '이서연', part: null } },
         ]);
@@ -267,10 +267,10 @@ describe('공지와 소식', () => {
         data: [{ postId: 'p1', memberId: 'm1', emoji: '🎻' }], skipDuplicates: true,
       });
       expect(res).toEqual([
-        { emoji: '👍', count: 1, mine: false, people: [{ id: 'm2', name: '이서연', partLabel: 'Vc' }] },
+        { emoji: '👍', count: 1, mine: false, people: [{ id: 'm2', name: '이서연', partLabel: 'Vc', avatarUrl: 'https://cdn/avatars/m2/a_s.webp' }] },
         {
           emoji: '🎻', count: 2, mine: true,
-          people: [{ id: 'm1', name: '김도윤', partLabel: '호른' }, { id: 'm2', name: '이서연', partLabel: null }],
+          people: [{ id: 'm1', name: '김도윤', partLabel: '호른', avatarUrl: null }, { id: 'm2', name: '이서연', partLabel: null, avatarUrl: null }],
         },
       ]);
     });

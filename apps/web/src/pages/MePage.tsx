@@ -9,6 +9,7 @@ import { NoticePreferences } from '@/features/notifications/NoticePreferences'
 import { NotificationSettings } from '@/features/notifications/NotificationSettings'
 import { ApiError } from '@/lib/api'
 import type { ThemePreference } from '@/lib/theme'
+import { AvatarEditor } from '@/features/avatar/AvatarEditor'
 import { meLabel, startLink } from '@/features/auth/api'
 import {
   useAccounts,
@@ -73,7 +74,11 @@ export function MePage() {
 
   return (
     <div className={cn(staff && 'mx-auto w-full max-w-4xl')}>
-      <PageHeader title="내 정보" description={meLabel(me)} />
+      <PageHeader
+        title="내 정보"
+        description={meLabel(me)}
+        leading={me && <AvatarEditor name={me.name} url={me.avatarUrl} />}
+      />
 
       <div className={cn('flex flex-col gap-10 px-5 pb-10', staff && 'md:grid md:grid-cols-2 md:items-start md:gap-8')}>
         <div className="flex flex-col gap-10">

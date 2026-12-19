@@ -1,4 +1,5 @@
 import type { PostReaderDto } from '@gentle-brothers/shared'
+import { MemberAvatar } from '@/components/MemberAvatar'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { postDate } from './format'
@@ -7,9 +8,12 @@ import { usePostReads } from './hooks'
 function Row({ person, read }: { person: PostReaderDto; read: boolean }) {
   return (
     <li className="flex min-h-9 items-center justify-between gap-3 border-b border-border py-1.5 last:border-b-0">
-      <span className="min-w-0 text-label">
-        <b className="font-bold">{person.name}</b>
-        {person.partName && <span className="font-normal text-muted-foreground"> · {person.partName}</span>}
+      <span className="flex min-w-0 items-center gap-2 text-label">
+        <MemberAvatar name={person.name} url={person.avatarUrl} size="sm" viewable />
+        <span className="min-w-0">
+          <b className="font-bold">{person.name}</b>
+          {person.partName && <span className="font-normal text-muted-foreground"> · {person.partName}</span>}
+        </span>
       </span>
       <span className="shrink-0 text-caption text-muted-foreground">
         {read && person.readAt ? `${postDate(person.readAt)} 읽음` : '안 읽음'}

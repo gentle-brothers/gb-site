@@ -20,6 +20,7 @@ import {
   type UpdatePostRequest,
 } from '@gentle-brothers/shared';
 import type { AuthUser } from '../common/current-user.decorator.js';
+import { StorageService } from '../storage/storage.service.js';
 import { PartGroupsService } from '../members/part-groups.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PostNotificationsService } from './post-notifications.service.js';
@@ -28,7 +29,7 @@ import { canDelete, canEdit, canSee, canTarget, canWrite, isPostTarget, isStaff,
 
 const include = (memberId: string) =>
   ({
-    author: { select: { id: true, name: true, part: { select: { name: true } } } },
+    author: { select: { id: true, name: true, avatarKey: true, part: { select: { name: true } } } },
     targetParts: { select: { part: { select: { id: true, name: true, sortOrder: true } } } },
     reads: { where: { memberId }, select: { memberId: true } },
   }) as const;
@@ -55,6 +56,7 @@ export class PostsService {
     private readonly prisma: PrismaService,
     private readonly partGroups: PartGroupsService,
     private readonly notifications: PostNotificationsService,
+    private readonly storage: StorageService,
   ) {}
 
   /** 작성 화면의 선택지 */
@@ -140,14 +142,14 @@ export class PostsService {
   private async reactions(postId: string, memberId: string): Promise<PostReactionDto[]> {
     const rows = await this.prisma.postReaction.findMany({
       where: { postId },
-      select: { emoji: true, memberId: true, member: { select: { name: true, part: { select: { abbreviation: true, name: true } } } } },
+      select: { emoji: true, memberId: true, member: { select: { name: true, avatarKey: true, part: { select: { abbreviation: true, name: true } } } } },
       orderBy: { createdAt: 'asc' },
     });
     const byEmoji = new Map<string, PostReactionDto>();
     for (const r of rows) {
       const item = byEmoji.get(r.emoji) ?? { emoji: r.emoji, count: 0, mine: false, people: [] };
       item.count += 1;
-      item.people.push({ id: r.memberId, name: r.member.name, partLabel: r.member.part?.abbreviation ?? r.member.part?.name ?? null });
+      item.people.push({ id: r.memberId, name: r.member.name, partLabel: r.member.part?.abbreviation ?? r.member.part?.name ?? null, avatarUrl: this.storage.urlOf(r.member.avatarKey) });
       if (r.memberId === memberId) item.mine = true;
       byEmoji.set(r.emoji, item);
     }
@@ -219,6 +221,7 @@ export class PostsService {
       select: {
         id: true,
         name: true,
+        avatarKey: true,
         part: { select: { name: true, sortOrder: true } },
         postReads: { where: { postId: id }, select: { readAt: true } },
       },
@@ -227,11 +230,12 @@ export class PostsService {
       id: m.id,
       name: m.name,
       partName: m.part?.name ?? null,
+      avatarUrl: this.storage.urlOf(m.avatarKey),
       sort: m.part?.sortOrder ?? Number.MAX_SAFE_INTEGER,
       readAt: m.postReads[0]?.readAt ?? null,
     }));
     const dto = (p: (typeof people)[number]): PostReaderDto => ({
-      id: p.id, name: p.name, partName: p.partName, readAt: p.readAt?.toISOString() ?? null,
+      id: p.id, name: p.name, partName: p.partName, avatarUrl: p.avatarUrl, readAt: p.readAt?.toISOString() ?? null,
     });
     const reads = people
       .filter((p) => p.readAt)
@@ -280,7 +284,7 @@ export class PostsService {
       kind: row.kind,
       title: row.title,
       preview: preparePostBody(row.body).text.slice(0, POST_PREVIEW_LENGTH),
-      author: { id: row.author.id, name: row.author.name, partName: row.author.part?.name ?? null },
+      author: { id: row.author.id, name: row.author.name, partName: row.author.part?.name ?? null, avatarUrl: this.storage.urlOf(row.author.avatarKey) },
       targetScope: row.targetScope,
       targetParts: row.targetParts
         .map((t) => t.part)
