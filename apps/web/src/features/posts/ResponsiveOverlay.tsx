@@ -42,7 +42,7 @@ export function ResponsiveOverlay({
       <DialogTrigger render={trigger} />
       <DialogContent
         showCloseButton={false}
-        className="top-auto bottom-0 left-0 max-w-none translate-x-0 translate-y-0 gap-3 overflow-y-visible rounded-none p-5 sm:max-w-none"
+        className="top-auto bottom-0 left-0 max-w-none translate-x-0 translate-y-0 grid-cols-[minmax(0,1fr)] gap-3 overflow-y-visible rounded-none p-5 sm:max-w-none"
       >
         {floatingOnDark && <div className="absolute bottom-full left-0 px-2 pb-3 empty:hidden">{floatingOnDark}</div>}
         <DialogTitle>{title}</DialogTitle>

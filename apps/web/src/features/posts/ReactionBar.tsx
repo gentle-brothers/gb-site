@@ -16,7 +16,7 @@ export function ReactionBar({ post }: { post: PostDetailDto }) {
           pressed={r.mine}
           aria-label={`${r.emoji} ${r.count}명`}
           onPressedChange={(on) => react.mutate(on ? { add: [r.emoji], remove: [] } : { add: [], remove: [r.emoji] })}
-          className="gap-1.5 bg-card"
+          className="gap-1.5 bg-card px-2.5"
         >
           <span aria-hidden className="text-body">{r.emoji}</span>
           <span className="text-label tabular-nums">{r.count}</span>
